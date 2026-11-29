@@ -18,6 +18,11 @@ import com.simpleshop.common.tx.AfterCommit;
  * <p>通过独立 logger 输出到单独文件，不写入业务表，也不参与事务：日志失败不影响业务。
  * 在事务内调用时推迟到提交成功后写入，回滚不会留下与数据不一致的审计记录。
  * 记录操作类型、目标对象与操作者，不记录密码、令牌或用户输入的原文。
+ *
+ * <p><b>收什么</b>：有业务后果、需要事后追责或对账的动作——账号、商品与类别的变更，
+ * 订单状态流转，支付与退款，售后的申请与裁决。
+ * <b>不收什么</b>：高频且无后果的浏览类动作（加购、收藏）。这类动作量级大，
+ * 写进来只会把真正要查的事件淹掉，也白占 90 天的保留空间。
  */
 @Service
 public class OperationLogService {
@@ -36,25 +41,24 @@ public class OperationLogService {
     public static final String CHANGE_PASSWORD = "CHANGE_PASSWORD";
 
     public static final String CREATE_ORDER = "CREATE_ORDER";
+    public static final String ORDER_PAY = "ORDER_PAY";
     public static final String ORDER_CONFIRM = "ORDER_CONFIRM";
     public static final String ORDER_PREPARE = "ORDER_PREPARE";
     public static final String ORDER_SHIP = "ORDER_SHIP";
-    public static final String ORDER_COMPLETE = "ORDER_COMPLETE";
+    /** 成交由买家确认收货推进；旧的「卖家完成」已下线，不要恢复 ORDER_COMPLETE。 */
+    public static final String ORDER_CONFIRM_RECEIPT = "ORDER_CONFIRM_RECEIPT";
     public static final String ORDER_CANCEL = "ORDER_CANCEL";
+    public static final String ORDER_TIMEOUT_CANCEL = "ORDER_TIMEOUT_CANCEL";
 
-    public static final String ADD_CART = "ADD_CART";
-    public static final String REMOVE_CART = "REMOVE_CART";
-    public static final String ADD_FAVORITE = "ADD_FAVORITE";
-    public static final String REMOVE_FAVORITE = "REMOVE_FAVORITE";
+    public static final String AFTERSALE_APPLY = "AFTERSALE_APPLY";
+    public static final String AFTERSALE_COMPLETE = "AFTERSALE_COMPLETE";
+    public static final String AFTERSALE_CANCEL = "AFTERSALE_CANCEL";
+    public static final String TARGET_AFTERSALE = "AFTERSALE";
 
     public static final String TARGET_GOODS = "GOODS";
     public static final String TARGET_CATEGORY = "CATEGORY";
     public static final String TARGET_ACCOUNT = "ACCOUNT";
     public static final String TARGET_ORDER = "ORDER";
-
-    /** 购物车与收藏的目标 ID 用商品 ID：行 ID 是随机 UUID，对排查没有信息量。 */
-    public static final String TARGET_CART = "CART";
-    public static final String TARGET_FAVORITE = "FAVORITE";
 
     public void log(String operation, String targetType, String targetId) {
         logDeferred(operation, targetType, targetId, null);

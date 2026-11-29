@@ -15,6 +15,8 @@ import { BUYER_URL } from './helpers/config';
  */
 export default defineConfig({
   testDir: './tests',
+  // 跑第一个用例之前先验环境（后端可达 + 纯 Mock 模式），见 global-setup.ts
+  globalSetup: './global-setup.ts',
   testMatch: '**/*.spec.ts',
   timeout: 90_000,
   expect: { timeout: 10_000 },

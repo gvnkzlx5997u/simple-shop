@@ -16,8 +16,12 @@ RUN --mount=type=cache,target=/root/.m2/repository \
         -Dmaven.test.skip=true \
         clean package
 
+# 滚动 tag，取 Temurin 21 的最新补丁构建。构建时必须 --pull：
+# 只 up --build 会复用本地缓存的基础层，继续跑带 CVE-2026-114938 的 21.0.13。
 FROM eclipse-temurin:21-jre AS runtime
 
+# JAVA_OPTS 留空是为了能在编排里临时注入 JVM 参数而不重建镜像
+# （例如 java4shell 的应急缓解 -XX:-UseBASE64Intrinsics）。
 ENV TZ=UTC \
     AUDIT_LOG_PATH=/var/log/simple-shop \
     JAVA_OPTS=""

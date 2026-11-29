@@ -1,18 +1,21 @@
 # =============================================================================
-# simple-shop 阶段三单机容器化部署（Docker Compose，云端镜像）
+# simple-shop 阶段四单机容器化部署（Docker Compose，云端镜像）
 #   · 买家 SPA 在 /，卖家 SPA 在 /seller/，后端只提供 REST 与 /media
 #   · 镜像需由构建方用 deploy/ 的同源 Dockerfile 构建并推送；
 #   · 只有 nginx 暴露宿主端口 80；backend 与 mysql 不映射宿主端口
 #
-# 用法：cd deploy-cloud && cp .env.example .env && 填口令
+# 用法：cd deploy-cloud && cp .env.example .env && 填口令与两个镜像地址
 #       docker compose pull && docker compose up -d
+# 三个必填项（缺失会直接报错，不用默认值兜底）：MYSQL_ROOT_PASSWORD、DB_PASSWORD、BACKEND_IMAGE/FRONTEND_IMAGE
 # =============================================================================
 name: simple-shop
 
 services:
 
   mysql:
-    image: mysql:8.0
+    # 国内服务器基本拉不到 Docker Hub 的官方镜像；把 mysql:8.0 同步进自己 ACR 后，
+    # 在 .env 里用 MYSQL_IMAGE 覆盖成 ACR 地址，服务器就完全不依赖 Docker Hub。
+    image: ${MYSQL_IMAGE:-mysql:8.0}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
@@ -38,13 +41,35 @@ services:
     networks: [shop-net]
 
   backend:
-    image: ${BACKEND_IMAGE:-lrhg173c/simple-shop:backend-1.5}
+    # 镜像名必须显式给出：默认值指向旧阶段镜像时，忘记填 .env 会静默部署错版本。
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE in deploy-cloud/.env}
     environment:
       DB_URL: "jdbc:mysql://mysql:3306/simple_shop?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&connectionTimeZone=UTC&rewriteBatchedStatements=true"
       DB_USERNAME: ${DB_USERNAME:-simpleshop}
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy-cloud/.env}
       MEDIA_DIR: /app/data/images
       TZ: UTC
+      # 公网关掉接口文档与试调页。注意 nginx 只代理 /api 与 /media，springdoc 的
+      # /v3/api-docs、/swagger-ui 本来也到不了后端；这里是纵深防御 + 省内存。
+      # 排障要看文档：docker compose exec backend curl -s 127.0.0.1:8080/v3/api-docs
+      SPRINGDOC_ENABLED: ${SPRINGDOC_ENABLED:-false}
+      # 本版只有 Mock 网关，关掉会让支付一律拒绝。PAYMENT_MOCK_FAIL_CHANNELS 是测试注入用的，不要设。
+      PAYMENT_MOCK_ENABLED: ${PAYMENT_MOCK_ENABLED:-true}
+      # 保护性限流：登录按「账号 + 客户端地址」计，部署时不要关。
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      # JVM 参数注入点，默认留空：无容器内存上限时 JDK 取宿主内存的 25% 作堆。
+      # 需要时在 .env 里加，例如 -XX:MaxRAMPercentage=60（配合 mem_limit）或 -XX:-UseBASE64Intrinsics。
+      JAVA_OPTS: ${JAVA_OPTS:-}
+      # 支付宝沙箱：不填时 enabled=false，四个渠道全走 Mock（与 D1 行为一致）。
+      # 开启前先确认 notify_url 是公网可达的完整地址，否则付款成功但订单不会转已支付。
+      ALIPAY_ENABLED: ${ALIPAY_ENABLED:-false}
+      ALIPAY_APP_ID: ${ALIPAY_APP_ID:-}
+      ALIPAY_PRIVATE_KEY: ${ALIPAY_PRIVATE_KEY:-}
+      ALIPAY_PUBLIC_KEY: ${ALIPAY_PUBLIC_KEY:-}
+      ALIPAY_GATEWAY_URL: ${ALIPAY_GATEWAY_URL:-https://openapi-sandbox.dl.alipaydev.com/gateway.do}
+      ALIPAY_NOTIFY_URL: ${ALIPAY_NOTIFY_URL:-}
+      ALIPAY_RETURN_URL_BASE: ${ALIPAY_RETURN_URL_BASE:-}
+      ALIPAY_SIGN_TYPE: ${ALIPAY_SIGN_TYPE:-RSA2}
     volumes:
       - backend-images:/app/data/images
       - backend-logs:/var/log/simple-shop
@@ -58,7 +83,7 @@ services:
     networks: [shop-net]
 
   frontend:
-    image: ${FRONTEND_IMAGE:-lrhg173c/simple-shop:frontend-1.5}
+    image: ${FRONTEND_IMAGE:?set FRONTEND_IMAGE in deploy-cloud/.env}
     ports:
       - "80:80"
     depends_on:

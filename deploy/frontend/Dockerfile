@@ -34,7 +34,10 @@ RUN npm run type-check && ./node_modules/.bin/vite build --base=/seller/
 # ---------------------------------------------------------------------------
 # 运行阶段：一个 nginx 同时托管 / 与 /seller/
 # ---------------------------------------------------------------------------
-FROM nginx:1.27-alpine
+# 稳定分支 1.30（当前 1.30.6）：1.27 已于 2025 年停止维护，
+# 1.28/1.30 修了 SSL 上游注入（CVE-2026-1642）、dav/mp4 缓冲溢出等。
+# 构建时加 --pull 才会取到分支内的最新补丁层。
+FROM nginx:1.30-alpine
 
 COPY deploy/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=buyer-build /build/buyer/dist /usr/share/nginx/html
