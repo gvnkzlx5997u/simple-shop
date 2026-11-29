@@ -16,6 +16,6 @@
     "noImplicitReturns": true,
     "resolveJsonModule": true
   },
-  "include": ["tests/**/*.ts", "helpers/**/*.ts", "playwright.config.ts"],
+  "include": ["tests/**/*.ts", "helpers/**/*.ts", "playwright.config.ts", "global-setup.ts"],
   "exclude": ["node_modules", "archive", "report", "evidence"]
 }

@@ -174,27 +174,6 @@ class SellerAftersaleApiTest extends AftersaleTestSupport {
                 .andReturn(), 401, 10002);
     }
 
-    private String sellerToken() throws Exception {
-        return bearer(loginSeller("Abcd@1234"));
-    }
-
-    private String applyAndGetId(
-            String buyerToken, Order order, String title, String description, List<String> urls)
-            throws Exception {
-        MvcResult applied = apply(buyerToken, firstItemId(order), title, description, urls);
-        assertApiCode(applied, 0);
-        return dataOf(applied).path("aftersale_id").asText();
-    }
-
-    private MvcResult complete(String sellerToken, String id, String result) throws Exception {
-        Map<String, Object> body = result == null ? Map.of() : Map.of("result", result);
-        return mockMvc.perform(post("/api/seller/aftersales/{id}/complete", id)
-                        .header("Authorization", sellerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(body)))
-                .andReturn();
-    }
-
     private MvcResult cancel(String sellerToken, String id) throws Exception {
         return mockMvc.perform(post("/api/seller/aftersales/{id}/cancel", id)
                         .header("Authorization", sellerToken))

@@ -56,7 +56,8 @@ export function fetchOrderItems(orderId: string): Promise<OrderItemsData> {
 
 /**
  * 支付。只有待支付且未超时的订单可付；渠道失败（83003）不改变订单，可重试。
- * 返回的 `redirect_url` 只有真实渠道需要跳转时才有值，Mock 恒为空。
+ * 返回的 `redirect_url` 只有真实渠道需要跳转时才有值：Mock 模式恒为空，
+ * 支付宝沙箱模式必有值（此时 status=PENDING，等异步通知推进订单）。
  */
 export function payOrder(orderId: string, channel: PaymentChannel): Promise<OrderPaymentData> {
   return post<OrderPaymentData>(

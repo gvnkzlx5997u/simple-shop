@@ -175,12 +175,12 @@ class SchemaDataTest extends DataLayerTestBase {
                         + "or (table_name = 'simpleshop_aftersale' "
                         + "and index_name = 'uk_aftersale_item_refund') "
                         + "or (table_name = 'simpleshop_payment_refund' "
-                        + "and index_name = 'uk_payment_refund_order_reason'))",
+                        + "and index_name = 'uk_payment_refund_ref'))",
                 String.class);
         assertThat(uniqueKeys).containsExactlyInAnyOrder(
                 "simpleshop_address.uk_address_buyer_default",
                 "simpleshop_aftersale.uk_aftersale_item_refund",
-                "simpleshop_payment_refund.uk_payment_refund_order_reason");
+                "simpleshop_payment_refund.uk_payment_refund_ref");
 
         Long legacyColumn = jdbcTemplate.queryForObject(
                 "select count(*) from information_schema.columns "

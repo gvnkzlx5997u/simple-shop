@@ -13,7 +13,6 @@ import com.simpleshop.common.api.BusinessException;
 import com.simpleshop.common.api.ErrorCode;
 import com.simpleshop.common.api.PageQuery;
 import com.simpleshop.common.api.PageResponse;
-import com.simpleshop.common.audit.OperationLogService;
 import com.simpleshop.common.config.AppProperties;
 import com.simpleshop.common.id.Ids;
 import com.simpleshop.common.text.UtcIso8601;
@@ -30,23 +29,22 @@ import com.simpleshop.goods.enums.GoodsStatus;
 /**
  * 收藏服务。同时实现 {@link FavoritePort}，供购物车的转收藏调用；
  * 端口方法沿用调用方事务，不另开事务，否则「收藏写成功、购物车删失败」会留下半截状态。
+ *
+ * <p>收藏/取消收藏不写审计：与加购同属高频浏览动作，没有可追责的业务后果。
  */
 @Service
 public class FavoriteServiceImpl implements FavoriteService, FavoritePort {
 
     private final FavoriteRepository favorites;
     private final GoodsQueryPort goodsQueryPort;
-    private final OperationLogService operationLog;
     private final AppProperties properties;
 
     public FavoriteServiceImpl(
             FavoriteRepository favorites,
             GoodsQueryPort goodsQueryPort,
-            OperationLogService operationLog,
             AppProperties properties) {
         this.favorites = favorites;
         this.goodsQueryPort = goodsQueryPort;
-        this.operationLog = operationLog;
         this.properties = properties;
     }
 
@@ -58,11 +56,8 @@ public class FavoriteServiceImpl implements FavoriteService, FavoritePort {
         if (goods.status() != GoodsStatus.ON_SALE) {
             throw new BusinessException(ErrorCode.FAVORITE_GOODS_NOT_SELECTABLE);
         }
-        boolean existed = favorites.existsByBuyerIdAndGoodsId(buyerId, id);
+        // 重复收藏靠唯一键幂等，不需要先查再插。
         favorites.insertIfAbsent(Ids.next("FV"), buyerId, id, DatabaseTimeProvider.utcNow());
-        if (!existed) {
-            operationLog.log(OperationLogService.ADD_FAVORITE, OperationLogService.TARGET_FAVORITE, id);
-        }
     }
 
     @Override
@@ -70,10 +65,7 @@ public class FavoriteServiceImpl implements FavoriteService, FavoritePort {
     public void remove(String buyerId, String goodsId) {
         String id = requireGoodsId(goodsId);
         // 取消收藏不校验商品状态：失效行也必须能删。
-        int deleted = favorites.deleteByBuyerIdAndGoodsId(buyerId, id);
-        if (deleted > 0) {
-            operationLog.log(OperationLogService.REMOVE_FAVORITE, OperationLogService.TARGET_FAVORITE, id);
-        }
+        favorites.deleteByBuyerIdAndGoodsId(buyerId, id);
     }
 
     @Override
@@ -119,7 +111,6 @@ public class FavoriteServiceImpl implements FavoriteService, FavoritePort {
                 continue;
             }
             favorites.insertIfAbsent(Ids.next("FV"), buyerId, id, DatabaseTimeProvider.utcNow());
-            operationLog.log(OperationLogService.ADD_FAVORITE, OperationLogService.TARGET_FAVORITE, id);
             added++;
         }
         return added;
