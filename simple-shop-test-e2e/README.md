@@ -61,6 +61,31 @@ $env:RATE_LIMIT_ENABLED="false";$env:DB_PASSWORD=<你的 MySQL 口令>;$env:DB_U
 
 阶段四联调还要注意：`MEDIA_DIR=./target/test-media`（售后凭证图落盘，**每轮跑前清空**）、`PAYMENT_MOCK_ENABLED=true`（默认就开）；要复现「支付失败仍待支付」用 `PAYMENT_MOCK_FAIL_CHANNELS=ALIPAY` 重启后端，不要改请求参数。完整的环境清单与批次划分见[阶段四 E2E 用例清单](../simple-shop-doc/阶段四/阶段四-E2E用例清单.md) §1.1 与 §6。
 
+#### ⚠️ 后端必须是「纯 Mock」模式，否则整套会连环失败
+
+套件里的造数助手固定用 **`ALIPAY`** 渠道付款（`helpers/api.ts` 的 `shippedOrderViaApi`，注释写着「Mock 渠道恒成功」）。一旦后端带着支付宝沙箱配置启动，`ALIPAY` 会被真实网关接管，行为从「瞬时成功」变成「返回 PENDING、订单停在待支付」，于是：
+
+- 造数里的 `advanceOrder(confirm)` 报 `60002 order ... is not paid`（售后、联调、订单生命周期多个 spec 同时红）；
+- UI 用例点支付宝会被**跳到沙箱收银台**，`waitForURL(...?paid)` 30 秒超时。
+
+沙箱调试留下的环境变量会一直挂在当前 PowerShell 会话里，只设 `$env:DB_URL` 是清不掉的。跑 E2E 前先清干净：
+
+```powershell
+Get-ChildItem Env: | Where-Object Name -like 'ALIPAY_*' | Remove-Item
+$env:ALIPAY_ENABLED = "false"      # 显式写死更保险
+```
+
+两个判据，启动后立刻能确认是哪种模式：
+
+| 判据 | 纯 Mock | 沙箱模式 |
+| --- | --- | --- |
+| 后端启动日志 | `payment gateways in order: [MockPaymentGateway]` | 列表里出现 `AlipaySandboxGateway` |
+| `curl -X POST localhost:8080/api/payments/alipay/notify -d test=1` | `404`（端点未注册） | `200` + 纯文本 `failure` |
+
+> 反过来说：**沙箱联调与 E2E 回归要用两个独立的后端进程**，别在同一个窗口里来回切——切一次忘一次，症状又都像业务 bug。
+
+这道检查已经自动化：`global-setup.ts` 在跑第一个用例前探测一次后端（可达性 + 是否纯 Mock），环境不对会**直接报错退出**，并打印上面这段处置步骤。所以看到 `后端处于「支付宝沙箱」模式` 的报错，不是用例坏了，是环境没切回来。
+
 
 ### 2. E2E 库跑前重建（保证可重复）
 

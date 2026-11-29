@@ -27,7 +27,8 @@ RUN npm run type-check && ./node_modules/.bin/vite build --base=/seller/
 # ---------------------------------------------------------------------------
 # 运行阶段：nginx 托管 SPA + 反向代理后端
 # ---------------------------------------------------------------------------
-FROM nginx:1.27-alpine AS runtime
+# 与正式部署的 nginx 版本保持一致：1.27 已停止维护，统一到 1.30 稳定分支。
+FROM nginx:1.30-alpine AS runtime
 
 # SPA 产物放在 /seller 这一层，与 location /seller/ 对应
 COPY --from=build /build/dist /usr/share/nginx/html/seller

@@ -63,8 +63,16 @@ public class OrderTradeAdapter implements OrderTradePort {
             return Optional.empty();
         }
         return orderItems.findWithLockById(orderItemId.trim())
-                .map(item -> new OrderItemSnapshot(
-                        item.getId(), item.getUnitPrice(), item.getQuantity()));
+                .map(item -> {
+                    Order order = item.getOrder();
+                    return new OrderItemSnapshot(
+                            item.getId(),
+                            order.getId(),
+                            order.getOrderNo(),
+                            item.getUnitPrice(),
+                            item.getQuantity(),
+                            order.getPaymentChannel());
+                });
     }
 
     @Override

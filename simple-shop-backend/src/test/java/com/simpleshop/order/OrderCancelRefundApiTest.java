@@ -20,6 +20,7 @@ import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.enums.OrderStatus;
 import com.simpleshop.payment.entity.PaymentRefund;
+import com.simpleshop.payment.entity.RefundStatus;
 import com.simpleshop.payment.repository.PaymentRefundRepository;
 
 /**
@@ -62,6 +63,10 @@ class OrderCancelRefundApiTest extends PaymentTestSupport {
         assertThat(ledger.get(0).getAmount()).isEqualByComparingTo(order.getTotalAmount());
         assertThat(ledger.get(0).getChannel()).isEqualTo(order.getPaymentChannel());
         assertThat(ledger.get(0).getReason()).isEqualTo(PaymentRefund.REASON_ORDER_CANCEL);
+        // 幂等维度是「原因 + 业务引用」：取消退款用订单 ID，售后退款用售后单 ID
+        assertThat(ledger.get(0).getRefId()).isEqualTo(order.getId());
+        assertThat(ledger.get(0).getStatus()).isEqualTo(RefundStatus.SUCCEEDED);
+        assertThat(ledger.get(0).getGatewayRefundNo()).isNotBlank();
         assertThat(refundedAmountOf(token, order.getId()))
                 .isEqualByComparingTo(order.getTotalAmount());
     }

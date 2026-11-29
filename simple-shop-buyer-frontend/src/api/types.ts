@@ -231,7 +231,7 @@ export type OrderStatus =
   | 'COMPLETED'
   | 'CANCELED'
 
-/** 支付渠道，与后端 `PaymentChannel` 一致。本期四渠道都由 Mock 承载。 */
+/** 支付渠道，与后端 `PaymentChannel` 一致。Mock 模式下四渠道同步成功；支付宝接沙箱后返回 PENDING + redirect_url。 */
 export type PaymentChannel = 'BANK_CARD' | 'CREDIT_CARD' | 'ALIPAY' | 'WECHAT'
 
 /** 下单明细：只带商品与数量，**不带金额**（总额由服务端按商品价快照算）。 */
@@ -326,8 +326,8 @@ export interface PayOrderRequest {
 }
 
 /**
- * 支付结果。`redirect_url` 只有真实渠道需要跳转时才有值，Mock 恒为空；
- * 前端按「有值就跳转」写，接网关时不用改契约。
+ * 支付结果。`redirect_url` 只有真实渠道需要跳转时才有值（Mock 模式恒为空，
+ * 支付宝沙箱模式必有值且 status=PENDING）；前端按「有值就跳转」写，别按渠道名判断。
  */
 export interface OrderPaymentData {
   order_id: string

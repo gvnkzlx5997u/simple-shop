@@ -255,7 +255,7 @@ export type OrderStatus =
   | 'COMPLETED'
   | 'CANCELED'
 
-/** 支付渠道：本期全走 Mock，恒成功；失败时后端不写 payment_channel 与 paid_at。 */
+/** 支付渠道：Mock 模式下恒成功；失败时后端不写 payment_channel 与 paid_at。 */
 export type PaymentChannel = 'BANK_CARD' | 'CREDIT_CARD' | 'ALIPAY' | 'WECHAT'
 
 /** 订单里的买家引用：只有 ID 与实时用户名，不含电话等账号字段。 */

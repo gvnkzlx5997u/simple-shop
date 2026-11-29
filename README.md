@@ -9,11 +9,10 @@
 | 阶段 | 范围 | 后端 | 买家端 | 卖家端 | E2E |
 | --- | --- | :---: | :---: | :---: | :---: |
 | **阶段四（挑战需求 C）** | 支付升级、配送升级、售后服务升级 | ✅ 已交付 | ✅ 已交付 | ✅ 已交付 | ✅ 142 条（阶段四收口） |
-| 阶段三 | 订单取代购买意向、商品两态、库存独立、历史与评价下线 | ✅ 已交付 | ✅ 已交付 | ✅ 已交付 | ✅ 90 条（阶段三收口时） |
 
-> 阶段一、阶段二已归档，只作追溯，文档见 [`simple-shop-doc/`](simple-shop-doc/README.md)。
+> 阶段一、阶段二、阶段三已归档，只作追溯，文档见 [`simple-shop-doc/`](simple-shop-doc/README.md)。
 
-**当前工作：阶段四 E2E 套件改造已完成。** `simple-shop-test-e2e/tests/` 现为 15 spec / 142 条，已按[阶段四 E2E 用例清单](simple-shop-doc/阶段四/阶段四-E2E用例清单.md)改造并实跑通过（A 批 140 条全绿；B、C 批各 1 条依赖专用后端配置，单独跑通），现状与跑法见 [E2E README](simple-shop-test-e2e/README.md)。
+**当前工作：阶段四交付完成。** `simple-shop-test-e2e/tests/` 为 15 spec / 142 条，已按[阶段四 E2E 用例清单](simple-shop-doc/阶段四/阶段四-E2E用例清单.md)改造并实跑通过，现状与跑法见 [E2E README](simple-shop-test-e2e/README.md)。线上两版：`v1.6.0-mockpay`（四渠道全 Mock）与 `v1.6.1-alipay`（支付宝沙箱真实支付与退款，其余三渠道仍 Mock）。**部署与运维一律照[阶段四 安装与部署手册](simple-shop-doc/阶段四/阶段四-安装与部署手册.md)**。
 
 阶段四已实现：V4 迁移、订单七态、支付（Mock 四渠道）、收货地址簿、物流（承运商 + 多行单号）、售后（按订单项申请与处理）、取消与超时退款。接口契约见 [openapi.json](simple-shop-doc/阶段四/openapi.json) 与[契约交接](simple-shop-doc/阶段四/契约交接.md)。
 

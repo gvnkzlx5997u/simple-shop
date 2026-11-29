@@ -1,6 +1,5 @@
 package com.simpleshop.payment.service;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -10,6 +9,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import com.simpleshop.common.config.AppProperties;
@@ -27,8 +27,12 @@ import com.simpleshop.payment.api.RefundRequest;
  *
  * <p>关闭 Mock（{@code mock.enabled=false}）时这个 Bean 不注册，支付服务会因为没有可用
  * 渠道而一律拒绝——这是刻意的：宁可全失败，也不要静默地假装成功。
+ *
+ * <p>{@code @Order(2)}：{@code supports} 恒真，所以它在渠道选择里必须排在真实网关之后，
+ * 只作为「没接真实渠道的那些渠道」的兜底（当前是银行卡、信用卡、微信）。
  */
 @Component
+@Order(2)
 @ConditionalOnProperty(
         prefix = "simple-shop.payment.mock",
         name = "enabled",
@@ -64,9 +68,9 @@ public class MockPaymentGateway implements ChannelGateway {
     }
 
     @Override
-    public LocalDateTime refund(RefundRequest request) {
+    public GatewayRefund refund(RefundRequest request, String outRequestNo) {
         // Mock 的退款不注入失败：本期只需要证明「取消已支付订单会落一条流水」。
-        return DatabaseTimeProvider.utcNow();
+        return new GatewayRefund(outRequestNo, DatabaseTimeProvider.utcNow());
     }
 
     /** 配置解析：逗号分隔、大小写不敏感、忽略空项；写错渠道名直接启动失败，不静默忽略。 */

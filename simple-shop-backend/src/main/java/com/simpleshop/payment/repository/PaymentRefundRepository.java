@@ -15,13 +15,18 @@ public interface PaymentRefundRepository extends JpaRepository<PaymentRefund, St
 
     List<PaymentRefund> findByOrderIdOrderByRefundedAtDesc(String orderId);
 
-    boolean existsByOrderIdAndReason(String orderId, String reason);
+    /** 幂等键：同一业务引用 + 同一原因只退一次（唯一键 uk_payment_refund_ref 是最后一道保险）。 */
+    Optional<PaymentRefund> findByReasonAndRefId(String reason, String refId);
 
-    Optional<PaymentRefund> findByOrderIdAndReason(String orderId, String reason);
-
+    /**
+     * 只统计指定原因的退款。取消退款与售后退款分开算：
+     * 订单详情的「已退款」= 本方法（ORDER_CANCEL）+ 售后单自身的聚合。
+     * 若不按原因过滤，同一笔售后退款会被算两遍。
+     */
     @Query("""
             select coalesce(sum(r.amount), 0) from PaymentRefund r
-            where r.orderId = :orderId
+            where r.orderId = :orderId and r.reason = :reason
             """)
-    BigDecimal sumAmountByOrderId(@Param("orderId") String orderId);
+    BigDecimal sumAmountByOrderIdAndReason(
+            @Param("orderId") String orderId, @Param("reason") String reason);
 }

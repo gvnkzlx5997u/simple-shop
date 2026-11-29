@@ -35,6 +35,19 @@ public interface PaymentPort {
             String orderId, String orderNo, BigDecimal amount, PaymentChannel channel);
 
     /**
+     * 售后的按订单项退款：金额由订单项快照算出，原因固定为 AFTERSALE，{@code aftersaleId} 是幂等键。
+     *
+     * <p>「原路退回」在售后与取消两条链路上语义一致：都是退回到订单的原支付渠道。
+     * 一条订单可以有多笔售后退款，所以幂等维度是售后单而不是订单。
+     */
+    RefundReceipt refundForAftersale(
+            String orderId,
+            String orderNo,
+            String aftersaleId,
+            BigDecimal amount,
+            PaymentChannel channel);
+
+    /**
      * 某订单已退金额，只含取消退款。售后退款记在售后单里，由 aftersale 自己聚合，
      * 两处相加才是订单详情要展示的「已退款」。
      */

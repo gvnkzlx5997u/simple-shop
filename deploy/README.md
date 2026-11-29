@@ -64,6 +64,7 @@ docker compose up -d
 ## 构建约定
 
 - 基础镜像统一用 Docker Hub 官方源；不要再引入 `IMAGE_PREFIX` / `REGISTRY` 前缀机制。构建网络受限时配置 Docker 代理，而不是改镜像名前缀。
+- **构建必须带 `--pull`**（`docker compose build --pull`）。JDK 用 `eclipse-temurin:21-jre`、nginx 用 `nginx:1.30-alpine`，都是分支滚动 tag；不加 `--pull` 会复用缓存层，继续跑带 CVE-2026-114938 的 21.0.13。发布前用 `docker run --rm --entrypoint java <镜像> -version` 复核（期望 ≥ 21.0.13.1+2），结果记进交付说明。版本现状、推送参数与升级口径见[阶段四 安装与部署手册](../simple-shop-doc/阶段四/阶段四-安装与部署手册.md) §3 与 §11。
 - 后端运行阶段的 apt 层是「基础镜像已带 curl 就跳过，缺失才安装」，不要改回无条件 `apt-get update`。
 - 前端镜像由 `deploy/frontend/Dockerfile` 用仓库根上下文构建，同时产出买家 `/` 与卖家 `/seller/` 两个产物；两个前端工程各自的 `Dockerfile` 只用于独立预览。
 

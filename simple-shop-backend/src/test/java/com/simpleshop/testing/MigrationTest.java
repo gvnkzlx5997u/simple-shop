@@ -108,7 +108,7 @@ class MigrationTest {
                 .load();
         flyway.migrate();
 
-        assertThat(flyway.info().applied()).hasSize(4);
+        assertThat(flyway.info().applied()).hasSize(5);
         assertSchema(url, user, password);
         validateWithHibernate(url, user, password);
     }
@@ -159,9 +159,16 @@ class MigrationTest {
             assertThat(count(statement,
                     "select count(*) from simpleshop_seller_account where account = 'seller'"))
                     .isEqualTo(1);
+            // V5：退款流水支持异步状态与售后退款
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() "
+                            + "and table_name = 'simpleshop_payment_refund' "
+                            + "and column_name in ('status', 'gateway_refund_no', 'ref_id')"))
+                    .isEqualTo(3);
             assertThat(count(statement,
                     "select count(*) from flyway_schema_history where success = 1"))
-                    .isEqualTo(4);
+                    .isEqualTo(5);
         }
     }
 

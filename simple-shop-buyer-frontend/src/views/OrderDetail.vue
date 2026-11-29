@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { fetchAftersales } from '../api/aftersale'
@@ -68,12 +68,63 @@ const paid = computed(() => !!order.value?.paid_at)
 const deadline = computed(() => order.value?.pay_deadline ?? null)
 const { text: countdown, expired } = useCountdown(deadline)
 
+/**
+ * 真实渠道（支付宝）回跳后的结果确认。
+ *
+ * 异步通知与浏览器回跳没有顺序保证：用户可能先回到页面，通知几十秒后才到。
+ * 这期间订单还是待支付，如果不解释，用户会以为没付成功而重复付款。
+ * 轮询只解决「看」的问题，不改任何状态——真正的状态由后端通知推进。
+ */
+const PAY_RETURN_POLL_TIMES = 10
+const PAY_RETURN_POLL_INTERVAL_MS = 1500
+
+const confirmingPayment = ref(false)
+const payConfirmPending = ref(false)
+let payReturnAborted = false
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms)
+  })
+}
+
+async function confirmPaymentResult(): Promise<void> {
+  if (!order.value) return
+  if (order.value.paid_at) {
+    notice.value = '支付成功'
+    return
+  }
+  // 已取消 / 已超时等情况不必轮询：它不会因为通知变成已支付。
+  if (order.value.status !== 'PENDING_PAYMENT') return
+
+  confirmingPayment.value = true
+  for (let attempt = 0; attempt < PAY_RETURN_POLL_TIMES; attempt += 1) {
+    await sleep(PAY_RETURN_POLL_INTERVAL_MS)
+    if (payReturnAborted) return
+    await loadOrder()
+    if (payReturnAborted) return
+    if (!order.value) break
+    if (order.value.paid_at) {
+      confirmingPayment.value = false
+      notice.value = '支付成功'
+      return
+    }
+    if (order.value.status !== 'PENDING_PAYMENT') break
+  }
+  if (payReturnAborted) return
+  confirmingPayment.value = false
+  // 超时只是「还没收到」，不代表失败：提示刷新，而不是催用户重新支付。
+  payConfirmPending.value = order.value?.status === 'PENDING_PAYMENT'
+}
+
 async function loadOrder(): Promise<void> {
   orderLoading.value = true
   orderError.value = ''
   notFound.value = false
   try {
     order.value = await fetchOrder(orderId.value)
+    // 支付结果到了就收掉「确认中」的提示；轮询与手动刷新都会经过这里。
+    if (order.value.paid_at) payConfirmPending.value = false
   } catch (err) {
     order.value = null
     // 别人的订单后端也按「不存在」返回，所以 404 / 60001 都当空态处理。
@@ -182,9 +233,17 @@ async function doConfirmReceipt(): Promise<void> {
 }
 
 onMounted(() => {
-  // 支付页付完跳回来时带这个标记，给一句明确的成功反馈。
+  // Mock 渠道同步成功：支付页跳回来时带 paid=1，可以直接给成功反馈。
   if (route.query.paid === '1') notice.value = '支付成功'
-  void loadAll()
+  // 真实渠道回跳带 returned=1：此时结果未知，必须再问后端几次（见 confirmPaymentResult）。
+  const fromGateway = route.query.returned === '1'
+  void loadAll().then(() => {
+    if (fromGateway) void confirmPaymentResult()
+  })
+})
+
+onBeforeUnmount(() => {
+  payReturnAborted = true
 })
 </script>
 
@@ -214,6 +273,25 @@ onMounted(() => {
     <template v-else-if="order">
       <p v-if="notice" class="notice text-success" data-testid="notice">{{ notice }}</p>
       <p v-if="actionError" class="text-error">{{ actionError }}</p>
+
+      <div
+        v-if="confirmingPayment"
+        class="alert alert-info alert-soft"
+        data-testid="pay-confirming"
+      >
+        <span class="flex-1">正在确认支付结果，请稍候…</span>
+      </div>
+
+      <div
+        v-else-if="payConfirmPending"
+        class="alert alert-warning alert-soft flex-wrap"
+        data-testid="pay-confirm-pending"
+      >
+        <span class="flex-1">
+          还没收到支付结果。如果你已在支付宝完成付款，请稍后刷新本页确认，不要重复支付。
+        </span>
+        <button class="btn btn-outline btn-sm" @click="loadAll">刷新</button>
+      </div>
 
       <div class="panel">
         <div class="mb-3 flex items-center gap-2.5">

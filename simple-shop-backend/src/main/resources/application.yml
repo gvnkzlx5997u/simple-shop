@@ -74,6 +74,20 @@ simple-shop:
       enabled: ${PAYMENT_MOCK_ENABLED:true}
       # 逗号分隔的渠道名，用于测试「支付失败仍待支付」；生产留空。
       fail-channels: ${PAYMENT_MOCK_FAIL_CHANNELS:}
+    alipay:
+      # 开启后支付宝走真实沙箱，其余三个渠道仍由 Mock 兜底（D2-DEC-1）。
+      # 缺任何一项都会启动失败：不静默降级成 Mock，否则会出现「假支付成功」。
+      enabled: ${ALIPAY_ENABLED:false}
+      app-id: ${ALIPAY_APP_ID:}
+      # 应用私钥（PKCS8）与支付宝公钥（X509），只走环境变量
+      private-key: ${ALIPAY_PRIVATE_KEY:}
+      alipay-public-key: ${ALIPAY_PUBLIC_KEY:}
+      gateway-url: ${ALIPAY_GATEWAY_URL:https://openapi-sandbox.dl.alipaydev.com/gateway.do}
+      # 必须是公网可达的完整 URL，且能穿过 nginx 的 /api 代理
+      notify-url: ${ALIPAY_NOTIFY_URL:}
+      # 支付后浏览器回跳的地址前缀；实际拼成 {base}/{orderId}?returned=1，落到订单详情页
+      return-url-base: ${ALIPAY_RETURN_URL_BASE:}
+      sign-type: ${ALIPAY_SIGN_TYPE:RSA2}
 
   pagination:
     default-size: 10
@@ -87,4 +101,5 @@ springdoc:
 
 logging:
   level:
-    org.hibernate.SQL: info
+    # 打开会把每条 SQL 都打进日志，生产上是纯噪声；排查 SQL 时临时改成 info。
+    org.hibernate.SQL: warn

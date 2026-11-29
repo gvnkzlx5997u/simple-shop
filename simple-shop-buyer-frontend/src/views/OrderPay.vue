@@ -30,6 +30,7 @@ const notFound = ref(false)
 /** 每次进页面都从空开始：支付失败时后端不记渠道，前端也不该替它记住上次选的。 */
 const channel = ref<PaymentChannel | ''>('')
 const paying = ref(false)
+const redirecting = ref(false)
 const actionError = ref('')
 
 const deadline = computed(() => order.value?.pay_deadline ?? null)
@@ -57,8 +58,10 @@ async function pay(): Promise<void> {
   actionError.value = ''
   try {
     const result = await payOrder(order.value.order_id, channel.value)
-    // 真实渠道要跳转时才有值；Mock 恒为空，直接回详情看已支付。
+    // 真实渠道（如支付宝沙箱）要整页跳转时才有值；Mock 模式恒为空，直接回详情看已支付。
     if (result.redirect_url) {
+      // 先置标记再跳：跳转是异步的，这期间按钮不能让人再点一次。
+      redirecting.value = true
       window.location.assign(result.redirect_url)
       return
     }
@@ -164,13 +167,17 @@ onMounted(load)
 
           <p v-if="actionError" class="text-error">{{ actionError }}</p>
 
+          <p v-if="channel === 'ALIPAY'" class="muted text-xs">
+            支付宝会跳转到收银台，付款后跳回本站；回到订单页后可能要等几秒才显示已支付。
+          </p>
+
           <button
             class="btn btn-primary w-full"
             data-testid="pay-submit"
-            :disabled="!channel || paying || expired"
+            :disabled="!channel || paying || redirecting || expired"
             @click="pay"
           >
-            {{ paying ? '支付中…' : '确认支付' }}
+            {{ redirecting ? '正在跳转支付宝…' : paying ? '支付中…' : '确认支付' }}
           </button>
           <p class="muted text-xs">支付失败不会改变订单，可以换个渠道重试。</p>
         </div>

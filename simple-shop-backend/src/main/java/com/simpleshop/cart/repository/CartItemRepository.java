@@ -18,8 +18,6 @@ public interface CartItemRepository extends JpaRepository<CartItem, String> {
 
     List<CartItem> findByBuyerIdAndGoodsIdIn(String buyerId, Collection<String> goodsIds);
 
-    boolean existsByBuyerIdAndGoodsId(String buyerId, String goodsId);
-
     /**
      * 按「买家 + 商品」删除，返回删除行数。
      *
@@ -47,7 +45,7 @@ public interface CartItemRepository extends JpaRepository<CartItem, String> {
      *
      * <p>返回值的行数<b>不能</b>用来判断是否新增：MySQL Connector/J 默认
      * {@code useAffectedRows=false}，冲突时返回的是「找到的行数」(1) 而不是「影响的行数」(0)。
-     * 需要区分「新增 / 已存在」时，先用 {@link #existsByBuyerIdAndGoodsId} 判断。
+     * 也正因为区分不出「新增 / 重复点击」，加购不写审计——重复点击不该被记成多笔业务动作。
      */
     @Modifying(flushAutomatically = true)
     @Query(value = """
