@@ -1,17 +1,22 @@
 # simple-shop 后端
 
 > 单卖家在线购物系统的后端：商品两态、订单七态、购物车与收藏、地址簿、支付（Mock）、物流与售后。本文写**结构与业务口径**，接口清单与字段不在这里维护。
+> **当前阶段：阶段五前置任务（v1.7.x）。** 已做会话落库（v1.7.0）与入口默认拒绝 + 接入密钥（v1.7.1）；智能体接口尚未实现，阶段四的对外契约不变。
 
 ## 先看哪里
 
 | 要找什么 | 去哪 |
 | --- | --- |
-| 接口清单、请求/响应字段、错误码枚举 | [openapi.json](../simple-shop-doc/阶段四/openapi.json)（机器可读）+ 运行时的 `/swagger-ui/index.html`（可试调） |
+| 接口清单、请求/响应字段、错误码枚举 | [openapi.json](../simple-shop-doc/阶段四/openapi.json)（机器可读，**阶段四冻结快照**）+ 运行时的 `/swagger-ui/index.html`（可试调） |
 | 谁能做什么、状态矩阵、字段语义、错误码含义 | [契约交接](../simple-shop-doc/阶段四/契约交接.md) |
+| 阶段五范围、前置改造清单与版本节奏 | [`simple-shop-doc/阶段五/目录.md`](../simple-shop-doc/阶段五/目录.md) |
+| 鉴权怎么改的（会话落库、默认拒绝、接入密钥） | [鉴权改造设计 §10–§11](../simple-shop-doc/阶段五/阶段五-前置任务-鉴权改造设计.md) |
 | 阶段四范围与任务拆分 | [`simple-shop-doc/阶段四/目录.md`](../simple-shop-doc/阶段四/目录.md) |
 | 代码里的码表 | `common/api/ErrorCode.java`（唯一来源，本文不复述） |
 
-接口按调用方分三组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`。鉴权走 `Authorization: Bearer <token>`，买家与卖家令牌不能互用。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
+接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及阶段五为平台智能体预留的 `/carts`、`/checkout_sessions`、`/api/agent/**`（**v1.7.2 起实现，现在访问只有 401/404**）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
+
+鉴权是**默认拒绝**：`SecurityConfig` 的路径规则决定谁能进，未登记的路径一律要身份（未登录时先 401，不会走到 404）。两类凭据都走 `Authorization: Bearer`——会话令牌 `ss_`（人）、接入密钥 `sk_live_`（平台智能体）。买家与卖家令牌不能互用，角色用错端返回 401 + `10002` 而不是 403。
 
 ## 技术基线
 
@@ -22,14 +27,15 @@
 | Spring Boot | 3.5.16 |
 | 持久化 | Spring Data JPA + Hibernate，MySQL 8.0.16+ |
 | 迁移 | Flyway + 手写 SQL |
-| 会话 | 进程内 token，买家/卖家按角色隔离 |
+| 会话 | 落库（`simpleshop_session`），只存令牌摘要；滑动 30m + 绝对 12h，可撤销、跨重启有效 |
+| 鉴权 | Spring Security 过滤器链，默认拒绝 + 路径白名单；接入密钥 `sk_live_` 走同一条链 |
 | 前端 | 前后端分离，后端只提供 REST 与媒体文件 |
 
 ## 目录结构
 
 ```text
 src/main/java/com/simpleshop/
-  common/      统一响应与错误码、鉴权与当前用户、媒体落盘、限流、UTC 时间、主键生成、审计
+  common/      统一响应与错误码、鉴权（过滤器链、会话、接入密钥）、媒体落盘、限流、UTC 时间、主键生成、审计
   account/     买家/卖家账号、卖家客户查询
   address/     收货地址簿
   category/    一级/二级类别
@@ -42,7 +48,7 @@ src/main/java/com/simpleshop/
   aftersale/   售后单、处理结果、售后退款
 src/main/resources/
   application.yml      配置（全部可用环境变量覆盖）
-  db/migration/        Flyway：V1 基线 → V2 种子 → V3 阶段三 → V4 阶段四
+  db/migration/        Flyway：V1 基线 → V2 种子 → V3 阶段三 → V4 阶段四 → V5 支付宝退款 → V6 会话与接入密钥
 db/阶段三/              阶段三迁移归档（不参与运行，仅供对照）
 ```
 
@@ -66,7 +72,7 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - 默认测试镜像为 `mysql:8.0`，与部署使用同一 tag；容器只存在于测试 JVM。首次运行需拉取 `mysql:8.0` 与 `testcontainers/ryuk`，之后走本机镜像缓存。
 - `-Plocal-mysql` 用 `TEST_DB_URL`（默认 `jdbc:mysql://localhost:3306/simple_shop_test`），迁移测试会创建随机命名临时库并删除；账号取 `TEST_DB_USERNAME`/`TEST_DB_PASSWORD`，缺省回退 `DB_USERNAME`/`DB_PASSWORD`。
 - Testcontainers/JUnit/ArchUnit 都是 `test` scope，不进 `target/simple-shop.war`，生产部署无需 Docker。
-- 应用启动时 Flyway 依次执行 V1→V4，随后由 `ddl-auto=validate` 校验实体与表结构。
+- 应用启动时 Flyway 依次执行 V1→V6，随后由 `ddl-auto=validate` 校验实体与表结构。
 - 构建产物为 `target/simple-shop.war`，可 `java -jar` 启动。镜像由本工程 `Dockerfile` 构建，编排见 [`deploy/`](../deploy/README.md)。
 
 ## 配置
@@ -90,6 +96,8 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 | `ALIPAY_GATEWAY_URL` | 沙箱网关 | 换生产环境时必须改 |
 | `ALIPAY_NOTIFY_URL` / `ALIPAY_RETURN_URL_BASE` | 空 | 公网完整 URL；回跳地址按订单拼成 `{base}/{orderId}?returned=1`，前端据此轮询结果 |
 | `ALIPAY_SIGN_TYPE` | `RSA2` | 只有老应用用 `RSA` |
+| `AGENT_API_KEY` | 空 | 平台智能体的接入密钥（`sk_live_` + 32 字节随机数 base64url）。启动时幂等写入 `simpleshop_agent_api_key`，库里只留摘要；空则智能体接口一律 401，商城不受影响 |
+| `SESSION_TIMEOUT` / `SESSION_ABSOLUTE_TIMEOUT` | `30m` / `12h` | 会话滑动过期与绝对过期；`SESSION_TOUCH_INTERVAL` 控制续期写库节流（默认 `60s`） |
 
 媒体限制（商品图 / 描述图 5MB、描述视频 20MB、multipart 上限 25MB）与分页默认值都在 `application.yml` 的 `simple-shop.*` 下，改前先读那几行。买家侧上传入口只开放售后凭证图，用途白名单写在服务里，不靠前端自觉。
 
@@ -162,15 +170,15 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 ## 数据库
 
 - 开发库 `simple_shop`、测试库 `simple_shop_test`、E2E 库 `simple_shop_e2e` 互相隔离，不要混用。
-- 活动迁移脚本：V1 基线（12 张表）、V2 种子（卖家账号）、V3 阶段三（删意向与归档四表、商品加下架原因与时间、建订单/订单项/购物车/收藏）、V4 阶段四（订单加收货/支付/物流字段并转七态、删买家默认交易地点、建地址与售后四表）。迁移后共 16 张表。
+- 活动迁移脚本：V1 基线（12 张表）、V2 种子（卖家账号）、V3 阶段三（删意向与归档四表、商品加下架原因与时间、建订单/订单项/购物车/收藏）、V4 阶段四（订单加收货/支付/物流字段并转七态、删买家默认交易地点、建地址与售后四表）、V5 支付宝退款状态、V6 会话与接入密钥（`simpleshop_session` + `simpleshop_agent_api_key`）。迁移后共 **18 张表**。
 - `V3` 归档在 `db/阶段三/`，与执行版本保持一致；**已发布的迁移脚本不得修改**，只能追加新版本。
-- `V4` 要求订单表为空：开发库与 E2E 库按「备份 → 删库 → 启动由 Flyway 跑到 V4」重建，旧订单不迁移。
+- `V4` 要求订单表为空：开发库与 E2E 库按「备份 → 删库 → 启动由 Flyway 跑到当前版本」重建，旧订单不迁移。**V6 只新增两张表，从 v1.6.1 升级不需要重建库。**
 - 数据库按阶段重建，旧数据卷不能跨阶段复用。种子卖家账号 `seller`，初始口令 `Abcd@1234`，首次登录后请修改。
 
 ## 代码约定
 
 - 时间写入统一使用 `DatabaseTimeProvider`，库内一律 UTC；实体时间字段保留 `@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)`。
-- 会话区分买家与卖家角色，令牌不能互用。
+- 会话落库、只存令牌摘要；区分买家与卖家角色，令牌不能互用。改密与登出写 `revoked_at`，行保留 7 天后由定时任务清理。
 - 请求 DTO 在边界做存在性、长度与上下界校验（`@Valid` + Bean Validation），失败返回 HTTP 400 + 参数错误码并附 `errors: [{field, message}]`，字段名使用请求体 JSON 键。
 - 账号字段的语义校验仍在 Service 层：用户名/账号 1~50 字符且不含空白/控制字符/尖括号；密码至少 8 字符且 UTF-8 不超过 72 字节；电话为 7~20 位数字与 `-`。注册只收用户名、口令、电话，多传未定义字段会 400。
 - 类别名、商品名去首尾空白后 1~50 字符，拒绝控制字符、换行与尖括号；价格必须大于 0、不超过 999999.99 且最多两位小数；发布库存至少为 1。
