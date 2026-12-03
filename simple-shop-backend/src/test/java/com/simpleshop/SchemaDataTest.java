@@ -12,8 +12,8 @@ import com.simpleshop.testing.DataLayerTestBase;
 class SchemaDataTest extends DataLayerTestBase {
 
     @Test
-    @DisplayName("迁移到 V4 后正好 16 张业务表：交易四表、地址与售后四表都在，意向与归档不在")
-    void migratesToSixteenTables() {
+    @DisplayName("迁移到 V6 后正好 18 张表：交易四表、地址售后四表、会话与接入密钥两表都在")
+    void migratesToEighteenTables() {
         List<String> tables = jdbcTemplate.queryForList(
                 "select table_name from information_schema.tables "
                         + "where table_schema = database() and table_name like 'simpleshop\\_%'",
@@ -35,7 +35,9 @@ class SchemaDataTest extends DataLayerTestBase {
                 "simpleshop_address",
                 "simpleshop_aftersale",
                 "simpleshop_aftersale_image",
-                "simpleshop_payment_refund");
+                "simpleshop_payment_refund",
+                "simpleshop_session",
+                "simpleshop_agent_api_key");
         assertThat(tables).doesNotContain(
                 "simpleshop_intention",
                 "simpleshop_intention_history",

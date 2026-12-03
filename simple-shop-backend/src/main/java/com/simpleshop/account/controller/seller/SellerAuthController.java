@@ -20,8 +20,8 @@ import com.simpleshop.account.dto.SellerLoginRequest;
 import com.simpleshop.account.service.SellerAuthService;
 import com.simpleshop.common.api.ApiResponse;
 import com.simpleshop.common.api.ClientIp;
-import com.simpleshop.common.auth.AuthInterceptor;
 import com.simpleshop.common.auth.AuthPrincipal;
+import com.simpleshop.common.auth.BearerToken;
 import com.simpleshop.common.auth.CurrentUser;
 import com.simpleshop.common.auth.SessionStore;
 import com.simpleshop.common.text.UtcIso8601;
@@ -53,7 +53,7 @@ public class SellerAuthController {
     @DeleteMapping("/session")
     @Operation(summary = "卖家退出；无令牌或令牌无效时也返回成功")
     public ApiResponse<Void> logout(HttpServletRequest httpRequest) {
-        String token = AuthInterceptor.extractToken(httpRequest);
+        String token = BearerToken.extract(httpRequest);
         if (token != null) {
             sessions.remove(token);
         }

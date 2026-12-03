@@ -54,7 +54,8 @@ public class BuyerAuthServiceImpl implements BuyerAuthService {
         }
     }
 
-    @Transactional(readOnly = true)
+    /** 登录要写一行会话，不能标 readOnly：只读事务在 Hibernate 下会跳过刷写。 */
+    @Transactional
     public SessionStore.Session login(BuyerLoginRequest request, String clientKey) {
         requireRateLimit(RateLimiter.Scope.LOGIN,
                 RateLimiter.loginKey(request.username(), clientKey));

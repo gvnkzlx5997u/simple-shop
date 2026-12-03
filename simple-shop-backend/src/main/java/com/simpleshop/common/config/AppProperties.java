@@ -19,6 +19,7 @@ public class AppProperties {
 
     private final Media media = new Media();
     private final Session session = new Session();
+    private final Agent agent = new Agent();
     private final RateLimit rateLimit = new RateLimit();
     private final Pagination pagination = new Pagination();
     private final Payment payment = new Payment();
@@ -30,6 +31,10 @@ public class AppProperties {
 
     public Session getSession() {
         return session;
+    }
+
+    public Agent getAgent() {
+        return agent;
     }
 
     public RateLimit getRateLimit() {
@@ -120,10 +125,12 @@ public class AppProperties {
         }
     }
 
+    /** 会话策略。原会话在进程内，靠「容差」吸收并发续期竞态；落库后由行级更新保证，容差已移除。 */
     public static class Session {
 
         private Duration timeout = Duration.ofMinutes(30);
-        private Duration timeoutTolerance = Duration.ofSeconds(60);
+        private Duration absoluteTimeout = Duration.ofHours(12);
+        private Duration touchInterval = Duration.ofSeconds(60);
 
         public Duration getTimeout() {
             return timeout;
@@ -133,12 +140,46 @@ public class AppProperties {
             this.timeout = timeout;
         }
 
-        public Duration getTimeoutTolerance() {
-            return timeoutTolerance;
+        public Duration getAbsoluteTimeout() {
+            return absoluteTimeout;
         }
 
-        public void setTimeoutTolerance(Duration timeoutTolerance) {
-            this.timeoutTolerance = timeoutTolerance;
+        public void setAbsoluteTimeout(Duration absoluteTimeout) {
+            this.absoluteTimeout = absoluteTimeout;
+        }
+
+        public Duration getTouchInterval() {
+            return touchInterval;
+        }
+
+        public void setTouchInterval(Duration touchInterval) {
+            this.touchInterval = touchInterval;
+        }
+    }
+
+    /** 平台智能体的接入凭据。密钥只在启动时从环境变量读一次，库里只留摘要。 */
+    public static class Agent {
+
+        /** 启动引导写入的密钥；为空则不引导，智能体接口全部 401。 */
+        private String apiKeyBootstrap = "";
+
+        /** 密钥 last_used_at 的写库节流；它只用于判断「能否安全轮换旧密钥」，不必每次请求都写。 */
+        private Duration touchInterval = Duration.ofSeconds(60);
+
+        public String getApiKeyBootstrap() {
+            return apiKeyBootstrap;
+        }
+
+        public void setApiKeyBootstrap(String apiKeyBootstrap) {
+            this.apiKeyBootstrap = apiKeyBootstrap;
+        }
+
+        public Duration getTouchInterval() {
+            return touchInterval;
+        }
+
+        public void setTouchInterval(Duration touchInterval) {
+            this.touchInterval = touchInterval;
         }
     }
 

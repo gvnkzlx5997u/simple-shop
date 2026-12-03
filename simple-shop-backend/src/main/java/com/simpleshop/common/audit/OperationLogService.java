@@ -8,8 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.simpleshop.common.auth.AuthInterceptor;
-import com.simpleshop.common.auth.AuthPrincipal;
+import com.simpleshop.common.auth.AuthAttributes;
+import com.simpleshop.common.auth.AuthSubject;
 import com.simpleshop.common.tx.AfterCommit;
 
 /**
@@ -98,10 +98,7 @@ public class OperationLogService {
         try {
             if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
                 HttpServletRequest request = attributes.getRequest();
-                Object value = request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
-                if (value instanceof AuthPrincipal principal) {
-                    return principal.role() + ":" + principal.username();
-                }
+                return AuthAttributes.get(request).map(AuthSubject::auditName).orElse("unknown");
             }
         } catch (RuntimeException ignored) {
             // 脱离请求上下文时降级，审计失败不应影响业务

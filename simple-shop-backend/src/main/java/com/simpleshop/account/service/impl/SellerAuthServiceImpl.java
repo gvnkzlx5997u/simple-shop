@@ -42,7 +42,8 @@ public class SellerAuthServiceImpl implements SellerAuthService {
         this.audit = audit;
     }
 
-    @Transactional(readOnly = true)
+    /** 登录要写一行会话，不能标 readOnly：只读事务在 Hibernate 下会跳过刷写。 */
+    @Transactional
     public SessionStore.Session login(SellerLoginRequest request, String clientKey) {
         requireRateLimit(RateLimiter.loginKey(request.account(), clientKey));
         String account = AccountRules.account(request.account());

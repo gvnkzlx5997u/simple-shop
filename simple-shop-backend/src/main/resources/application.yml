@@ -51,8 +51,19 @@ simple-shop:
     description-video-max-size: 20MB
 
   session:
-    timeout: 30m
-    timeout-tolerance: 60s
+    # 会话落库：令牌只存摘要，重启不掉线。
+    timeout: ${SESSION_TIMEOUT:30m}
+    # 绝对过期：滑动续期不能越过它，避免「一直用就永不过期」。
+    absolute-timeout: ${SESSION_ABSOLUTE_TIMEOUT:12h}
+    # 续期写库节流：距上次访问不足该时长时只读不写。
+    touch-interval: ${SESSION_TOUCH_INTERVAL:60s}
+
+  agent:
+    # 平台智能体的接入密钥，启动时幂等写入库（库里只存摘要）；为空则智能体接口一律 401。
+    # 生成方式：sk_live_ + 32 字节随机数的 base64url，登记到平台「商家接入」页的 API Key。
+    api-key-bootstrap: ${AGENT_API_KEY:}
+    # 密钥 last_used_at 的写库节流。
+    touch-interval: 60s
 
   rate-limit:
     # 保护性限流总开关：开发与测试直接关掉，不要靠调大阈值绕过。
