@@ -57,6 +57,9 @@ services:
       DB_USERNAME: ${DB_USERNAME:-simpleshop}
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
       MEDIA_DIR: /app/data/images
+      # 平台智能体接入密钥（sk_live_...）：启动时幂等写入库，库里只留摘要。
+      # 留空则智能体接口一律 401，商城照常营业。
+      AGENT_API_KEY: ${AGENT_API_KEY:-}
       TZ: UTC
     volumes:
       # ⚠️ 商品图片必须持久化：归档不搬迁图片文件（DEC-09）

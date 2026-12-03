@@ -8,9 +8,11 @@ import com.simpleshop.common.api.BusinessException;
 import com.simpleshop.common.api.ErrorCode;
 
 /**
- * 从当前请求读取已认证主体。
+ * 从当前请求读取已认证的人。
  *
- * <p>拿不到主体时按会话失效处理，避免调用方把 {@code null} 继续当账号使用。
+ * <p>只认 {@link AuthPrincipal}：接入密钥不是账号，拿它调买家接口应当先被授权规则拒掉，
+ * 而不是在这里变出一个空主体。拿不到主体时按会话失效处理，避免调用方把 {@code null}
+ * 继续当账号使用。
  */
 public final class CurrentUser {
 
@@ -22,7 +24,8 @@ public final class CurrentUser {
     }
 
     public static Optional<AuthPrincipal> optional(HttpServletRequest request) {
-        Object value = request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
-        return value instanceof AuthPrincipal principal ? Optional.of(principal) : Optional.empty();
+        return AuthAttributes.get(request)
+                .filter(AuthPrincipal.class::isInstance)
+                .map(AuthPrincipal.class::cast);
     }
 }

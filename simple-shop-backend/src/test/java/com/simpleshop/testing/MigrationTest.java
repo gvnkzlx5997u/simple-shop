@@ -35,7 +35,7 @@ import com.simpleshop.order.entity.OrderItem;
 import com.simpleshop.payment.entity.PaymentRefund;
 
 /**
- * 空库迁移验证：在一次性 MySQL 里跑 V1→V4，再用 Hibernate 的 validate 校验实体与表结构。
+ * 空库迁移验证：在一次性 MySQL 里跑 V1→V6，再用 Hibernate 的 validate 校验实体与表结构。
  *
  * <p>默认在 Testcontainers 容器里执行；{@code -Plocal-mysql} 时在本机 MySQL 上创建
  * 一个随机命名的临时库，验证完立即删除，不碰 {@code simple_shop} / {@code simple_shop_test}。
@@ -108,7 +108,7 @@ class MigrationTest {
                 .load();
         flyway.migrate();
 
-        assertThat(flyway.info().applied()).hasSize(5);
+        assertThat(flyway.info().applied()).hasSize(6);
         assertSchema(url, user, password);
         validateWithHibernate(url, user, password);
     }
@@ -119,7 +119,7 @@ class MigrationTest {
             assertThat(count(statement,
                     "select count(*) from information_schema.tables "
                             + "where table_schema = database() and table_name like 'simpleshop_%'"))
-                    .isEqualTo(16);
+                    .isEqualTo(18);
             assertThat(count(statement,
                     "select count(*) from information_schema.tables "
                             + "where table_schema = database() and table_name in ("
@@ -166,9 +166,28 @@ class MigrationTest {
                             + "and table_name = 'simpleshop_payment_refund' "
                             + "and column_name in ('status', 'gateway_refund_no', 'ref_id')"))
                     .isEqualTo(3);
+            // V6：会话落库与接入密钥。会话只存令牌摘要，且有绝对过期与撤销时间。
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() "
+                            + "and table_name = 'simpleshop_session' "
+                            + "and column_name in ('token_hash', 'principal_type', "
+                            + "'absolute_expires_at', 'revoked_at')"))
+                    .isEqualTo(4);
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() "
+                            + "and table_name = 'simpleshop_session' "
+                            + "and column_name in ('token', 'password')"))
+                    .isZero();
+            assertThat(count(statement,
+                    "select count(*) from information_schema.tables "
+                            + "where table_schema = database() "
+                            + "and table_name = 'simpleshop_agent_api_key'"))
+                    .isEqualTo(1);
             assertThat(count(statement,
                     "select count(*) from flyway_schema_history where success = 1"))
-                    .isEqualTo(5);
+                    .isEqualTo(6);
         }
     }
 

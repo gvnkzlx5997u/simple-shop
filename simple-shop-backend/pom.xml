@@ -107,10 +107,10 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- 只引入 BCrypt，不引入 spring-boot-starter-security。 -->
+        <!-- 鉴权入口（过滤器链与路径规则）。BCrypt 由它传递引入，不再单独声明。 -->
         <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-crypto</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
     </dependencies>
 
