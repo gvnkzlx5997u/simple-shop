@@ -8,7 +8,7 @@
 
 | 阶段 | 范围 | 后端 | 买家端 | 卖家端 | E2E |
 | --- | --- | :---: | :---: | :---: | :---: |
-| **阶段五（Agent+ 智能体升级）· 前置任务** | 鉴权改造、入口默认拒绝、前端契约共享、协议外壳、交易底座 | 🚧 进行中（v1.7.1 已本地验证；v1.7.2 S1 脚手架完成） | 🚧 v1.7.2 S1 脚手架完成 | 🚧 v1.7.2 S1 脚手架完成 | ✅ 142 条（v1.7.0 全量回归通过） |
+| **阶段五（Agent+ 智能体升级）· 前置任务** | 鉴权改造、入口默认拒绝、前端契约共享、协议外壳、交易底座 | 🚧 进行中（v1.7.1 已本地验证；v1.7.2 S2 契约包接通） | 🚧 v1.7.2 S2 契约包接通 | 🚧 v1.7.2 S2 契约包接通 | ✅ 142 条（v1.7.0 全量回归通过） |
 | **阶段四（挑战需求 C）** | 支付升级、配送升级、售后服务升级 | ✅ 已交付 | ✅ 已交付 | ✅ 已交付 | ✅ 142 条（阶段四收口） |
 
 > 阶段一、阶段二、阶段三已归档，只作追溯，文档见 [`simple-shop-doc/`](simple-shop-doc/README.md)。
@@ -40,6 +40,7 @@
 | `simple-shop-buyer-frontend/` | 买家端 SPA | 见 [README](simple-shop-buyer-frontend/README.md) |
 | `simple-shop-seller-frontend/` | 卖家端 SPA | 见 [README](simple-shop-seller-frontend/README.md) |
 | `simple-shop-test-e2e/` | Playwright 端到端测试 | 见 [README](simple-shop-test-e2e/README.md) |
+| `packages/api-contract/` | 三端共享的后端契约包：路径、业务码，后续加入 DTO schema | 见 [目录说明](packages/api-contract/目录.md) |
 | `simple-shop-doc/` | 分阶段项目文档 | 见 [文档目录](simple-shop-doc/README.md) |
 | `deploy/` | 本地构建的三容器 Compose 部署 | 见 [部署说明](deploy/README.md) |
 | `deploy-cloud/` | 使用云端镜像的三容器 Compose 部署 | 同上 |

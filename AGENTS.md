@@ -17,6 +17,7 @@
 | `simple-shop-buyer-frontend/` | 买家 SPA（挂 `/`） | `README.md`：功能域、本地存储、订单与售后口径、样式约定；路由与接口见 `src/` |
 | `simple-shop-seller-frontend/` | 卖家 SPA（挂 `/seller/`） | `README.md`：订单/售后/物流口径、发布流程、样式约定；路由与接口见 `src/` |
 | `simple-shop-test-e2e/` | Playwright 端到端 | `README.md`：环境、跑法、用例清单与现状 |
+| `packages/api-contract/` | 三端共享契约（路径/码表/schema） | `目录.md`；只放契约与纯函数，不放 Vue/Pinia/axios 实例 |
 | `simple-shop-doc/` | 分阶段文档 | `阶段四/目录.md` |
 | `deploy/`、`deploy-cloud/` | 三容器 Compose（本地构建 / 云端镜像） | `deploy/README.md` |
 
