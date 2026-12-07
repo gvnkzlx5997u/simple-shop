@@ -1,0 +1,29 @@
+{
+  "name": "@simple-shop/api-contract",
+  "version": "0.1.0",
+  "private": true,
+  "description": "simple-shop 后端 Web 契约的单一来源：路径、业务码，后续加入 DTO schema 与校验原语",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.0",
+    "typescript": "~6.0.3"
+  }
+}

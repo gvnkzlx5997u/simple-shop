@@ -10,7 +10,9 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:auth": "playwright test tests/01-auth.spec.ts",
+    "pretypecheck": "pnpm --filter @simple-shop/api-contract build",
     "typecheck": "tsc --noEmit",
+    "pretest": "pnpm --filter @simple-shop/api-contract build",
     "clean": "node scripts/clean.js",
     "perf": "node scripts/perf.mjs",
     "report": "playwright show-report report",
@@ -21,6 +23,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@simple-shop/api-contract": "workspace:*",
     "@playwright/test": "^1.64.0",
     "@types/node": "24.19.2",
     "mysql2": "^3.24.6",

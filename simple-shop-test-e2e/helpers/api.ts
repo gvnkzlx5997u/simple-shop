@@ -11,6 +11,7 @@
  *
  * 阶段二下线的接口（意向、交易裁决、历史、重新上架）已整段移除，不要再加回来。
  */
+import { ENDPOINTS } from '@simple-shop/api-contract';
 import { request, type APIRequestContext } from '@playwright/test';
 
 import { API_URL, SELLER_ACCOUNT, SELLER_PASSWORD } from './config';
@@ -192,11 +193,11 @@ export interface GoodsView {
 }
 
 export async function publishGoods(ctx: APIRequestContext, token: string, input: PublishInput) {
-  return ok<GoodsView>(ctx, 'POST', '/api/seller/goods', input, { token });
+  return ok<GoodsView>(ctx, 'POST', ENDPOINTS.sellerGoods, input, { token });
 }
 
 export async function getSellerGoods(ctx: APIRequestContext, token: string, id: string) {
-  return ok<GoodsView>(ctx, 'GET', `/api/seller/goods/${id}`, undefined, { token });
+  return ok<GoodsView>(ctx, 'GET', ENDPOINTS.sellerGoodsItem(id), undefined, { token });
 }
 
 export async function updateStock(ctx: APIRequestContext, token: string, id: string, stock: number) {
@@ -314,15 +315,15 @@ export interface OrderItemRow {
 
 /** 加购；非在售商品返回 70001。接口只回成功/失败，不回明细。 */
 export async function addToCart(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
-  return ok(ctx, 'POST', '/api/buyer/cart', { goods_id: goodsId }, { token: buyerToken });
+  return ok(ctx, 'POST', ENDPOINTS.buyerCart, { goods_id: goodsId }, { token: buyerToken });
 }
 
 export async function listCart(ctx: APIRequestContext, buyerToken: string) {
-  return ok<{ items: CartRow[] }>(ctx, 'GET', '/api/buyer/cart', undefined, { token: buyerToken });
+  return ok<{ items: CartRow[] }>(ctx, 'GET', ENDPOINTS.buyerCart, undefined, { token: buyerToken });
 }
 
 export async function removeFromCart(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
-  return ok(ctx, 'DELETE', `/api/buyer/cart/${goodsId}`, undefined, { token: buyerToken });
+  return ok(ctx, 'DELETE', ENDPOINTS.buyerCartItem(goodsId), undefined, { token: buyerToken });
 }
 
 export async function addFavorite(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
@@ -446,21 +447,21 @@ export async function listBuyerOrders(
   return ok<{ items: OrderRow[]; page: number; page_size: number; total: number }>(
     ctx,
     'GET',
-    `/api/buyer/orders${search ? `?${search}` : ''}`,
+    ENDPOINTS.buyerOrders + (search ? `?${search}` : ''),
     undefined,
     { token: buyerToken },
   );
 }
 
 export async function buyerOrderDetail(ctx: APIRequestContext, buyerToken: string, orderId: string) {
-  return ok<OrderRow>(ctx, 'GET', `/api/buyer/orders/${orderId}`, undefined, { token: buyerToken });
+  return ok<OrderRow>(ctx, 'GET', ENDPOINTS.buyerOrder(orderId), undefined, { token: buyerToken });
 }
 
 export async function buyerCancelOrder(ctx: APIRequestContext, buyerToken: string, orderId: string) {
   return ok<{ order_id: string; status: OrderStatus }>(
     ctx,
     'POST',
-    `/api/buyer/orders/${orderId}/cancel`,
+    ENDPOINTS.buyerOrderCancel(orderId),
     {},
     { token: buyerToken },
   );
@@ -555,7 +556,7 @@ export async function payOrder(
   return ok<{ order_id: string; order_no: string; status: OrderStatus; paid_at: string }>(
     ctx,
     'POST',
-    `/api/buyer/orders/${orderId}/pay`,
+    ENDPOINTS.buyerOrderPay(orderId),
     { payment_channel: channel },
     { token: buyerToken },
   );
@@ -566,7 +567,7 @@ export async function confirmReceipt(ctx: APIRequestContext, buyerToken: string,
   return ok<{ order_id: string; order_no: string; status: OrderStatus }>(
     ctx,
     'POST',
-    `/api/buyer/orders/${orderId}/confirm-receipt`,
+    ENDPOINTS.buyerOrderConfirmReceipt(orderId),
     {},
     { token: buyerToken },
   );

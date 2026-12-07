@@ -4,13 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "pnpm --filter @simple-shop/api-contract build",
     "dev": "vite",
+    "prebuild": "pnpm --filter @simple-shop/api-contract build",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "test:unit": "vitest run test/",
     "test:watch": "vitest test/"
   },
   "dependencies": {
+    "@simple-shop/api-contract": "workspace:*",
     "axios": "^1.20.0",
     "pinia": "^4.1.0",
     "vue": "^3.5.44",

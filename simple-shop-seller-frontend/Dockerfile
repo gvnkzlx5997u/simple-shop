@@ -18,12 +18,15 @@ WORKDIR /repo
 
 # 先装依赖，利用层缓存；工作区需要三份清单才能校验 lockfile。
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY packages/api-contract/package.json packages/api-contract/
 COPY simple-shop-seller-frontend/package.json simple-shop-seller-frontend/
 COPY simple-shop-test-e2e/package.json simple-shop-test-e2e/
-RUN pnpm install --frozen-lockfile --filter simple-shop-seller-frontend
+RUN pnpm install --frozen-lockfile --filter @simple-shop/api-contract --filter simple-shop-seller-frontend
 
+COPY packages ./packages
 COPY simple-shop-seller-frontend ./simple-shop-seller-frontend
-RUN pnpm --filter simple-shop-seller-frontend type-check \
+RUN pnpm --filter @simple-shop/api-contract build \
+ && pnpm --filter simple-shop-seller-frontend type-check \
  && pnpm --filter simple-shop-seller-frontend exec vite build --base=/seller/
 
 # ---------------------------------------------------------------------------

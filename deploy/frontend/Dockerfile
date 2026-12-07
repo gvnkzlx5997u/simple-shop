@@ -6,7 +6,7 @@
 #   · nginx 同时托管两个 SPA，并把 /api、/media 反代到 backend
 #
 # 与 npm 时代的区别：依赖只装一次，两个 SPA 共享同一份 pnpm-lock.yaml；
-# 契约包（packages/api-contract）在 v1.7.2 S2 起加入，届时在这里补 COPY 与 build。
+# 契约包（packages/api-contract）作为 workspace 依赖先构建，再构建两个 SPA。
 # =============================================================================
 FROM node:24-bookworm-slim AS build
 
@@ -18,18 +18,22 @@ WORKDIR /repo
 
 # 先只拷清单，依赖层可缓存；源码后置，改页面不会让 pnpm install 重跑。
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY packages/api-contract/package.json packages/api-contract/
 COPY simple-shop-buyer-frontend/package.json simple-shop-buyer-frontend/
 COPY simple-shop-seller-frontend/package.json simple-shop-seller-frontend/
 COPY simple-shop-test-e2e/package.json simple-shop-test-e2e/
 
 RUN pnpm install --frozen-lockfile \
+      --filter @simple-shop/api-contract \
       --filter simple-shop-buyer-frontend \
       --filter simple-shop-seller-frontend
 
+COPY packages ./packages
 COPY simple-shop-buyer-frontend ./simple-shop-buyer-frontend
 COPY simple-shop-seller-frontend ./simple-shop-seller-frontend
 
-RUN pnpm --filter simple-shop-buyer-frontend build \
+RUN pnpm --filter @simple-shop/api-contract build \
+ && pnpm --filter simple-shop-buyer-frontend build \
  && pnpm --filter simple-shop-seller-frontend type-check \
  && pnpm --filter simple-shop-seller-frontend exec vite build --base=/seller/
 

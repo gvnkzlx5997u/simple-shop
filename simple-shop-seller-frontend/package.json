@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "pnpm --filter @simple-shop/api-contract build",
     "dev": "vite",
+    "prebuild": "pnpm --filter @simple-shop/api-contract build",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "build-only": "vite build",
@@ -15,6 +17,7 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
+    "@simple-shop/api-contract": "workspace:*",
     "axios": "^1.20.0",
     "pinia": "^4.0.3",
     "vue": "^3.5.42",
