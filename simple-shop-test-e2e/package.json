@@ -13,11 +13,12 @@
     "pretypecheck": "pnpm --filter @simple-shop/api-contract build",
     "typecheck": "tsc --noEmit",
     "pretest": "pnpm --filter @simple-shop/api-contract build",
-    "clean": "node scripts/clean.js",
     "perf": "node scripts/perf.mjs",
     "report": "playwright show-report report",
     "db:reset": "node scripts/reset-e2e-db.js",
-    "db:probe": "node scripts/reset-e2e-db.js --dry-run"
+    "db:probe": "node scripts/reset-e2e-db.js --dry-run",
+    "clean:artifacts": "node scripts/clean.js",
+    "test:main": "playwright test --grep-invert \"CO-09|CO-13\""
   },
   "keywords": [],
   "author": "",

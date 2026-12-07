@@ -23,7 +23,7 @@ cp .env.example .env     # Windows: copy .env.example .env
 ```
 
 `.env` 已在 `.gitignore` 里，**不要提交**。优先级是「真实环境变量 > `.env` > 代码默认值」，
-所以 CI 或临时切环境照旧可以 `E2E_DB_NAME=xxx npm test` 覆盖单项，其余仍从 `.env` 读。
+所以 CI 或临时切环境照旧可以 `E2E_DB_NAME=xxx pnpm --filter simple-shop-test-e2e test` 覆盖单项，其余仍从 `.env` 读。
 
 | 变量 | 用途 | 默认 |
 | --- | --- | --- |
@@ -41,8 +41,8 @@ cp .env.example .env     # Windows: copy .env.example .env
 | 服务 | 地址 | 说明 |
 | --- | --- | --- |
 | 后端 | `http://localhost:8080` | 连**独立 E2E 库**，不要连开发库 `simple_shop` |
-| 买家 SPA | `http://localhost:5174` | `npm run dev -- --port 5174` |
-| 卖家 SPA | `http://localhost:5173` | `npm run dev -- --port 5173` |
+| 买家 SPA | `http://localhost:5174` | 仓库根 `pnpm --filter simple-shop-buyer-frontend dev` |
+| 卖家 SPA | `http://localhost:5173` | 仓库根 `pnpm --filter simple-shop-seller-frontend dev` |
 
 后端启动示例（独立库 + 关闭限流，否则批量注册会被 50001 拒绝）：
 
@@ -91,8 +91,8 @@ $env:ALIPAY_ENABLED = "false"      # 显式写死更保险
 ### 2. E2E 库跑前重建（保证可重复）
 
 ```bash
-npm run db:probe     # 只探活并打印目标库，不动数据
-npm run db:reset     # DROP + CREATE simple_shop_e2e
+pnpm --filter simple-shop-test-e2e db:probe   # 只探活并打印目标库，不动数据
+pnpm --filter simple-shop-test-e2e db:reset   # DROP + CREATE simple_shop_e2e
 ```
 
 - 重建走 **node 直连**（`scripts/db.js`，mysql2），**不需要装 mysql 命令行、也不依赖它的安装路径**；
@@ -111,7 +111,8 @@ npm run db:reset     # DROP + CREATE simple_shop_e2e
 ### 3. 依赖
 
 ```bash
-npm ci
+# 在仓库根执行（三端共用一份 pnpm-lock.yaml）
+pnpm install
 ```
 
 ---
@@ -119,15 +120,19 @@ npm ci
 ## 二、怎么跑
 
 ```bash
-npm run clean                                # 清掉上一轮的 report/ evidence/ test-results/（只删生成物）
-npm test -- --grep-invert "CO-09|CO-13"      # A 批：140 条，约 2 分钟（日常只跑这一条）
-E2E_PAYMENT_FAIL_BATCH=1 npx playwright test -g "CO-09"   # B 批：后端加 PAYMENT_MOCK_FAIL_CHANNELS=ALIPAY
-E2E_TIMEOUT_BATCH=1 npx playwright test -g "CO-13"        # C 批：后端加 ORDER_PAYMENT_TIMEOUT=1m 等
-npx playwright test --headed                 # 看着它点
-npx playwright test tests/03-seller-goods.spec.ts   # 只跑某个 spec（低配机器推荐分批跑）
-npm run report                               # 看 HTML 报告
-npm run typecheck                            # 类型检查（Playwright 运行时只转译，不查类型）
+# 以下命令在仓库根执行
+pnpm e2e:clean                               # 清掉上一轮的 report/ evidence/ test-results/（只删生成物）
+pnpm --filter simple-shop-test-e2e test:main   # A 批：140 条，约 2 分钟（脚本内已排除 CO-09/CO-13）
+E2E_PAYMENT_FAIL_BATCH=1 pnpm --filter simple-shop-test-e2e exec playwright test -g "CO-09"   # B 批
+E2E_TIMEOUT_BATCH=1 pnpm --filter simple-shop-test-e2e exec playwright test -g "CO-13"        # C 批
+pnpm --filter simple-shop-test-e2e exec playwright test --headed         # 看着它点
+pnpm --filter simple-shop-test-e2e exec playwright test tests/03-seller-goods.spec.ts   # 只跑某个 spec
+pnpm --filter simple-shop-test-e2e report     # 看 HTML 报告
+pnpm --filter simple-shop-test-e2e typecheck  # 类型检查（Playwright 只转译，不查类型）
 ```
+
+> 不要用 `pnpm clean`：pnpm 12 会把它当内置命令并删除 `node_modules`；清理测试产物用 `pnpm e2e:clean`。
+> Windows PowerShell 里临时环境变量要写 `$env:E2E_PAYMENT_FAIL_BATCH=1`，不要用 Bash 的 `NAME=1 命令` 形式。
 
 ### 低配机器注意事项（本机实测踩过）
 
@@ -135,7 +140,7 @@ npm run typecheck                            # 类型检查（Playwright 运行�
 | --- | --- | --- |
 | 并发 | **固定 `workers: 1`**，不要加 `--workers` | 一个 Edge + 两个 Vite + 一个 JVM 已吃掉大部分内存，并发会把内存打满 |
 | 失败即停 | `maxFailures: 5`（配置里），想跑全量时加 `--max-failures=0` | 环境没起时继续跑只会反复开浏览器、堆 trace |
-| 缓存 | 每轮失败后 `npm run clean` | trace + 截图单轮可达几十 MB，越攒越慢 |
+| 缓存 | 每轮失败后 `pnpm e2e:clean` | trace + 截图单轮可达几十 MB，越攒越慢 |
 | 跑完 | 关掉三个服务再开新的一轮 | 三个服务常驻比跑用例本身更占内存 |
 | 证据 | 只在需要定位时保留 `evidence/`，确认后清理 | 报告与 trace 对下一轮没有价值 |
 | 后台 | 关闭IDE等应用，用终端启动 | 节省内存 |
@@ -147,7 +152,7 @@ BUYER_URL=http://localhost:5174 \
 SELLER_URL=http://localhost:5173 \
 API_URL=http://localhost:8080 \
 SELLER_PASSWORD=Abcd@1234 \
-npx playwright test
+pnpm --filter simple-shop-test-e2e test
 ```
 
 **换成部署形态（Compose）时**，只改 `.env` 里的这三个地址即可：
@@ -168,7 +173,7 @@ API_URL=http://localhost
 | --- | --- |
 | 要求Docker环境 | 不能保证开发机上有docker安装 |
 | 调试成本 | 每轮要先构建 backend/frontend 镜像、等 mysql healthy，一轮从 20 秒变成几分钟 |
-| 数据隔离用库解决就够 | 独立库 `simple_shop_e2e` + 跑前重建（`npm run db:reset`），同样能保证可重复 |
+| 数据隔离用库解决就够 | 独立库 `simple_shop_e2e` + 跑前重建（`pnpm --filter simple-shop-test-e2e db:reset`），同样能保证可重复 |
 
 **代价（必须知道）**：本地三端口形态**不等于部署形态**。部署时是 nginx 单容器同时托管买家 `/`、卖家 `/seller/`，并反代 `/api`、`/media`。这条链路 E2E 不覆盖。
 
@@ -178,7 +183,7 @@ API_URL=http://localhost
 BUYER_URL=http://localhost        \
 SELLER_URL=http://localhost/seller \
 API_URL=http://localhost          \
-npx playwright test
+pnpm --filter simple-shop-test-e2e test
 ```
 
 ---
@@ -247,7 +252,7 @@ simple-shop-test-e2e/
 ├─ tests/                   # 15 个 spec（142 条，阶段三/F 基线 + 阶段四新增 09–13）
 ├─ scripts/
 │  ├─ db.js                 # MySQL 访问层（仅重建库 + 手工联调夹具；测试不连库）
-│  ├─ reset-e2e-db.js       # 重建独立 E2E 库（跨平台，npm run db:reset）
+│  ├─ reset-e2e-db.js       # 重建独立 E2E 库（跨平台，pnpm --filter simple-shop-test-e2e db:reset）
 │  └─ reset-e2e-db.bat      # Windows 薄壳，内部调用上面的 .js
 ├─ simple-shop-d1-fixtures.sql  # 手工联调夹具造数（幂等；非测试依赖）
 ├─ archive/                 # 历史用例（不参与执行）
@@ -273,15 +278,18 @@ simple-shop-test-e2e/
 
 ---
 
-## 七、性能测量（`npm run perf`）
+## 七、性能测量（`perf` 脚本）
 
-E2E 工程里带了一个首屏测量脚本，量的是**构建产物**（`npm run preview`），不是 dev server：
+E2E 工程里带了一个首屏测量脚本，量的是**构建产物**（`preview` 启动的服务），不是 dev server：
 
 ```bash
-# 前置：后端 8080；卖家端 npm run build && npm run preview（预览已配 /api 代理）
-npm run perf -- --url=http://localhost:4173/login --name=卖家登录
-npm run perf -- --url=http://localhost:4173/ --auth=seller --name=卖家首页
-npm run perf -- --url=... --runs=7 --settle=1500 --budget-lcp=2.5   # 当门禁用
+# 前置：后端 8080；仓库根先构建并 preview 卖家端（预览已配 /api 代理）
+pnpm --filter simple-shop-seller-frontend build
+pnpm --filter simple-shop-seller-frontend preview
+# 另开终端：
+pnpm --filter simple-shop-test-e2e perf -- --url=http://localhost:4173/login --name=卖家登录
+pnpm --filter simple-shop-test-e2e perf -- --url=http://localhost:4173/ --auth=seller --name=卖家首页
+pnpm --filter simple-shop-test-e2e perf -- --url=... --runs=7 --settle=1500 --budget-lcp=2.5
 ```
 
 默认条件：**CPU 4× 降速 + Slow 4G（150ms RTT / 1.6Mbps）· 冷缓存 · 5 次**，

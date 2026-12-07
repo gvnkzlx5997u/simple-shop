@@ -45,9 +45,9 @@ Node 版本要求见 package.json 的 engines 字段。
 
 ### 2. 启动前端
 
-    cd simple-shop-seller-frontend
-    npm install
-    npm run dev
+    # 在仓库根执行（前端依赖由 pnpm workspace 统一管理）
+    pnpm install
+    pnpm --filter simple-shop-seller-frontend dev
 
 打开 http://localhost:5173 ，用种子账号登录：
 
@@ -64,16 +64,18 @@ Node 版本要求见 package.json 的 engines 字段。
 
 ## 三、常用脚本
 
-| 脚本               | 作用                    |
-| ------------------ | ----------------------- |
-| npm run dev        | 开发服务器（默认 5173） |
-| npm run build      | 类型检查 + 生产构建     |
-| npm run preview    | 预览构建产物            |
-| npm run type-check | vue-tsc 类型检查        |
-| npm run test:unit  | 单元测试（test/ 目录，无需后端） |
-| npm run test:api   | 接口连通性测试（需后端，不可达自动跳过） |
-| npm run test:watch | 单元测试监听模式        |
-| npm run format     | Prettier 格式化 src/    |
+在仓库根用 `pnpm --filter simple-shop-seller-frontend <脚本>`：
+
+| 脚本         | 作用                    |
+| ------------ | ----------------------- |
+| `dev`        | 开发服务器（默认 5173） |
+| `build`      | 类型检查 + 生产构建     |
+| `preview`    | 预览构建产物            |
+| `type-check` | vue-tsc 类型检查        |
+| `test:unit`  | 单元测试（test/ 目录，无需后端） |
+| `test:api`   | 接口连通性测试（需后端，不可达自动跳过） |
+| `test:watch` | 单元测试监听模式        |
+| `format`     | Prettier 格式化 src/    |
 
 ## 四、目录结构
 
@@ -214,23 +216,25 @@ test/            Vitest 单元测试（按模块镜像 validation / composables 
 
 测试分两类，命令互不干扰：
 
-    npm run test:unit    # 单元测试:test/ 目录,纯函数与 composable,无需后端
-    npm run test:api     # 连通性测试:src/api/__tests__,需要后端
-    npm run test:watch   # 单元测试监听模式
+    pnpm --filter simple-shop-seller-frontend test:unit    # 单元测试:test/ 目录,纯函数与 composable,无需后端
+    pnpm --filter simple-shop-seller-frontend test:api     # 连通性测试:src/api/__tests__,需要后端
+    pnpm --filter simple-shop-seller-frontend test:watch   # 单元测试监听模式
 
 - **单元测试**（Vitest，node 环境）覆盖：validation 全部校验器（含价格 BigDecimal 口径、发布表单整体校验、物流表单）、composables（请求序号守卫、分页列表、类别树缓存、发布编排）、描述行操作纯函数与媒体预检、订单与售后的状态→动作矩阵、承运商常量。发布编排与类别树的接口调用以 mock 隔离。
 - **连通性测试**默认访问 http://localhost:8080，验证登录与受保护接口的会话失效语义；后端不可达时**自动跳过**并打印提示，不会让测试变红。可用环境变量覆盖：`SMOKE_BASE_URL`、`SMOKE_ACCOUNT`、`SMOKE_PASSWORD`。
-- `vitest.config.ts` 同时收集 `src/**/__tests__` 与 `test/` 两处；两个 npm 命令用路径过滤各取所需。
+- `vitest.config.ts` 同时收集 `src/**/__tests__` 与 `test/` 两处；两个测试脚本用路径过滤各取所需。
 
 ### 7.1 首屏性能（LCP / FCP）
 
 用 E2E 工程里的 perf 脚本量**构建产物**，不要用 dev server，也不要在 DevTools 里手点：
 
 ```bash
-# 前置：后端 8080 起着；本工程 npm run build && npm run preview（预览已配 /api 代理）
-cd ../simple-shop-test-e2e
-npm run perf -- --url=http://localhost:4173/login --name=卖家登录
-npm run perf -- --url=http://localhost:4173/ --name=卖家首页 --auth=seller --runs=5
+# 前置：后端 8080 起着；仓库根先 build 再 preview（预览已配 /api 代理）
+pnpm --filter simple-shop-seller-frontend build
+pnpm --filter simple-shop-seller-frontend preview
+# 另开终端，在仓库根：
+pnpm --filter simple-shop-test-e2e perf -- --url=http://localhost:4173/login --name=卖家登录
+pnpm --filter simple-shop-test-e2e perf -- --url=http://localhost:4173/ --name=卖家首页 --auth=seller --runs=5
 ```
 
 条件：CPU 4× 降速 + Slow 4G（150ms RTT / 1.6Mbps），冷缓存，跑 5 次取中位数并报 LCP 元素。

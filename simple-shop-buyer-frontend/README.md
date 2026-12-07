@@ -118,20 +118,24 @@ mvn spring-boot:run
 
 ### 2. 启动前端
 
+在仓库根执行（前端依赖由 pnpm workspace 统一管理）：
+
 ```bash
-npm install      # 首次
-npm run dev      # http://localhost:5174
+pnpm install      # 首次
+pnpm --filter simple-shop-buyer-frontend dev   # http://localhost:5174
 ```
 
 `vite.config.ts` 已把 `/api` 与 `/media` 代理到 `http://localhost:8080`。
-换后端地址用 `VITE_API_BASE_URL=http://其它地址:8080/api npm run dev`。
+换后端地址用 `VITE_API_BASE_URL=http://其它地址:8080/api pnpm --filter simple-shop-buyer-frontend dev`（Windows PowerShell 先 `$env:VITE_API_BASE_URL=...`）。
 
 ### 3. 构建与测试
 
+在仓库根执行：
+
 ```bash
-npm run build        # 含 vue-tsc 类型检查（test/ 也纳入），输出到 dist/
-npm run test:unit    # Vitest 跑 test/，无需后端
-npm run test:watch   # watch 模式
+pnpm --filter simple-shop-buyer-frontend build      # 含 vue-tsc 类型检查（test/ 也纳入），输出到 dist/
+pnpm --filter simple-shop-buyer-frontend test:unit  # Vitest 跑 test/，无需后端
+pnpm --filter simple-shop-buyer-frontend test:watch # watch 模式
 ```
 
 ## 实现约定
