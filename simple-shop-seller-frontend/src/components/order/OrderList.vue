@@ -56,7 +56,7 @@ function isOrderStatus(value: string): value is OrderStatus {
 const initialStatus = props.syncQuery ? queryValue('status') : ''
 const status = ref<OrderStatus | ''>(isOrderStatus(initialStatus) ? initialStatus : '')
 
-const { items, total, page, loading, error, load } = usePagedList<OrderData>(
+const { items, total, page, loading, error, load, reloadFromFirstPage } = usePagedList<OrderData>(
   (currentPage) =>
     listOrders({
       status: status.value || undefined,
@@ -107,17 +107,15 @@ onMounted(load)
 
 // 切状态标签页即时生效；页码回到 1，否则会停在新筛选下不存在的页上。
 watch(status, () => {
-  page.value = 1
+  reloadFromFirstPage()
   writeQuery()
-  void load()
 })
 
 // 宿主页换了筛选对象（同一个路由组件、不同 buyer_id）时重新拉取。
 watch(
   () => [props.buyerId, props.goodsId],
   () => {
-    page.value = 1
-    void load()
+    reloadFromFirstPage()
   },
 )
 

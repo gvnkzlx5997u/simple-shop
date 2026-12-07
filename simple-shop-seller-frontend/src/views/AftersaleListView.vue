@@ -50,7 +50,7 @@ const status = ref<AftersaleStatus | ''>(isAftersaleStatus(initialStatus) ? init
 const orderNoInput = ref(queryValue('order_no').trim())
 const appliedOrderNo = ref(queryValue('order_no').trim())
 
-const { items, total, page, loading, error, load } = usePagedList<AftersaleData>(
+const { items, total, page, loading, error, load, reloadFromFirstPage } = usePagedList<AftersaleData>(
   (currentPage) =>
     listSellerAftersales({
       status: status.value || undefined,
@@ -78,20 +78,16 @@ function writeQuery(): void {
   void router.replace({ query })
 }
 
-function reloadFromFirstPage(): void {
-  page.value = 1
-  writeQuery()
-  void load()
-}
-
 function applySearch(): void {
   appliedOrderNo.value = orderNoInput.value.trim()
   reloadFromFirstPage()
+  writeQuery()
 }
 
 function selectTab(value: AftersaleStatus | ''): void {
   status.value = value
   reloadFromFirstPage()
+  writeQuery()
 }
 
 function resetFilters(): void {
@@ -99,6 +95,7 @@ function resetFilters(): void {
   orderNoInput.value = ''
   appliedOrderNo.value = ''
   reloadFromFirstPage()
+  writeQuery()
 }
 
 function onPageChange(next: number): void {
@@ -130,8 +127,7 @@ watch(
     status.value = isAftersaleStatus(nextStatus) ? nextStatus : ''
     orderNoInput.value = nextOrderNo
     appliedOrderNo.value = nextOrderNo
-    page.value = 1
-    void load()
+    reloadFromFirstPage()
   },
 )
 </script>
