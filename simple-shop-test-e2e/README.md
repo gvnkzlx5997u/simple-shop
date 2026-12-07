@@ -287,9 +287,9 @@ E2E 工程里带了一个首屏测量脚本，量的是**构建产物**（`previ
 pnpm --filter simple-shop-seller-frontend build
 pnpm --filter simple-shop-seller-frontend preview
 # 另开终端：
-pnpm --filter simple-shop-test-e2e perf -- --url=http://localhost:4173/login --name=卖家登录
-pnpm --filter simple-shop-test-e2e perf -- --url=http://localhost:4173/ --auth=seller --name=卖家首页
-pnpm --filter simple-shop-test-e2e perf -- --url=... --runs=7 --settle=1500 --budget-lcp=2.5
+pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/login --name=卖家登录
+pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/ --auth=seller --name=卖家首页
+pnpm --filter simple-shop-test-e2e perf --url=... --runs=7 --settle=1500 --budget-lcp=2.5
 ```
 
 默认条件：**CPU 4× 降速 + Slow 4G（150ms RTT / 1.6Mbps）· 冷缓存 · 5 次**，

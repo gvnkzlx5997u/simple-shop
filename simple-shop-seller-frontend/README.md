@@ -233,8 +233,8 @@ test/            Vitest 单元测试（按模块镜像 validation / composables 
 pnpm --filter simple-shop-seller-frontend build
 pnpm --filter simple-shop-seller-frontend preview
 # 另开终端，在仓库根：
-pnpm --filter simple-shop-test-e2e perf -- --url=http://localhost:4173/login --name=卖家登录
-pnpm --filter simple-shop-test-e2e perf -- --url=http://localhost:4173/ --name=卖家首页 --auth=seller --runs=5
+pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/login --name=卖家登录
+pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/ --name=卖家首页 --auth=seller --runs=5
 ```
 
 条件：CPU 4× 降速 + Slow 4G（150ms RTT / 1.6Mbps），冷缓存，跑 5 次取中位数并报 LCP 元素。
