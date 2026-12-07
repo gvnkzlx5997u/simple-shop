@@ -25,13 +25,13 @@
 
 下面几条改任何一端都要同时满足，其余细节见各 README。
 
-- **契约变更三同步**：改接口或 DTO 时同批更新后端实现、当期的 `openapi.json` 与《契约交接》、两端 `api/types.ts`，以及受影响的接口测试。只改一端视为没做完。
+- **契约变更三同步**：改接口或 DTO 时同批更新后端实现、当期的 `openapi.json` 与《契约交接》、`packages/api-contract`（DTO/路径/码表），以及受影响的接口测试。两端 `api/types.ts` 只是垫片，不再另存 DTO；只改一端视为没做完。
 - **业务码只增不改**：按域分段（1xxxx 账号、2xxxx 类别商品、5xxxx 通用、6xxxx 订单、7xxxx 购物车收藏、8xxxx 地址/售后/物流/支付），停用码位不复用（`3xxxx`、`4xxxx`、`10008`、`20020`）。
 - **响应外壳**：`{code, message, data}`，`code=0` 成功；业务拒绝多为 HTTP 200 + 业务码，只有 401/400/404/500 用 HTTP 状态；参数校验错误带 `errors[]`。`message` 只给日志与排查，界面按码映射中文。
 - **分页**：`page` 从 1 起，`page_size` 默认 10、上限 100，响应 `{items, page, page_size, total}`。
 - **状态与按钮**：唯一依据是当期《契约交接》§4 的状态矩阵与后端实现，不要从状态名自行推断，也不要沿用旧阶段的流程表。
 - **前端不推断业务状态**：能否购买/加购看后端 `purchasable`，购物车行是否可选看 `selectable`；字段名保持 snake_case，不擅自转驼峰。
-- **两端互不依赖**：买家端与卖家端不互相 import，共享契约只靠后端接口与各自的 `api/types.ts`。
+- **两端互不依赖**：买家端与卖家端不互相 import；共享契约只经 `@simple-shop/api-contract`，该包只放 DTO、路径、码表与纯函数，不放 Vue/Pinia/axios 实例。
 - **时间**：库内、接口、日志统一 UTC；实体时间字段保留 `@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)`，连接串的 `connectionTimeZone=UTC` 不能删。
 - **迁移只增不改**：已发布的 Flyway 脚本不可修改（改注释也会 checksum 失配）；`ddl-auto=validate` 不要改成 `update`/`create`，应用能启动本身就是实体与表结构一致的断言。
 - **单副本**：限流与单号还在进程内，backend 不能多副本；会话已落库（阶段五 v1.7.0），不再因重启失会话，但仍受限流与单号约束。
@@ -55,6 +55,7 @@
 - **不断言日志**：不用 appender 抓日志，也不断言条数或文案。日志是排查手段，不是契约；要验证副作用就断言业务状态、返回码与库内数据。
 - **前端测试（单元 / E2E）一律不直连数据库**：造数走接口、断言看接口返回与页面。`simple-shop-test-e2e/scripts/db.js` 只用于重建 E2E 库与手工联调夹具，不被任何测试脚本引用。
 - **前端**：仓库根跑 `pnpm run build`（两端）；涉及逻辑再跑 `pnpm run test:unit`。**包管理器统一 pnpm**（版本见根 `package.json` 的 `packageManager`），不要再用 `npm ci`，也不要提交 `package-lock.json`。
+- **契约包**：改 `packages/api-contract` 的端点、码表或 schema 后跑 `pnpm run test:contract`；它不依赖后端。
 - **E2E**：`workers: 1` 串行、默认系统 Edge；跑测试前用 `pnpm --filter simple-shop-test-e2e typecheck` 过类型（Playwright 只转译不查类型）；准备步骤、批次与用例清单见 `simple-shop-test-e2e/README.md`。
 - 历史用例在 `archive/`，**不要移回 `tests/`**（会被 Playwright 误跑）；归档里的选择器与接口都已失效，只作追溯。
 - 不要声称「测试通过」而没有实际执行；环境不具备时，说明哪些没跑、原因是什么。
