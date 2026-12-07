@@ -23,6 +23,7 @@
     "pretypecheck": "pnpm run build:contract",
     "typecheck": "pnpm --filter simple-shop-buyer-frontend exec vue-tsc -b && pnpm --filter simple-shop-seller-frontend type-check && pnpm --filter simple-shop-test-e2e typecheck",
     "e2e:typecheck": "pnpm --filter simple-shop-test-e2e typecheck",
-    "e2e": "pnpm --filter simple-shop-test-e2e test"
+    "e2e": "pnpm --filter simple-shop-test-e2e test",
+    "test:contract": "pnpm --filter @simple-shop/api-contract test"
   }
 }

@@ -1,0 +1,94 @@
+import { z } from 'zod'
+
+import { orderStatus, paymentChannel } from './enums'
+
+export const buyerRefData = z.object({ id: z.string(), username: z.string() })
+export type BuyerRefData = z.infer<typeof buyerRefData>
+
+export const placeOrderItem = z.object({ goods_id: z.string(), quantity: z.number().int() })
+export type PlaceOrderItem = z.infer<typeof placeOrderItem>
+
+export const placeOrderRequest = z.object({
+  address_id: z.string(),
+  items: z.array(placeOrderItem),
+})
+export type PlaceOrderRequest = z.infer<typeof placeOrderRequest>
+
+export const orderPlacedData = z.object({
+  order_id: z.string(),
+  order_no: z.string(),
+  total_amount: z.number(),
+  status: orderStatus,
+  create_at: z.string(),
+  pay_deadline: z.string(),
+})
+export type OrderPlacedData = z.infer<typeof orderPlacedData>
+
+/**
+ * 订单头。收货三项是下单快照，V4 起三列 NOT NULL，因此这里不是可空字段；
+ * 支付/物流类字段按状态先后出现，未到那一步为 null。
+ */
+export const orderData = z.object({
+  order_id: z.string(),
+  order_no: z.string(),
+  status: orderStatus,
+  total_amount: z.number(),
+  item_count: z.number().int(),
+  create_at: z.string(),
+  update_at: z.string(),
+  buyer: buyerRefData,
+  receiver_name: z.string(),
+  receiver_phone: z.string(),
+  receiver_address: z.string(),
+  payment_channel: paymentChannel.nullable(),
+  paid_at: z.string().nullable(),
+  pay_deadline: z.string().nullable(),
+  carrier: z.string().nullable(),
+  tracking_no: z.string().nullable(),
+  logistics_remark: z.string().nullable(),
+  refunded_amount: z.number(),
+  aftersale_count: z.number().int(),
+})
+export type OrderData = z.infer<typeof orderData>
+
+export const orderItemData = z.object({
+  order_item_id: z.string(),
+  goods_id: z.string(),
+  goods_name: z.string(),
+  unit_price: z.number(),
+  quantity: z.number().int(),
+  amount: z.number(),
+})
+export type OrderItemData = z.infer<typeof orderItemData>
+
+export const orderItemsData = z.object({ items: z.array(orderItemData) })
+export type OrderItemsData = z.infer<typeof orderItemsData>
+
+export const orderStatusData = z.object({
+  order_id: z.string(),
+  order_no: z.string(),
+  status: orderStatus,
+  update_at: z.string(),
+})
+export type OrderStatusData = z.infer<typeof orderStatusData>
+
+export const payOrderRequest = z.object({ payment_channel: paymentChannel })
+export type PayOrderRequest = z.infer<typeof payOrderRequest>
+
+export const orderPaymentData = z.object({
+  order_id: z.string(),
+  order_no: z.string(),
+  status: orderStatus,
+  payment_channel: paymentChannel,
+  paid_at: z.string(),
+  redirect_url: z.string().nullable(),
+})
+export type OrderPaymentData = z.infer<typeof orderPaymentData>
+
+export const shipLogisticsRequest = z.object({
+  carrier: z.string(),
+  tracking_no: z.string(),
+  logistics_remark: z.string().nullable().optional(),
+})
+export type ShipLogisticsRequest = z.infer<typeof shipLogisticsRequest>
+
