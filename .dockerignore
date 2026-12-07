@@ -13,8 +13,11 @@
 **/data
 **/logs
 simple-shop-backend
-simple-shop-test-e2e
 simple-shop-doc
 deploy-cloud
 deploy/.env
 deploy-cloud/.env
+# e2e 工程只贡献 package.json 给 pnpm workspace，生成物不进上下文
+simple-shop-test-e2e/report
+simple-shop-test-e2e/evidence
+simple-shop-test-e2e/test-results

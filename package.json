@@ -1,0 +1,22 @@
+{
+  "name": "simple-shop",
+  "version": "1.7.2",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "dev:buyer": "pnpm --filter simple-shop-buyer-frontend dev",
+    "dev:seller": "pnpm --filter simple-shop-seller-frontend dev",
+    "build:buyer": "pnpm --filter simple-shop-buyer-frontend build",
+    "build:seller": "pnpm --filter simple-shop-seller-frontend build",
+    "build": "pnpm run build:buyer && pnpm run build:seller",
+    "test:unit:buyer": "pnpm --filter simple-shop-buyer-frontend test:unit",
+    "test:unit:seller": "pnpm --filter simple-shop-seller-frontend test:unit",
+    "test:unit": "pnpm run test:unit:buyer && pnpm run test:unit:seller",
+    "typecheck": "pnpm --filter simple-shop-buyer-frontend exec vue-tsc -b && pnpm --filter simple-shop-seller-frontend type-check && pnpm --filter simple-shop-test-e2e typecheck",
+    "e2e:typecheck": "pnpm --filter simple-shop-test-e2e typecheck",
+    "e2e": "pnpm --filter simple-shop-test-e2e test"
+  }
+}

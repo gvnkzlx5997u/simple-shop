@@ -1,0 +1,6 @@
+# 三个既有工程 + 共享契约包（packages/* 在 v1.7.2 S2 起出现）。
+packages:
+  - "simple-shop-buyer-frontend"
+  - "simple-shop-seller-frontend"
+  - "simple-shop-test-e2e"
+  - "packages/*"

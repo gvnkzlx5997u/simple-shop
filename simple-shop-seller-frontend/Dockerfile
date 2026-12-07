@@ -1,9 +1,10 @@
 # =============================================================================
 # simple-shop 卖家前端**独立预览**镜像（Vite 构建 SPA + nginx 托管与反向代理）
 # 正式部署使用 deploy/frontend 的组合镜像（同时托管买家 / 与卖家 /seller/）
-#   · 构建期显式 --base=/seller/，只影响构建，不影响本地 npm run dev
+# v1.7.2 起依赖由 pnpm workspace 统一管理，构建上下文必须是**仓库根**：
+#   docker build -f simple-shop-seller-frontend/Dockerfile -t simple-shop-seller-preview .
+#   · 构建期显式 --base=/seller/，只影响构建，不影响本地 pnpm dev
 #   · 用 Debian 版 node（不用 alpine），避开 rolldown/lightningcss 等原生依赖的 musl 兼容问题
-# 基础镜像直接使用 Docker Hub 官方源。
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -11,18 +12,19 @@
 # ---------------------------------------------------------------------------
 FROM node:24-bookworm-slim AS build
 
-WORKDIR /build
+RUN npm i -g pnpm@12.26.0 --registry=https://registry.npmmirror.com --no-audit --no-fund
 
-# 先装依赖，利用层缓存；.npmrc 指定 npmmirror
-COPY package.json package-lock.json .npmrc ./.
-RUN npm ci
+WORKDIR /repo
 
-# 再拷源码构建（node_modules/dist 由 .dockerignore 排除，不会覆盖上面装好的依赖）
-COPY . .
+# 先装依赖，利用层缓存；工作区需要三份清单才能校验 lockfile。
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY simple-shop-seller-frontend/package.json simple-shop-seller-frontend/
+COPY simple-shop-test-e2e/package.json simple-shop-test-e2e/
+RUN pnpm install --frozen-lockfile --filter simple-shop-seller-frontend
 
-# 显式调用本地 vite，不用 npm run build —— run-p 的 {@} 传参会把 --base 弄乱；
-# 也不用 npx（避免它在缺包时联网）；需要 Docker 23+ 自带前端支持 cache/多阶段。
-RUN npm run type-check && ./node_modules/.bin/vite build --base=/seller/
+COPY simple-shop-seller-frontend ./simple-shop-seller-frontend
+RUN pnpm --filter simple-shop-seller-frontend type-check \
+ && pnpm --filter simple-shop-seller-frontend exec vite build --base=/seller/
 
 # ---------------------------------------------------------------------------
 # 运行阶段：nginx 托管 SPA + 反向代理后端
@@ -30,8 +32,7 @@ RUN npm run type-check && ./node_modules/.bin/vite build --base=/seller/
 # 与正式部署的 nginx 版本保持一致：1.27 已停止维护，统一到 1.30 稳定分支。
 FROM nginx:1.30-alpine AS runtime
 
-# SPA 产物放在 /seller 这一层，与 location /seller/ 对应
-COPY --from=build /build/dist /usr/share/nginx/html/seller
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /repo/simple-shop-seller-frontend/dist /usr/share/nginx/html/seller
+COPY simple-shop-seller-frontend/nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80

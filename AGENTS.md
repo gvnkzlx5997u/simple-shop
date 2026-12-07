@@ -2,7 +2,7 @@
 
 > 面向接手 simple-shop 的 AI 协作者：先读本文件确认硬约束与去处，再按任务读对应目录的 README 与当期文档。
 > 本文件只写跨模块约定与「去哪里找」；业务规则在当期文档与各端 README，工程细节在各目录 README，阶段进度在根 README。
-> 修改日期：2026-11-28
+> 修改日期：2026-12-07
 
 ## 1. 项目与入口
 
@@ -39,10 +39,11 @@
 
 | 目标 | 命令 | 说明 |
 | --- | --- | --- |
+| 前端依赖（一次） | 在仓库根执行 `pnpm install` | 三端 + `packages/*` 共用一份 `pnpm-lock.yaml`；增删依赖后重跑 |
 | 后端 | `cd simple-shop-backend && mvn spring-boot:run` | 默认连本机 `simple_shop` |
-| 买家端 | `cd simple-shop-buyer-frontend && npm ci && npm run dev` | `localhost:5174` |
-| 卖家端 | `cd simple-shop-seller-frontend && npm ci && npm run dev` | `localhost:5173` |
-| E2E | `cd simple-shop-test-e2e && npm ci && npx playwright test` | 需先起三个服务并连独立 E2E 库 |
+| 买家端 | 仓库根 `pnpm --filter simple-shop-buyer-frontend dev` | `localhost:5174` |
+| 卖家端 | 仓库根 `pnpm --filter simple-shop-seller-frontend dev` | `localhost:5173` |
+| E2E | 仓库根 `pnpm --filter simple-shop-test-e2e test` | 需先起三个服务并连独立 E2E 库 |
 | 本地部署 | `cd deploy && docker compose up -d --build` | 云端镜像见 `deploy-cloud/` |
 
 构建、测试、环境变量的完整命令在各目录 README，不在这里重复。
@@ -52,8 +53,8 @@
 - **后端**：提交前跑一次后端测试，`mvn clean verify`（有 Docker）或 `mvn -Plocal-mysql clean verify`（无 Docker）**任选一条**，并在交付说明里写清用了哪条。不必为「保险」两条都跑。
 - **不断言日志**：不用 appender 抓日志，也不断言条数或文案。日志是排查手段，不是契约；要验证副作用就断言业务状态、返回码与库内数据。
 - **前端测试（单元 / E2E）一律不直连数据库**：造数走接口、断言看接口返回与页面。`simple-shop-test-e2e/scripts/db.js` 只用于重建 E2E 库与手工联调夹具，不被任何测试脚本引用。
-- **前端**：改完跑 `npm run build`；涉及逻辑再跑 `npm run test:unit`。
-- **E2E**：`workers: 1` 串行、默认系统 Edge；准备步骤、批次与用例清单见 `simple-shop-test-e2e/README.md`。
+- **前端**：仓库根跑 `pnpm run build`（两端）；涉及逻辑再跑 `pnpm run test:unit`。**包管理器统一 pnpm**（版本见根 `package.json` 的 `packageManager`），不要再用 `npm ci`，也不要提交 `package-lock.json`。
+- **E2E**：`workers: 1` 串行、默认系统 Edge；跑测试前用 `pnpm --filter simple-shop-test-e2e typecheck` 过类型（Playwright 只转译不查类型）；准备步骤、批次与用例清单见 `simple-shop-test-e2e/README.md`。
 - 历史用例在 `archive/`，**不要移回 `tests/`**（会被 Playwright 误跑）；归档里的选择器与接口都已失效，只作追溯。
 - 不要声称「测试通过」而没有实际执行；环境不具备时，说明哪些没跑、原因是什么。
 
