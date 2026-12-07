@@ -1,14 +1,16 @@
+import { LIMITS, singleLineProblem } from '@simple-shop/api-contract/validation'
+
 import { ApiCode } from '../api/types'
 import type { DescriptionBlockRequest } from '../api/types'
 import { apiCodeMessage, M10 } from '../constants/messages'
-import { countChars, fail, hasAngleBracket, hasLineBreak, ok, trimToNull } from './shared'
+import { countChars, fail, hasAngleBracket, ok, trimToNull } from './shared'
 import type { Validated } from './shared'
 
-export const GOODS_NAME_MAX_CHARS = 50
+export const GOODS_NAME_MAX_CHARS = LIMITS.goodsNameMax
 /** 描述文本块的累计长度上限（各文本块合计，与后端口径一致）。 */
-export const DESCRIPTION_TOTAL_MAX_CHARS = 1000
-export const MAX_GALLERY_IMAGES = 8
-export const MAX_TOTAL_IMAGES = 9
+export const DESCRIPTION_TOTAL_MAX_CHARS = LIMITS.goodsDescriptionTotalMax
+export const MAX_GALLERY_IMAGES = LIMITS.goodsGalleryMax
+export const MAX_TOTAL_IMAGES = LIMITS.goodsImageTotalMax
 /** 上传接口回填的媒体 URL 前缀；发布时的图片与描述媒体块都应指向它。 */
 export const MEDIA_URL_PREFIX = '/media/'
 
@@ -18,7 +20,7 @@ export function validateGoodsName(raw: string | null | undefined): Validated<str
   if (value === null) {
     return fail(ApiCode.PARAM_INVALID)
   }
-  if (countChars(value) > GOODS_NAME_MAX_CHARS || hasAngleBracket(value) || hasLineBreak(value)) {
+  if (singleLineProblem(value, GOODS_NAME_MAX_CHARS) !== null) {
     return fail(ApiCode.GOODS_NAME_INVALID)
   }
   return ok(value)
