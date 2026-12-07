@@ -14,7 +14,7 @@
 | 阶段四范围与任务拆分 | [`simple-shop-doc/阶段四/目录.md`](../simple-shop-doc/阶段四/目录.md) |
 | 代码里的码表 | `common/api/ErrorCode.java`（唯一来源，本文不复述） |
 
-接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及阶段五为平台智能体预留的 `/carts`、`/checkout_sessions`、`/api/agent/**`（**v1.7.2 起实现，现在访问只有 401/404**）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
+接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及阶段五为平台智能体预留的 `/carts`、`/checkout_sessions`、`/api/agent/**`（**v1.7.3 起实现，现在访问只有 401/404**）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
 
 鉴权是**默认拒绝**：`SecurityConfig` 的路径规则决定谁能进，未登记的路径一律要身份（未登录时先 401，不会走到 404）。两类凭据都走 `Authorization: Bearer`——会话令牌 `ss_`（人）、接入密钥 `sk_live_`（平台智能体）。买家与卖家令牌不能互用，角色用错端返回 401 + `10002` 而不是 403。
 
