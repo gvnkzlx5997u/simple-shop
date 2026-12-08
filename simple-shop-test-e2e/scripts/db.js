@@ -120,6 +120,7 @@ function connectionOptions(config) {
     bigNumberStrings: true,
     multipleStatements: false,
     connectTimeout: 10_000,
+    allowPublicKeyRetrieval: true,
   };
 }
 

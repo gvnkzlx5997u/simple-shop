@@ -2,23 +2,23 @@
 
 > 面向接手 simple-shop 的 AI 协作者：先读本文件确认硬约束与去处，再按任务读对应目录的 README 与当期文档。
 > 本文件只写跨模块约定与「去哪里找」；业务规则在当期文档与各端 README，工程细节在各目录 README，阶段进度在根 README。
-> 修改日期：2026-12-07
+> 修改日期：2026-12-08
 
 ## 1. 项目与入口
 
 - 课程项目，单卖家在线购物系统：买家浏览在售商品、加购物车或收藏、结算下单、支付、确认收货、申请售后；卖家维护商品与类别、履约发货、处理售后。不承载真实支付与物流。
 - 后端只提供 REST 与 `/media`；买家端与卖家端是两个互不依赖的 SPA，共用一套接口。
 - **阶段状态与完成进度登记在根 `README.md` 与各端 README，本文件不记录。**
-- 当前口径以当期文档目录为准（现为 `simple-shop-doc/阶段五/`：需求、接入协议、前置改造检查与鉴权设计；阶段四是已交付基线，`openapi.json` 冻结）；更早阶段的文档已失去时效性，只作追溯。
+- 当前口径以当期文档目录为准（现为 `simple-shop-doc/阶段五/`：需求、接入协议、前置改造检查、鉴权与前端契约共享设计；阶段四是已交付基线，`openapi.json` 冻结）；更早阶段的文档已失去时效性，只作追溯。
 
 | 目录 | 职责 | 先读 |
 | --- | --- | --- |
-| `simple-shop-backend/` | Spring Boot，REST + 媒体 | `README.md`：构建与配置、业务口径、数据库、代码约定；接口清单见当期 `openapi.json` |
+| `simple-shop-backend/` | Spring Boot，REST + 媒体 | `README.md`：构建与配置、业务口径、数据库、代码约定；接口清单见 `simple-shop-doc/阶段四/openapi.json`（冻结基线） |
 | `simple-shop-buyer-frontend/` | 买家 SPA（挂 `/`） | `README.md`：功能域、本地存储、订单与售后口径、样式约定；路由与接口见 `src/` |
 | `simple-shop-seller-frontend/` | 卖家 SPA（挂 `/seller/`） | `README.md`：订单/售后/物流口径、发布流程、样式约定；路由与接口见 `src/` |
 | `simple-shop-test-e2e/` | Playwright 端到端 | `README.md`：环境、跑法、用例清单与现状 |
 | `packages/api-contract/` | 三端共享契约（路径/码表/schema） | `目录.md`；只放契约与纯函数，不放 Vue/Pinia/axios 实例 |
-| `simple-shop-doc/` | 分阶段文档 | `阶段四/目录.md` |
+| `simple-shop-doc/` | 分阶段文档 | `阶段五/目录.md` |
 | `deploy/`、`deploy-cloud/` | 三容器 Compose（本地构建 / 云端镜像） | `deploy/README.md` |
 
 ## 2. 跨模块硬约束
@@ -45,7 +45,7 @@
 | 买家端 | 仓库根 `pnpm --filter simple-shop-buyer-frontend dev` | `localhost:5174` |
 | 卖家端 | 仓库根 `pnpm --filter simple-shop-seller-frontend dev` | `localhost:5173` |
 | E2E | 仓库根 `pnpm --filter simple-shop-test-e2e test` | 需先起三个服务并连独立 E2E 库 |
-| 本地部署 | `cd deploy && docker compose up -d --build` | 云端镜像见 `deploy-cloud/` |
+| 本地部署 | `cd deploy && docker compose build --pull && docker compose up -d` | 云端镜像见 `deploy-cloud/` |
 
 构建、测试、环境变量的完整命令在各目录 README，不在这里重复。
 

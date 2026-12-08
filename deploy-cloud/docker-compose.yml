@@ -1,7 +1,8 @@
 # =============================================================================
-# simple-shop 阶段四单机容器化部署（Docker Compose，云端镜像）
+# simple-shop 单机容器化部署（Docker Compose，云端镜像）
 #   · 买家 SPA 在 /，卖家 SPA 在 /seller/，后端只提供 REST 与 /media
-#   · 镜像需由构建方用 deploy/ 的同源 Dockerfile 构建并推送；
+#   · 镜像由构建方用 deploy/ 的同源 Dockerfile 构建并推送；v1.7.2 起前端组合镜像
+#     由仓库根 pnpm workspace 构建，两个镜像必须同 tag
 #   · 只有 nginx 暴露宿主端口 80；backend 与 mysql 不映射宿主端口
 #
 # 用法：cd deploy-cloud && cp .env.example .env && 填口令与两个镜像地址

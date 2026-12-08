@@ -21,6 +21,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY packages/api-contract/package.json packages/api-contract/
 COPY simple-shop-buyer-frontend/package.json simple-shop-buyer-frontend/
 COPY simple-shop-seller-frontend/package.json simple-shop-seller-frontend/
+# E2E 只为 workspace 锁文件完整性，不构建、不拷源码。
 COPY simple-shop-test-e2e/package.json simple-shop-test-e2e/
 
 RUN pnpm install --frozen-lockfile \
