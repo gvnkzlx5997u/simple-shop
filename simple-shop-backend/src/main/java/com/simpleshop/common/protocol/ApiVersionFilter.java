@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simpleshop.common.auth.AgentPaths;
 
 /**
  * 版本头准入：智能体命名空间的请求必须带 {@code API-Version}，且值必须在支持列表里。
@@ -41,7 +42,6 @@ public class ApiVersionFilter extends OncePerRequestFilter {
     public static final String ATTR_VERSION = "agent.apiVersion";
 
     private static final Set<String> SUPPORTED = Set.of(SUPPORTED_VERSION);
-    private static final String[] AGENT_PREFIXES = {"/api/agent", "/carts", "/checkout_sessions"};
 
     private final ObjectMapper objectMapper;
 
@@ -51,7 +51,7 @@ public class ApiVersionFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !isAgentPath(request.getRequestURI());
+        return !AgentPaths.isAgentPath(request.getRequestURI());
     }
 
     @Override
@@ -76,20 +76,5 @@ public class ApiVersionFilter extends OncePerRequestFilter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         objectMapper.writeValue(response.getOutputStream(), body);
-    }
-
-    /**
-     * 前缀匹配要带边界：否则 {@code /carts-export} 这类未来路径会被误当成 agent 资源。
-     */
-    public static boolean isAgentPath(String uri) {
-        if (uri == null) {
-            return false;
-        }
-        for (String prefix : AGENT_PREFIXES) {
-            if (uri.equals(prefix) || uri.startsWith(prefix + "/")) {
-                return true;
-            }
-        }
-        return false;
     }
 }

@@ -10,6 +10,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simpleshop.common.auth.AgentPaths;
 
 class ApiVersionFilterTest {
 
@@ -49,7 +50,7 @@ class ApiVersionFilterTest {
     @Test
     @DisplayName("不受支持的版本：同样 400")
     void rejectsUnsupportedVersion() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/carts/cart_1");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/agent/carts/cart_1");
         request.addHeader(ApiVersionFilter.HEADER, "1999-01-01");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -75,10 +76,12 @@ class ApiVersionFilterTest {
     @Test
     @DisplayName("前缀匹配带边界：/carts-export 这类未来路径不被误伤")
     void prefixMatchRequiresBoundary() {
-        assertThat(ApiVersionFilter.isAgentPath("/carts")).isTrue();
-        assertThat(ApiVersionFilter.isAgentPath("/carts/cart_1")).isTrue();
-        assertThat(ApiVersionFilter.isAgentPath("/carts-export")).isFalse();
-        assertThat(ApiVersionFilter.isAgentPath("/api/agent/health")).isTrue();
-        assertThat(ApiVersionFilter.isAgentPath("/api/buyer/orders")).isFalse();
+        assertThat(AgentPaths.isAgentPath("/api/agent")).isTrue();
+        assertThat(AgentPaths.isAgentPath("/api/agent/carts/cart_1")).isTrue();
+        assertThat(AgentPaths.isAgentPath("/api/agentx")).isFalse();
+        assertThat(AgentPaths.isAgentPath("/api/agent/health")).isTrue();
+        assertThat(AgentPaths.isAgentPath("/api/buyer/orders")).isFalse();
+        // 协议示例的根路径不再属于智能体命名空间：路径收在 /api/agent 下。
+        assertThat(AgentPaths.isAgentPath("/carts")).isFalse();
     }
 }

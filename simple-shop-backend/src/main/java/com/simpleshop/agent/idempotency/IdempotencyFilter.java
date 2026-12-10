@@ -22,7 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.simpleshop.agent.api.AgentException;
 import com.simpleshop.common.protocol.AgentErrorCodes;
 import com.simpleshop.common.protocol.ApiError;
-import com.simpleshop.common.protocol.ApiVersionFilter;
+import com.simpleshop.common.auth.AgentPaths;
 
 /**
  * 幂等过滤器：只作用于智能体的 POST。
@@ -54,7 +54,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !METHODS.contains(request.getMethod())
-                || !ApiVersionFilter.isAgentPath(request.getRequestURI());
+                || !AgentPaths.isAgentPath(request.getRequestURI());
     }
 
     @Override

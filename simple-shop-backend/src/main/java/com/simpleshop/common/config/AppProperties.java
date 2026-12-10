@@ -180,6 +180,9 @@ public class AppProperties {
         /** 密钥 last_used_at 的写库节流；它只用于判断「能否安全轮换旧密钥」，不必每次请求都写。 */
         private Duration touchInterval = Duration.ofSeconds(60);
 
+        /** 发现文档里的商城名称；平台接页面上显示的也是它，部署时改成自己组的名字。 */
+        private String merchantName = "simple-shop 商城";
+
         public String getApiKeyBootstrap() {
             return apiKeyBootstrap;
         }
@@ -194,6 +197,14 @@ public class AppProperties {
 
         public void setTouchInterval(Duration touchInterval) {
             this.touchInterval = touchInterval;
+        }
+
+        public String getMerchantName() {
+            return merchantName;
+        }
+
+        public void setMerchantName(String merchantName) {
+            this.merchantName = merchantName;
         }
     }
 

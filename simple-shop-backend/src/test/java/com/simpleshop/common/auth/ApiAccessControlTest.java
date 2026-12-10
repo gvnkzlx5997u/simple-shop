@@ -54,7 +54,7 @@ class ApiAccessControlTest extends DataLayerTestBase {
     @Test
     @DisplayName("智能体路径无密钥：按协议输出 {type, code, message, param}")
     void agentPathWithoutKeyUsesProtocolBody() throws Exception {
-        mockMvc.perform(post("/carts")
+        mockMvc.perform(post("/api/agent/carts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized())
@@ -123,9 +123,9 @@ class ApiAccessControlTest extends DataLayerTestBase {
     }
 
     @Test
-    @DisplayName("根路径的购物车与结算段同样受保护")
+    @DisplayName("智能体购物车与结算段同样受保护")
     void rootAgentPrefixesAreProtected() throws Exception {
-        mockMvc.perform(get("/checkout_sessions/cs_1"))
+        mockMvc.perform(get("/api/agent/checkout_sessions/cs_1"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }

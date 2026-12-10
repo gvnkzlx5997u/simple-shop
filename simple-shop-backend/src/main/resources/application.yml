@@ -69,6 +69,8 @@ simple-shop:
     api-key-bootstrap: ${AGENT_API_KEY:}
     # 密钥 last_used_at 的写库节流。
     touch-interval: 60s
+    # 发现文档 /.well-known/acp.json 里的商城名称；部署时填自己组的名字。
+    merchant-name: ${AGENT_MERCHANT_NAME:simple-shop 商城}
 
   rate-limit:
     # 保护性限流总开关：开发与测试直接关掉，不要靠调大阈值绕过。

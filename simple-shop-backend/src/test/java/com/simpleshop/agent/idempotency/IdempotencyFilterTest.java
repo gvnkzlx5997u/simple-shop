@@ -31,7 +31,7 @@ class IdempotencyFilterTest extends DataLayerTestBase {
     void missingKeyIsRejected() throws Exception {
         agentKeys.ensureBootstrapKey(RAW_KEY, "platform");
 
-        mockMvc.perform(post("/carts")
+        mockMvc.perform(post("/api/agent/carts")
                         .header("Authorization", "Bearer " + RAW_KEY)
                         .header("API-Version", "2026-11-19")
                         .contentType(MediaType.APPLICATION_JSON)

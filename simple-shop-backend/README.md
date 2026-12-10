@@ -14,7 +14,7 @@
 | 阶段四范围与任务拆分 | [`simple-shop-doc/阶段四/目录.md`](../simple-shop-doc/阶段四/目录.md) |
 | 代码里的码表 | `common/api/ErrorCode.java`（唯一来源，本文不复述） |
 
-接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及阶段五为平台智能体预留的 `/carts`、`/checkout_sessions`、`/api/agent/**`（**v1.7.3 起实现，现在访问只有 401/404**）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
+接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及阶段五为平台智能体预留的 `/api/agent/**`（购物车与结算会话也收在这个前缀下，靠发现文档声明而不是占根路径；**v1.7.3 起实现，现在访问只有 401/404**）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
 
 鉴权是**默认拒绝**：`SecurityConfig` 的路径规则决定谁能进，未登记的路径一律要身份（未登录时先 401，不会走到 404）。两类凭据都走 `Authorization: Bearer`——会话令牌 `ss_`（人）、接入密钥 `sk_live_`（平台智能体）。买家与卖家令牌不能互用，角色用错端返回 401 + `10002` 而不是 403。
 
@@ -161,12 +161,26 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 
 ### 智能体接口的幂等（阶段五起）
 
-- 只作用于智能体命名空间的 **POST**（`/api/agent/**`、`/carts/**`、`/checkout_sessions/**`）；存量 POST 一个字段都不受影响。
+- 只作用于智能体命名空间的 **POST**（`/api/agent/**`）；存量 POST 一个字段都不受影响。
 - 顺序是「鉴权 → 版本头 → 幂等」：没身份先 401、没版本头先 400，最后才认领幂等键。缺 `Idempotency-Key` 直接 400 `INVALID_PARAMS`（`param` 指向该头）。
 - 同 key 同请求体（重试）：回放缓存的状态码与响应体，响应头 `Idempotent-Replayed: true`，业务代码不会再执行一次。
 - 同 key 不同请求体：409，不执行、不覆盖；同一请求仍在处理中：409，等它完成后再重试。
 - 只缓存 **2xx**：失败（4xx/5xx/异常）会删掉记录，允许同一个 key 重试。处理中超过 5 分钟视为上次已崩溃，重新接管；记录保留 7 天，由定时任务清理。
 - 指纹 = 方法 + 路径 + 请求体的 SHA-256；实现是 `agent/idempotency` 下的过滤器，用 `ContentCaching` 两个 Wrapper 在控制器读写前后截住 body。
+
+### 智能体接入入口（阶段五起）
+
+| 路径 | 鉴权 | 说明 |
+| --- | --- | --- |
+| `GET /.well-known/acp.json` | **公开** | 发现文档：协议版本、能力、四个入口地址。平台在带密钥之前就要读它，所以不要求令牌与版本头 |
+| `GET /api/agent/feed` | AGENT 密钥 + `API-Version` | 阶段一 |
+| `/api/agent/carts`、`/api/agent/carts/{id}` | AGENT 密钥 + `API-Version` | 阶段二（路径自定义，见发现文档） |
+| `/api/agent/checkout_sessions`… | AGENT 密钥 + `API-Version` | 阶段三（同上） |
+| `POST /api/agent/chat` | AGENT 密钥 + `API-Version` | 阶段四 |
+
+- 只有 `/.well-known/` 需要 nginx 显式转后端（协议钉死的地址）；其余智能体路径都在 `/api/agent/**` 下，复用 `/api/` 代理。协议允许自定义资源路径，代价是与示例里的 `/carts` 不同名，靠发现文档与平台登记页消除歧义。
+- 发现文档的入口地址与出站媒体地址都由 `simple-shop.public-base-url` 绝对化；未配置时给相对路径，只适合本地。
+- **智能体命名空间不参与限流**：保护性限流只覆盖注册、登录、下单，且按 IP/账号计数。平台从固定出口调用，给它加限流容易在演示时误伤；要加需新增 `RateLimiter.Scope` 并评估单副本约束。
 
 ### 售后
 

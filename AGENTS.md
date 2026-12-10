@@ -35,6 +35,7 @@
 - **状态机不共用**：订单七态只有一套，智能体 `complete` 只把**会话**置 completed、订单仍落「待支付」，不得跳态或新增状态；结算会话三态不复用 `OrderStatus`。
 - **库存两条扣减路径**：商城「成交才扣」、智能体「`complete` 即扣」，各自成包，由 `PackageDependencyTest` 拦跨包合并；改这条要同时改门禁与状态模型，属显式决策。
 - **商品以 SKU 为可下单单位**（v1.8.0 起）：`goods_spu` + `goods_sku` 两级，变体必须拆独立 SKU，不得塞进 `attributes`。
+- **智能体路径统一收在 `/api/agent/**`**：feed、carts、checkout_sessions、chat 都在这一个前缀下（协议允许自定义路径，靠发现文档与平台登记页声明）；只有 `/.well-known/` 是协议钉死的根路径，需要 nginx 显式转后端。发现文档公开，其余要求 `AGENT` 密钥 + `API-Version`。
 - **两端互不依赖**：买家端与卖家端不互相 import；共享契约只经 `@simple-shop/api-contract`，该包只放 DTO、路径、码表与纯函数，不放 Vue/Pinia/axios 实例。
 - **时间**：库内、接口、日志统一 UTC；实体时间字段保留 `@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)`，连接串的 `connectionTimeZone=UTC` 不能删。
 - **迁移只增不改**：已发布的 Flyway 脚本不可修改（改注释也会 checksum 失配）；`ddl-auto=validate` 不要改成 `update`/`create`，应用能启动本身就是实体与表结构一致的断言。

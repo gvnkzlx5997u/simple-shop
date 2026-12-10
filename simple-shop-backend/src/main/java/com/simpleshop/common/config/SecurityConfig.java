@@ -94,7 +94,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/payments/alipay/notify").permitAll()
                         .requestMatchers("/api/seller/**").hasRole("SELLER")
                         .requestMatchers("/api/buyer/**").hasRole("BUYER")
-                        .requestMatchers("/carts/**", "/checkout_sessions/**", "/api/agent/**").hasRole("AGENT")
+                        .requestMatchers("/api/agent/**").hasRole("AGENT")
                         .anyRequest().authenticated())
                 .addFilterBefore(bearerFilter, UsernamePasswordAuthenticationFilter.class)
                 // 顺序有意：授权在前（无身份/无权限先 401/403），版本校验在授权之后、业务之前。
