@@ -108,7 +108,7 @@ class MigrationTest {
                 .load();
         flyway.migrate();
 
-        assertThat(flyway.info().applied()).hasSize(6);
+        assertThat(flyway.info().applied()).hasSize(7);
         assertSchema(url, user, password);
         validateWithHibernate(url, user, password);
     }
@@ -119,7 +119,7 @@ class MigrationTest {
             assertThat(count(statement,
                     "select count(*) from information_schema.tables "
                             + "where table_schema = database() and table_name like 'simpleshop_%'"))
-                    .isEqualTo(18);
+                    .isEqualTo(23);
             assertThat(count(statement,
                     "select count(*) from information_schema.tables "
                             + "where table_schema = database() and table_name in ("
@@ -185,9 +185,35 @@ class MigrationTest {
                             + "where table_schema = database() "
                             + "and table_name = 'simpleshop_agent_api_key'"))
                     .isEqualTo(1);
+            // V7：交易底座。5 张新表、订单 5 个新列，以及系统 agent 账号与它的默认地址。
+            assertThat(count(statement,
+                    "select count(*) from information_schema.tables "
+                            + "where table_schema = database() and table_name in ("
+                            + "'simpleshop_idempotency_record', 'simpleshop_agent_cart', "
+                            + "'simpleshop_agent_cart_item', 'simpleshop_checkout_session', "
+                            + "'simpleshop_checkout_session_item')"))
+                    .isEqualTo(5);
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() and table_name = 'simpleshop_order' "
+                            + "and column_name in ('source', 'agent_buyer_ref', "
+                            + "'checkout_session_id', 'stock_deducted_at', 'stock_restored_at')"))
+                    .isEqualTo(5);
+            // 存量订单由 DEFAULT 'WEB' 归位，不允许出现「既不是 WEB 也不是 AGENT」的来源。
+            assertThat(count(statement,
+                    "select count(*) from simpleshop_order where source not in ('WEB', 'AGENT')"))
+                    .isZero();
+            assertThat(count(statement,
+                    "select count(*) from simpleshop_buyer_account where username = 'platform-agent'"))
+                    .isEqualTo(1);
+            assertThat(count(statement,
+                    "select count(*) from simpleshop_address "
+                            + "where fk_buyer_id = 'BA0000000-0000-4000-8000-000000000001' "
+                            + "and is_default = 1"))
+                    .isEqualTo(1);
             assertThat(count(statement,
                     "select count(*) from flyway_schema_history where success = 1"))
-                    .isEqualTo(6);
+                    .isEqualTo(7);
         }
     }
 

@@ -12,6 +12,7 @@ import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.enums.OrderStatus;
 import com.simpleshop.order.repository.OrderRepository;
 import com.simpleshop.order.service.OrderAssembler;
+import com.simpleshop.order.service.OrderStockRestorer;
 import com.simpleshop.order.support.OrderRefund;
 import com.simpleshop.order.service.SellerOrderService;
 
@@ -31,16 +32,19 @@ public class SellerOrderServiceImpl implements SellerOrderService {
     private final OrderRefund refunds;
     private final OperationLogService audit;
     private final OrderAssembler assembler;
+    private final OrderStockRestorer stockRestorer;
 
     public SellerOrderServiceImpl(
             OrderRepository orders,
             OrderRefund refunds,
             OperationLogService audit,
-            OrderAssembler assembler) {
+            OrderAssembler assembler,
+            OrderStockRestorer stockRestorer) {
         this.orders = orders;
         this.refunds = refunds;
         this.audit = audit;
         this.assembler = assembler;
+        this.stockRestorer = stockRestorer;
     }
 
     @Transactional
@@ -113,6 +117,8 @@ public class SellerOrderServiceImpl implements SellerOrderService {
         // 已支付（含已发货）的订单取消要原路退款；先退款再改状态，失败则订单不变。
         refunds.refundIfPaid(order);
         order.cancelBySeller();
+        // 智能体订单在 complete 时扣过库存，取消要还回去；WEB 订单没扣过，这里空操作。
+        stockRestorer.restoreIfNeeded(order);
         return persist(order, OperationLogService.ORDER_CANCEL);
     }
 

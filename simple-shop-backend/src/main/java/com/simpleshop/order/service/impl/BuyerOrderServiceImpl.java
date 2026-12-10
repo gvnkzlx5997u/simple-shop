@@ -18,6 +18,7 @@ import com.simpleshop.address.api.AddressSnapshot;
 import com.simpleshop.common.api.BusinessException;
 import com.simpleshop.common.api.ErrorCode;
 import com.simpleshop.common.audit.OperationLogService;
+import com.simpleshop.common.time.DatabaseTimeProvider;
 import com.simpleshop.common.security.RateLimiter;
 import com.simpleshop.goods.api.GoodsQueryPort;
 import com.simpleshop.goods.api.GoodsSalePort;
@@ -39,6 +40,7 @@ import com.simpleshop.order.enums.OrderStatus;
 import com.simpleshop.order.repository.OrderRepository;
 import com.simpleshop.order.service.BuyerOrderService;
 import com.simpleshop.order.service.OrderAssembler;
+import com.simpleshop.order.service.OrderStockRestorer;
 import com.simpleshop.order.support.OrderNoGenerator;
 import com.simpleshop.order.support.OrderRefund;
 import com.simpleshop.order.support.PaymentDeadline;
@@ -75,6 +77,7 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
     private final OperationLogService audit;
     private final RateLimiter rateLimiter;
     private final OrderAssembler assembler;
+    private final OrderStockRestorer stockRestorer;
 
     public BuyerOrderServiceImpl(
             OrderRepository orders,
@@ -88,7 +91,8 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
             OrderNoGenerator orderNumbers,
             OperationLogService audit,
             RateLimiter rateLimiter,
-            OrderAssembler assembler) {
+            OrderAssembler assembler,
+            OrderStockRestorer stockRestorer) {
         this.orders = orders;
         this.goodsQuery = goodsQuery;
         this.stockPort = stockPort;
@@ -101,6 +105,7 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
         this.audit = audit;
         this.rateLimiter = rateLimiter;
         this.assembler = assembler;
+        this.stockRestorer = stockRestorer;
     }
 
     @Transactional
@@ -197,30 +202,35 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
                     "order " + order.getOrderNo() + " is not shipped");
         }
 
-        Map<String, Integer> required = requiredQuantities(order);
-        Map<String, GoodsSnapshot> snapshots = goodsQuery.lockForOrder(required.keySet()).stream()
-                .collect(Collectors.toMap(GoodsSnapshot::id, Function.identity()));
+        // 智能体订单在 complete 时已经扣过库存（售罄商品也在那时下架），确认收货只推进状态。
+        // WEB 订单没有扣减时间戳，走原来的「成交才扣」，行为与改造前一致。
+        if (order.getStockDeductedAt() == null) {
+            Map<String, Integer> required = requiredQuantities(order);
+            Map<String, GoodsSnapshot> snapshots = goodsQuery.lockForOrder(required.keySet()).stream()
+                    .collect(Collectors.toMap(GoodsSnapshot::id, Function.identity()));
 
-        Map<String, Integer> toDeduct = new LinkedHashMap<>();
-        for (Map.Entry<String, Integer> line : required.entrySet()) {
-            GoodsSnapshot snapshot = snapshots.get(line.getKey());
-            if (snapshot == null) {
-                throw new BusinessException(ErrorCode.GOODS_NOT_FOUND,
-                        "goods not found: " + line.getKey());
+            Map<String, Integer> toDeduct = new LinkedHashMap<>();
+            for (Map.Entry<String, Integer> line : required.entrySet()) {
+                GoodsSnapshot snapshot = snapshots.get(line.getKey());
+                if (snapshot == null) {
+                    throw new BusinessException(ErrorCode.GOODS_NOT_FOUND,
+                            "goods not found: " + line.getKey());
+                }
+                if (snapshot.status() == GoodsStatus.ON_SALE) {
+                    toDeduct.put(line.getKey(), line.getValue());
+                }
             }
-            if (snapshot.status() == GoodsStatus.ON_SALE) {
-                toDeduct.put(line.getKey(), line.getValue());
-            }
-        }
 
-        if (!toDeduct.isEmpty()) {
-            List<StockShortage> shortages = stockPort.deductAll(toDeduct);
-            if (!shortages.isEmpty()) {
-                // 整单拒绝：一行都没扣，订单仍停在已发货，卖家补货后买家可以再确认。
-                throw new BusinessException(
-                        ErrorCode.ORDER_STOCK_SHORTAGE, shortageMessage(shortages));
+            if (!toDeduct.isEmpty()) {
+                List<StockShortage> shortages = stockPort.deductAll(toDeduct);
+                if (!shortages.isEmpty()) {
+                    // 整单拒绝：一行都没扣，订单仍停在已发货，卖家补货后买家可以再确认。
+                    throw new BusinessException(
+                            ErrorCode.ORDER_STOCK_SHORTAGE, shortageMessage(shortages));
+                }
+                goodsSale.markSoldOut(toDeduct.keySet());
             }
-            goodsSale.markSoldOut(toDeduct.keySet());
+            order.markStockDeductedAt(DatabaseTimeProvider.utcNow());
         }
 
         order.confirmReceipt();
@@ -249,6 +259,8 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
         // 先退款再改状态：退款失败时订单原样不动，买家还能重试。
         refunds.refundIfPaid(order);
         order.cancelByBuyer();
+        // 智能体订单在 complete 时扣过库存，取消要还回去；WEB 订单没扣过，这里空操作。
+        stockRestorer.restoreIfNeeded(order);
         return persistCancellation(order);
     }
 

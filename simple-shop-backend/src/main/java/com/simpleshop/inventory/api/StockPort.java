@@ -25,4 +25,13 @@ public interface StockPort {
      * 返回空列表表示全部扣减成功。不出现部分扣减与负库存。
      */
     List<StockShortage> deductAll(Map<String, Integer> quantities);
+
+    /**
+     * 回补库存：取消或超时把之前扣减的数量加回去。
+     *
+     * <p>与 {@link #deductAll} 用同一套「按商品 ID 升序锁行」的顺序，避免与成交扣减交叉等待。
+     * 只加不减、不校验上限；调用方必须自己保证「这一单确实扣过且没回补过」——
+     * 重复回补会把库存凭空加多，这不是本端口能判断的。
+     */
+    void restoreAll(Map<String, Integer> quantities);
 }

@@ -34,6 +34,8 @@ class SellerCustomerApiTest extends ApiTestBase {
                 .andReturn();
 
         JsonNode data = dataOf(firstPage);
+        // 只数本用例创建的 3 个买家：测试库的清理会清空买家表，V7 种子账号可能已被删掉。
+        // 种子存在性由 MigrationTest 在全新库上断言，这里不依赖它。
         assertThat(data.path("total").asLong()).isEqualTo(3);
         assertThat(data.path("items")).hasSize(2);
         JsonNode item = data.path("items").get(0);
@@ -66,6 +68,7 @@ class SellerCustomerApiTest extends ApiTestBase {
                 .andExpect(status().isOk())
                 .andReturn();
 
+        // 1 = 本用例创建的买家；筛选参数不生效，只验证总数。同上，不依赖 V7 种子账号。
         assertThat(dataOf(result).path("total").asLong()).isEqualTo(1);
     }
 
