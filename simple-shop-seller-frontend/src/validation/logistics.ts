@@ -1,6 +1,13 @@
+import {
+  LIMITS,
+  countChars,
+  hasControlChar,
+  hasLineBreak,
+  trimToNull,
+} from '@simple-shop/api-contract/validation'
+
 import type { ShipLogisticsRequest } from '../api/types'
 import { M10 } from '../constants/messages'
-import { countChars, trimToNull } from './shared'
 
 /**
  * 发货 / 改物流表单的本地校验。
@@ -12,9 +19,9 @@ import { countChars, trimToNull } from './shared'
  *
  * 这里返回「逐字段文案 + 归一化后的请求体」，页面只负责把文案挂到对应输入框下面。
  */
-export const CARRIER_MAX_CHARS = 50
-export const TRACKING_NO_MAX_CHARS = 500
-export const LOGISTICS_REMARK_MAX_CHARS = 500
+export const CARRIER_MAX_CHARS = LIMITS.carrierMax
+export const TRACKING_NO_MAX_CHARS = LIMITS.trackingNoMax
+export const LOGISTICS_REMARK_MAX_CHARS = LIMITS.logisticsRemarkMax
 
 export interface LogisticsFormInput {
   carrier: string
@@ -28,32 +35,16 @@ export interface LogisticsFormErrors {
   remark?: string
 }
 
-/**
- * 含除 \n \r \t 以外的控制字符。与后端 TextRules.containsDisallowedControlChar 同口径；
- * 用码点遍历，保证代理对（emoji 等）不会被拆成两个字符误判。
- */
-function hasDisallowedControlChar(value: string): boolean {
-  for (const char of value) {
-    const codePoint = char.codePointAt(0) ?? 0
-    if (codePoint < 0x20 || codePoint === 0x7f) {
-      if (char !== '\n' && char !== '\r' && char !== '\t') {
-        return true
-      }
-    }
-  }
-  return false
-}
-
 /** 单行字段（承运商）：空白也算非法字符；换行不属于承运商该有的内容，一并拒绝。 */
 function checkCarrier(raw: string): { error?: string; value: string | null } {
   const value = trimToNull(raw)
   if (value === null) {
     return { error: M10.carrierRequired, value: null }
   }
-  if (value.includes('\n') || value.includes('\r')) {
+  if (hasLineBreak(value)) {
     return { error: M10.carrierSingleLine, value: null }
   }
-  if (hasDisallowedControlChar(value)) {
+  if (hasControlChar(value)) {
     return { error: M10.carrierControlChar, value: null }
   }
   if (countChars(value) > CARRIER_MAX_CHARS) {
@@ -68,7 +59,7 @@ function checkTrackingNo(raw: string): { error?: string; value: string | null } 
   if (value === null) {
     return { error: M10.trackingNoRequired, value: null }
   }
-  if (hasDisallowedControlChar(value)) {
+  if (hasControlChar(value, { allowLineBreaks: true })) {
     return { error: M10.trackingNoControlChar, value: null }
   }
   if (countChars(value) > TRACKING_NO_MAX_CHARS) {
@@ -83,7 +74,7 @@ function checkRemark(raw: string): { error?: string; value: string | null } {
   if (value === null) {
     return { value: null }
   }
-  if (hasDisallowedControlChar(value)) {
+  if (hasControlChar(value, { allowLineBreaks: true })) {
     return { error: M10.remarkControlChar, value: null }
   }
   if (countChars(value) > LOGISTICS_REMARK_MAX_CHARS) {

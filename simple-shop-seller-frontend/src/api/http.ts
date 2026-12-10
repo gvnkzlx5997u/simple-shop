@@ -1,8 +1,8 @@
+import { ApiCode } from '@simple-shop/api-contract'
 import axios from 'axios'
 import type { AxiosRequestConfig, AxiosResponse } from 'axios'
 
 import { clearToken, getToken } from './token'
-import { ApiCode } from './types'
 import type { ApiResponse } from './types'
 
 /** 非契约码：仅用于传输层失败与响应形状异常。 */

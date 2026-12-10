@@ -68,6 +68,35 @@ describe('usePagedList', () => {
     expect(list.loading.value).toBe(false)
   })
 
+  it('换筛选/搜索先清空旧行并回到第 1 页', async () => {
+    let resolveNext: ((value: PageResponse<string>) => void) | null = null
+    let first = true
+    const list = usePagedList(
+      () => {
+        if (first) {
+          first = false
+          return Promise.resolve(pageOf(['old'], 3))
+        }
+        return new Promise<PageResponse<string>>((resolve) => {
+          resolveNext = resolve
+        })
+      },
+      { initialPage: 2 },
+    )
+
+    await list.load()
+    expect(list.items.value).toEqual(['old'])
+
+    list.reloadFromFirstPage()
+    expect(list.page.value).toBe(1)
+    expect(list.items.value).toEqual([])
+    expect(list.loading.value).toBe(true)
+
+    resolveNext!(pageOf(['new'], 1))
+    await flush()
+    expect(list.items.value).toEqual(['new'])
+  })
+
   it('initialPage 非法值收敛为 1，小数向下取整', () => {
     const cases: [number, number][] = [
       [0, 1],

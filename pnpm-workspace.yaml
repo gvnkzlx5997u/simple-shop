@@ -1,0 +1,10 @@
+# 三个既有工程 + 共享契约包；packages/* 在 v1.7.2 起启用。
+packages:
+  - "simple-shop-buyer-frontend"
+  - "simple-shop-seller-frontend"
+  - "simple-shop-test-e2e"
+  - "packages/*"
+
+# pnpm 12 把依赖构建脚本白名单放在 workspace 配置里；目前只有 tsup 的 esbuild 需要。
+allowBuilds:
+  esbuild: true

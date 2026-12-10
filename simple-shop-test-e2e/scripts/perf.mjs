@@ -13,10 +13,10 @@
  * 「谁是最大元素」比一个孤立的秒数更能指导优化。
  *
  * 用法：
- *   npm run perf -- --url=http://localhost:4173/login --name=卖家登录
- *   npm run perf -- --url=http://localhost:4173/ --name=卖家首页 --auth=seller
- *   npm run perf -- --url=... --runs=7 --cpu=4 --net=slow4g --settle=1500
- *   npm run perf -- --url=... --warm            # 复用上下文（热缓存），对比冷启动
+ *   pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/login --name=卖家登录
+ *   pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/ --name=卖家首页 --auth=seller
+ *   pnpm --filter simple-shop-test-e2e perf --url=... --runs=7 --cpu=4 --net=slow4g --settle=1500
+ *   pnpm --filter simple-shop-test-e2e perf --url=... --warm            # 复用上下文（热缓存），对比冷启动
  *
  * 限速档位（--net）：slow4g（默认，150ms / 1.6Mbps / 750kbps）、fast3g、cable、none。
  * 也可以 --rtt=150 --down=1.6 --up=0.75 自定义（Mbps）。
@@ -94,7 +94,7 @@ function parseArgs(argv) {
 function usage() {
   console.log(`首屏性能测量（构建产物 + CDP 限速 + 多次取中位数）
 
-  npm run perf -- --url=<页面地址> [--name=场景名] [--auth=seller]
+  pnpm --filter simple-shop-test-e2e perf --url=<页面地址> [--name=场景名] [--auth=seller]
 
   --url            要测的页面（必填，建议指向 npm run preview 的地址）
   --name           报告里的场景名，默认取 URL 路径

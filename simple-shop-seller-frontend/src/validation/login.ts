@@ -1,12 +1,14 @@
+import { LIMITS } from '@simple-shop/api-contract/validation'
+
 import { ApiCode } from '../api/types'
 import { fail, ok } from './shared'
 import type { Validated } from './shared'
 
 /** 账号长度上限（对应后端 DTO 的 @Size，按 UTF-16 长度计）。 */
-export const ACCOUNT_MAX_LENGTH = 50
+export const ACCOUNT_MAX_LENGTH = LIMITS.usernameMax
 
 /** 新密码长度下限（后端用 String.length() 判定，故这里也用 .length）。 */
-export const PASSWORD_MIN_LENGTH = 8
+export const PASSWORD_MIN_LENGTH = LIMITS.passwordMin
 
 /** 登录账号：必填、≤50。不做 trim（前后空格按「账号不存在」处理）。 */
 export function validateAccount(raw: string | null | undefined): Validated<string> {

@@ -2,7 +2,7 @@
 
 simple-shop 的**卖家后台**，前后端分离的 Vue 单页应用。本工程只包含卖家端，买家端是独立的 `simple-shop-buyer-frontend` 工程，两端不互相依赖。
 
-> **当前阶段：阶段五前置任务（v1.7.x）。** 本端**无改动**——前置改造都在后端，登录方式、令牌与接口契约保持阶段四原样。智能体接入不涉及卖家后台界面。
+> **当前阶段：阶段五前置任务（v1.7.x）。** v1.7.2 起本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片，登录/类别/商品/物流校验改用包内共享原语，并修复了切换筛选时旧列表行短暂残留的问题；页面功能与接口契约保持阶段四原样。
 
 ## 先看哪里
 
@@ -45,9 +45,9 @@ Node 版本要求见 package.json 的 engines 字段。
 
 ### 2. 启动前端
 
-    cd simple-shop-seller-frontend
-    npm install
-    npm run dev
+    # 在仓库根执行（前端依赖由 pnpm workspace 统一管理）
+    pnpm install
+    pnpm --filter simple-shop-seller-frontend dev
 
 打开 http://localhost:5173 ，用种子账号登录：
 
@@ -64,16 +64,18 @@ Node 版本要求见 package.json 的 engines 字段。
 
 ## 三、常用脚本
 
-| 脚本               | 作用                    |
-| ------------------ | ----------------------- |
-| npm run dev        | 开发服务器（默认 5173） |
-| npm run build      | 类型检查 + 生产构建     |
-| npm run preview    | 预览构建产物            |
-| npm run type-check | vue-tsc 类型检查        |
-| npm run test:unit  | 单元测试（test/ 目录，无需后端） |
-| npm run test:api   | 接口连通性测试（需后端，不可达自动跳过） |
-| npm run test:watch | 单元测试监听模式        |
-| npm run format     | Prettier 格式化 src/    |
+在仓库根用 `pnpm --filter simple-shop-seller-frontend <脚本>`：
+
+| 脚本         | 作用                    |
+| ------------ | ----------------------- |
+| `dev`        | 开发服务器（默认 5173） |
+| `build`      | 类型检查 + 生产构建     |
+| `preview`    | 预览构建产物            |
+| `type-check` | vue-tsc 类型检查        |
+| `test:unit`  | 单元测试（test/ 目录，无需后端） |
+| `test:api`   | 接口连通性测试（需后端，不可达自动跳过） |
+| `test:watch` | 单元测试监听模式        |
+| `format`     | Prettier 格式化 src/    |
 
 ## 四、目录结构
 
@@ -214,23 +216,25 @@ test/            Vitest 单元测试（按模块镜像 validation / composables 
 
 测试分两类，命令互不干扰：
 
-    npm run test:unit    # 单元测试:test/ 目录,纯函数与 composable,无需后端
-    npm run test:api     # 连通性测试:src/api/__tests__,需要后端
-    npm run test:watch   # 单元测试监听模式
+    pnpm --filter simple-shop-seller-frontend test:unit    # 单元测试:test/ 目录,纯函数与 composable,无需后端
+    pnpm --filter simple-shop-seller-frontend test:api     # 连通性测试:src/api/__tests__,需要后端
+    pnpm --filter simple-shop-seller-frontend test:watch   # 单元测试监听模式
 
 - **单元测试**（Vitest，node 环境）覆盖：validation 全部校验器（含价格 BigDecimal 口径、发布表单整体校验、物流表单）、composables（请求序号守卫、分页列表、类别树缓存、发布编排）、描述行操作纯函数与媒体预检、订单与售后的状态→动作矩阵、承运商常量。发布编排与类别树的接口调用以 mock 隔离。
 - **连通性测试**默认访问 http://localhost:8080，验证登录与受保护接口的会话失效语义；后端不可达时**自动跳过**并打印提示，不会让测试变红。可用环境变量覆盖：`SMOKE_BASE_URL`、`SMOKE_ACCOUNT`、`SMOKE_PASSWORD`。
-- `vitest.config.ts` 同时收集 `src/**/__tests__` 与 `test/` 两处；两个 npm 命令用路径过滤各取所需。
+- `vitest.config.ts` 同时收集 `src/**/__tests__` 与 `test/` 两处；两个测试脚本用路径过滤各取所需。
 
 ### 7.1 首屏性能（LCP / FCP）
 
 用 E2E 工程里的 perf 脚本量**构建产物**，不要用 dev server，也不要在 DevTools 里手点：
 
 ```bash
-# 前置：后端 8080 起着；本工程 npm run build && npm run preview（预览已配 /api 代理）
-cd ../simple-shop-test-e2e
-npm run perf -- --url=http://localhost:4173/login --name=卖家登录
-npm run perf -- --url=http://localhost:4173/ --name=卖家首页 --auth=seller --runs=5
+# 前置：后端 8080 起着；仓库根先 build 再 preview（预览已配 /api 代理）
+pnpm --filter simple-shop-seller-frontend build
+pnpm --filter simple-shop-seller-frontend preview
+# 另开终端，在仓库根：
+pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/login --name=卖家登录
+pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/ --name=卖家首页 --auth=seller --runs=5
 ```
 
 条件：CPU 4× 降速 + Slow 4G（150ms RTT / 1.6Mbps），冷缓存，跑 5 次取中位数并报 LCP 元素。
@@ -266,5 +270,5 @@ npm run perf -- --url=http://localhost:4173/ --name=卖家首页 --auth=seller -
 | 会话           | 后端会话 30 分钟滑动、绝对 12 小时，落库（v1.7.0 起，重启不掉线）；卖家令牌不能调买家接口 |
 | 售后无独立拒绝态 | 后端没有「已拒绝」，「取消」与「拒绝」是同一个动作，界面统一显示已取消     |
 | 物流无轨迹     | 只存承运商、单号（可多行）与备注，不查快递轨迹，没有节点时间线              |
-| 部署配置       | 正式部署用 `deploy/frontend` 组合镜像（同时托管买家 `/` 与卖家 `/seller/`）；本工程 Dockerfile/nginx.conf 仅用于卖家独立预览 |
+| 部署配置       | 正式部署用 `deploy/frontend` 组合镜像（同时托管买家 `/` 与卖家 `/seller/`）；本工程不再维护独立 Dockerfile/nginx.conf，独立预览用 `pnpm --filter simple-shop-seller-frontend preview` |
 | 参数校验明细   | 后端 400 会带 `errors[]`，卖家端不逐字段回填（能到这一步的都是前端校验漏掉的输入），只按业务码给一句中文提示 |

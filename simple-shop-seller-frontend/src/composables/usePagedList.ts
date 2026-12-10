@@ -12,7 +12,7 @@ export interface PagedListOptions {
 /**
  * 分页列表的公共状态与加载：items/total/page/loading/error + 请求竞态守卫。
  * 筛选条件与 URL 同步由调用方负责：fetcher 闭包引用调用方的筛选状态，只接收页码。
- * 失败时保留上一次的数据（错误横幅已说明失败），不清空列表。
+ * 翻页失败时保留上一页的数据；换筛选/搜索先清空旧行，避免把上一筛选的结果当成当前结果。
  */
 export function usePagedList<T>(
   fetcher: (page: number) => Promise<PageResponse<T>>,
@@ -48,7 +48,19 @@ export function usePagedList<T>(
     }
   }
 
-  return { items, total, page, loading, error, load }
+  /**
+   * 换筛选/重新搜索：回到第 1 页，并先清空旧行。
+   *
+   * 不清空的话，请求返回前表格里仍是上一筛选的行：用户会点到不属于当前条件的记录，
+   * 自动化断言也会把旧行当成新结果。加载中的「加载中…」行是这里唯一的中间态。
+   */
+  function reloadFromFirstPage(): void {
+    page.value = 1
+    items.value = []
+    void load()
+  }
+
+  return { items, total, page, loading, error, load, reloadFromFirstPage }
 }
 
 function normalizePage(raw: number | undefined): number {

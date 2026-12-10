@@ -8,12 +8,12 @@
 
 | 阶段 | 范围 | 后端 | 买家端 | 卖家端 | E2E |
 | --- | --- | :---: | :---: | :---: | :---: |
-| **阶段五（Agent+ 智能体升级）· 前置任务** | 鉴权改造、入口默认拒绝、协议外壳、交易底座 | 🚧 进行中（v1.7.1 已本地验证） | — 本阶段无改动 | — 本阶段无改动 | ✅ 142 条（v1.7.0 全量回归通过） |
+| **阶段五（Agent+ 智能体升级）· 前置任务** | 鉴权改造、入口默认拒绝、前端契约共享、协议外壳、交易底座 | 🚧 进行中（v1.7.1 已本地验证；v1.7.2 S4 校验下沉、部署脚本收口完成） | 🚧 v1.7.2 契约消费与校验下沉完成 | 🚧 v1.7.2 契约消费与校验下沉完成 | ✅ 142 条（v1.7.0 全量回归通过；v1.7.2 未改断言） |
 | **阶段四（挑战需求 C）** | 支付升级、配送升级、售后服务升级 | ✅ 已交付 | ✅ 已交付 | ✅ 已交付 | ✅ 142 条（阶段四收口） |
 
 > 阶段一、阶段二、阶段三已归档，只作追溯，文档见 [`simple-shop-doc/`](simple-shop-doc/README.md)。
 
-**当前工作：阶段五前置任务。** 教师已发布 Agent+ 智能体架构升级需求（分 4 个阶段验收）。我们不直接开工功能，先把基础设施补齐：**v1.7.0 会话落库**（重启不掉线、绝对过期、可撤销）与 **v1.7.1 入口默认拒绝 + 平台接入密钥**（`sk_live_`）已完成并本地验证，后端 359 条测试全绿；v1.7.2（协议翻译层）、v1.7.3（交易底座）、v1.7.4（入口收口）待做。**改造完成后基线定为 v1.7.x，正式进入阶段五后版本从 v2.0.0 起。**
+**当前工作：阶段五前置任务。** 教师已发布 Agent+ 智能体架构升级需求（分 4 个阶段验收）。我们不直接开工功能，先把基础设施补齐：**v1.7.0 会话落库**（重启不掉线、绝对过期、可撤销）与 **v1.7.1 入口默认拒绝 + 平台接入密钥**（`sk_live_`）已完成并本地验证，后端 359 条测试全绿；**v1.7.2 前端契约共享**（pnpm workspace + `@simple-shop/api-contract`）已完成契约包、三端垫片、校验下沉与部署脚本收口，S6 契约闸门、路径常量与 `VITE_API_BASE_URL` 收口待做；v1.7.3（协议翻译层）、v1.7.4（交易底座）、v1.7.5（入口收口）待做。**改造完成后基线定为 v1.7.x，正式进入阶段五后版本从 v2.0.0 起。**
 
 范围、问题清单与版本节奏见[阶段五前置任务 · 基础设施检查与改造建议](simple-shop-doc/阶段五/阶段五-前置任务-基础设施检查与改造建议.md)，鉴权方案与实施记录见[鉴权改造设计](simple-shop-doc/阶段五/阶段五-前置任务-鉴权改造设计.md)。
 
@@ -40,6 +40,7 @@
 | `simple-shop-buyer-frontend/` | 买家端 SPA | 见 [README](simple-shop-buyer-frontend/README.md) |
 | `simple-shop-seller-frontend/` | 卖家端 SPA | 见 [README](simple-shop-seller-frontend/README.md) |
 | `simple-shop-test-e2e/` | Playwright 端到端测试 | 见 [README](simple-shop-test-e2e/README.md) |
+| `packages/api-contract/` | 三端共享的后端契约包：路径、业务码、DTO schema 与校验原语 | 见 [目录说明](packages/api-contract/目录.md) |
 | `simple-shop-doc/` | 分阶段项目文档 | 见 [文档目录](simple-shop-doc/README.md) |
 | `deploy/` | 本地构建的三容器 Compose 部署 | 见 [部署说明](deploy/README.md) |
 | `deploy-cloud/` | 使用云端镜像的三容器 Compose 部署 | 同上 |
@@ -54,6 +55,6 @@
 
 ## 运行与部署
 
-构建与运行方式见各目录 README。容器部署（本地构建与云端镜像两套编排）见 [deploy/README.md](deploy/README.md)。
+前端依赖与构建由仓库根的 pnpm workspace 统一管理（`pnpm install` 装三端，`pnpm run build` 构建两端；命令表见 [AGENTS.md](AGENTS.md) §3），后端仍用 Maven。容器部署（本地构建与云端镜像两套编排）见 [deploy/README.md](deploy/README.md)。
 
 > 数据库：**v1.6.1 → v1.7.x 不需要重建库**。V6 只新增 `simpleshop_session` 与 `simpleshop_agent_api_key` 两张表，Flyway 启动时自动追加。需要「订单表必须为空」的重建流程只属于阶段四升 V4 那一次，详见后端 README「数据库」一节。

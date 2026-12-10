@@ -1,15 +1,16 @@
 # =============================================================================
-# simple-shop 阶段二单机容器化部署（Docker Compose）
+# simple-shop 单机容器化部署（Docker Compose，本地构建）
 #   · 买家 SPA 在 /，卖家 SPA 在 /seller/，后端只提供 REST 与 /media
+#   · v1.7.2 起前端由仓库根 pnpm workspace 构建，组合镜像同时产出两个 SPA
 #   · 只有 nginx 暴露宿主端口 80；backend 与 mysql 不映射宿主端口
 #   · MySQL 容器只建库，建表与种子数据由后端启动时的 Flyway 完成
 #   · 应用用最小权限账号 simpleshop；口令全部来自 deploy/.env（不提交）
 #
-# 用法：cd deploy && cp .env.example .env && 填口令 && docker compose up -d --build
-# 前置：Docker 23+ / Compose v2；构建需要能访问 Docker Hub 与 Maven 源
+# 用法：cd deploy && cp .env.example .env && 填口令 && docker compose build --pull && docker compose up -d
+# 前置：Docker 23+ / Compose v2；构建需要能访问 Docker Hub、Maven 源与 npmmirror
 #
-# ⚠️ 从阶段一升级：V1 基线已重建，不能复用旧 simple-shop_mysql-data。
-#    先备份，再 docker compose down -v（或换项目名/卷名）后首次启动。
+# ⚠️ 数据库按阶段重建：阶段四升 V4 需订单表为空；v1.6.1 → v1.7.x 不需要重建。
+#    跨阶段升级先备份，再 docker compose down -v（或换项目名/卷名）后首次启动。
 # =============================================================================
 name: simple-shop
 
@@ -49,6 +50,8 @@ services:
   # 后端（可执行 war + JRE21；只提供 REST 与 /media）
   # ---------------------------------------------------------------------------
   backend:
+    # 显式命名，构建后可直接按 deploy/README 的 tag/push 命令发布。
+    image: simple-shop-backend:latest
     build:
       context: ../simple-shop-backend
     environment:
@@ -79,6 +82,8 @@ services:
   # 前端 + 反向代理：nginx 同时托管买家 / 与卖家 /seller/，并反代 API/media
   # ---------------------------------------------------------------------------
   frontend:
+    image: simple-shop-frontend:latest
+    # 构建上下文是仓库根：组合镜像需要 pnpm-lock.yaml、契约包与两个 SPA。
     build:
       context: ..
       dockerfile: deploy/frontend/Dockerfile

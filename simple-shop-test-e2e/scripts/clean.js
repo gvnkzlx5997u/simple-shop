@@ -13,7 +13,7 @@
  *   playwright-report/    默认 HTML 报告目录（若改过输出位置）
  *   logs/
  *
- * 用法：npm run clean
+ * 用法：仓库根 pnpm e2e:clean（或本目录 pnpm run clean:artifacts）
  * 注意：不会删 .env、node_modules、archive；也不会碰后端的 data/media。
  */
 const fs = require('node:fs');

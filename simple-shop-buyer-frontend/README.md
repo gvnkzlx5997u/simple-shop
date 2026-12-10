@@ -2,7 +2,7 @@
 
 在线购物系统 · 买家端前端（前后端分离）。本工程只包含买家端，卖家端是独立的 `simple-shop-seller-frontend` 工程，两端不互相依赖。
 
-> **当前阶段：阶段五前置任务（v1.7.x）。** 本端**无改动**——前置改造都在后端（会话落库、入口默认拒绝、接入密钥），登录方式、令牌与接口契约保持阶段四原样，刷新页面后依旧靠 localStorage 里的令牌恢复登录态。阶段五的功能阶段（feed / 购物车 / 结算）才会碰到本端，届时另行评估。
+> **当前阶段：阶段五前置任务（v1.7.x）。** v1.7.2 起本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片，注册/地址/售后校验改用包内共享原语；页面行为、登录方式与接口契约保持阶段四原样。阶段五的功能阶段（feed / 购物车 / 结算）才会碰到本端，届时另行评估。
 
 ## 先看哪里
 
@@ -118,20 +118,24 @@ mvn spring-boot:run
 
 ### 2. 启动前端
 
+在仓库根执行（前端依赖由 pnpm workspace 统一管理）：
+
 ```bash
-npm install      # 首次
-npm run dev      # http://localhost:5174
+pnpm install      # 首次
+pnpm --filter simple-shop-buyer-frontend dev   # http://localhost:5174
 ```
 
 `vite.config.ts` 已把 `/api` 与 `/media` 代理到 `http://localhost:8080`。
-换后端地址用 `VITE_API_BASE_URL=http://其它地址:8080/api npm run dev`。
+换后端地址用 `VITE_API_BASE_URL=http://其它地址:8080/api pnpm --filter simple-shop-buyer-frontend dev`（Windows PowerShell 先 `$env:VITE_API_BASE_URL=...`）。
 
 ### 3. 构建与测试
 
+在仓库根执行：
+
 ```bash
-npm run build        # 含 vue-tsc 类型检查（test/ 也纳入），输出到 dist/
-npm run test:unit    # Vitest 跑 test/，无需后端
-npm run test:watch   # watch 模式
+pnpm --filter simple-shop-buyer-frontend build      # 含 vue-tsc 类型检查（test/ 也纳入），输出到 dist/
+pnpm --filter simple-shop-buyer-frontend test:unit  # Vitest 跑 test/，无需后端
+pnpm --filter simple-shop-buyer-frontend test:watch # watch 模式
 ```
 
 ## 实现约定

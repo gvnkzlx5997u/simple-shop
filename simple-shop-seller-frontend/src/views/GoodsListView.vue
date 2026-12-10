@@ -73,7 +73,7 @@ function syncQuery(): void {
   void router.replace({ query })
 }
 
-const { items, total, page, loading, error, load } = usePagedList<GoodsSummaryData>(
+const { items, total, page, loading, error, load, reloadFromFirstPage } = usePagedList<GoodsSummaryData>(
   (currentPage) => {
     const { status, reason } = splitStatus(statusFilter.value)
     return listGoods({
@@ -94,9 +94,8 @@ onMounted(load)
 
 function applySearch(): void {
   appliedKeyword.value = keywordInput.value.trim()
-  page.value = 1
+  reloadFromFirstPage()
   syncQuery()
-  void load()
 }
 
 function resetFilters(): void {
@@ -105,16 +104,14 @@ function resetFilters(): void {
   appliedKeyword.value = ''
   filterL1Id.value = null
   filterL2Id.value = null
-  page.value = 1
+  reloadFromFirstPage()
   syncQuery()
-  void load()
 }
 
 // 状态、原因、类别变化即时生效；关键字经「搜索」按钮应用。
 watch([statusFilter, filterL1Id, filterL2Id], () => {
-  page.value = 1
+  reloadFromFirstPage()
   syncQuery()
-  void load()
 })
 
 function onPageChange(next: number): void {

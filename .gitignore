@@ -1,0 +1,16 @@
+# pnpm workspace 根产物
+node_modules/
+packages/*/dist/
+*.tsbuildinfo
+
+# 构建与测试生成物（各子工程原有 .gitignore 继续生效）
+dist/
+coverage/
+.vite/
+.vitest/
+*.log
+
+# 编辑器
+.idea/
+.vscode/
+.DS_Store

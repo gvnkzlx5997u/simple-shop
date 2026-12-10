@@ -10,18 +10,23 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:auth": "playwright test tests/01-auth.spec.ts",
+    "pretypecheck": "pnpm --filter @simple-shop/api-contract build",
     "typecheck": "tsc --noEmit",
-    "clean": "node scripts/clean.js",
+    "pretest": "pnpm --filter @simple-shop/api-contract build",
     "perf": "node scripts/perf.mjs",
     "report": "playwright show-report report",
     "db:reset": "node scripts/reset-e2e-db.js",
-    "db:probe": "node scripts/reset-e2e-db.js --dry-run"
+    "db:probe": "node scripts/reset-e2e-db.js --dry-run",
+    "clean:artifacts": "node scripts/clean.js",
+    "test:main": "playwright test --grep-invert \"CO-09|CO-13\""
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@simple-shop/api-contract": "workspace:*",
     "@playwright/test": "^1.64.0",
+    "@types/node": "24.19.2",
     "mysql2": "^3.24.6",
     "typescript": "^5.9.3"
   }

@@ -11,16 +11,48 @@
  *
  * 阶段二下线的接口（意向、交易裁决、历史、重新上架）已整段移除，不要再加回来。
  */
+import { ENDPOINTS } from '@simple-shop/api-contract';
+import type {
+  AddressData,
+  AddressRequest,
+  AftersaleAppliedData,
+  AftersaleApplyRequest,
+  AftersaleData,
+  AftersaleDetailData,
+  AftersaleResult,
+  AftersaleStatus,
+  ApiResponse,
+  AddressListData,
+  AuthTokenData,
+  CartItemData,
+  CartListData,
+  CategoryData,
+  CategoryNodeData,
+  CustomerDetailData,
+  CustomerSummaryData,
+  FavoriteItemData,
+  GoodsDetailData,
+  GoodsSummaryData,
+  MediaUploadData,
+  OrderItemsData,
+  OrderPlacedData,
+  OrderPaymentData,
+  OrderStatusData,
+  PageResponse,
+  PaymentChannel,
+  OrderData,
+  OrderItemData,
+  OrderStatus,
+  PlaceOrderItem,
+  ShipLogisticsRequest,
+} from '@simple-shop/api-contract';
 import { request, type APIRequestContext } from '@playwright/test';
 
 import { API_URL, SELLER_ACCOUNT, SELLER_PASSWORD } from './config';
 
-export interface Envelope<T> {
-  code: number;
-  message: string;
-  data: T;
-  errors?: Array<{ field: string; message: string }>;
-}
+export type Envelope<T> = ApiResponse<T>;
+
+export type { AftersaleResult, AftersaleStatus, OrderStatus };
 
 export class ApiError extends Error {
   constructor(
@@ -101,7 +133,7 @@ function toSearch(query: object): string {
 // ---------- 账号 ----------
 
 export async function sellerLogin(ctx: APIRequestContext): Promise<string> {
-  const data = await ok<{ token: string }>(ctx, 'POST', '/api/seller/auth/session', {
+  const data = await ok<AuthTokenData>(ctx, 'POST', '/api/seller/auth/session', {
     account: SELLER_ACCOUNT,
     password: SELLER_PASSWORD,
   });
@@ -120,7 +152,7 @@ export async function buyerRegister(ctx: APIRequestContext, input: BuyerInput) {
 }
 
 export async function buyerLogin(ctx: APIRequestContext, username: string, password: string) {
-  const data = await ok<{ token: string }>(ctx, 'POST', '/api/buyer/auth/session', {
+  const data = await ok<AuthTokenData>(ctx, 'POST', '/api/buyer/auth/session', {
     username,
     password,
   });
@@ -148,11 +180,11 @@ export async function changePassword(
 // ---------- 类别 ----------
 
 export async function createL1(ctx: APIRequestContext, token: string, name: string) {
-  return ok<{ id: string; name: string }>(ctx, 'POST', '/api/seller/categories/l1', { name }, { token });
+  return ok<CategoryData>(ctx, 'POST', '/api/seller/categories/l1', { name }, { token });
 }
 
 export async function createL2(ctx: APIRequestContext, token: string, l1Id: string, name: string) {
-  return ok<{ id: string; name: string }>(
+  return ok<CategoryData>(
     ctx,
     'POST',
     '/api/seller/categories/l2',
@@ -162,7 +194,7 @@ export async function createL2(ctx: APIRequestContext, token: string, l1Id: stri
 }
 
 export async function categoryTree(ctx: APIRequestContext) {
-  return ok<Array<{ id: string; name: string; children: Array<{ id: string; name: string }> }>>(
+  return ok<CategoryNodeData[]>(
     ctx,
     'GET',
     '/api/public/categories',
@@ -181,22 +213,18 @@ export interface PublishInput {
   gallery_images?: string[];
 }
 
-/** 商品两态 + 下架原因；断言只需要这几个字段，不必映射整个详情 DTO。 */
-export interface GoodsView {
-  id: string;
-  name: string;
-  status: 'ON_SALE' | 'OFF_SHELF';
-  stock: number;
-  off_shelf_reason: 'MANUAL' | 'STOCK_ZERO' | 'SOLD_OUT' | null;
-  off_shelf_at: string | null;
-}
+/** 断言只需要这几个字段，不必把整个详情 DTO 带进测试类型。 */
+export type GoodsView = Pick<
+  GoodsDetailData,
+  'id' | 'name' | 'status' | 'stock' | 'off_shelf_reason' | 'off_shelf_at'
+>;
 
 export async function publishGoods(ctx: APIRequestContext, token: string, input: PublishInput) {
-  return ok<GoodsView>(ctx, 'POST', '/api/seller/goods', input, { token });
+  return ok<GoodsView>(ctx, 'POST', ENDPOINTS.sellerGoods, input, { token });
 }
 
 export async function getSellerGoods(ctx: APIRequestContext, token: string, id: string) {
-  return ok<GoodsView>(ctx, 'GET', `/api/seller/goods/${id}`, undefined, { token });
+  return ok<GoodsView>(ctx, 'GET', ENDPOINTS.sellerGoodsItem(id), undefined, { token });
 }
 
 export async function updateStock(ctx: APIRequestContext, token: string, id: string, stock: number) {
@@ -228,101 +256,31 @@ export async function publicGoods(
   const search = new URLSearchParams(
     Object.entries(query).map(([k, v]) => [k, String(v)]),
   ).toString();
-  return ok<{
-    items: Array<{ id: string; name: string; price: string; stock: number }>;
-    page: number;
-    page_size: number;
-    total: number;
-  }>(ctx, 'GET', `/api/public/goods${search ? `?${search}` : ''}`);
+  return ok<PageResponse<GoodsSummaryData>>(
+    ctx,
+    'GET',
+    `/api/public/goods${search ? `?${search}` : ''}`,
+  );
 }
 
 // ---------- 购物车、收藏与订单 ----------
 
-/** 订单七态：下单即待支付，付款后卖家才能确认，交易完成由买家确认收货推进。 */
-export type OrderStatus =
-  | 'PENDING_PAYMENT'
-  | 'PAID'
-  | 'CONFIRMED'
-  | 'PREPARED'
-  | 'SHIPPED'
-  | 'COMPLETED'
-  | 'CANCELED';
-
-export interface CartRow {
-  goods_id: string;
-  name: string;
-  price: number;
-  stock: number;
-  status: 'ON_SALE' | 'OFF_SHELF';
-  off_shelf_reason: string | null;
-  main_image_url: string | null;
-  /** 在售可勾选；已下架或库存不足不可勾选 */
-  selectable: boolean;
-  added_at: string;
-}
-
-export interface FavoriteRow {
-  goods_id: string;
-  name: string;
-  price: number;
-  stock: number;
-  status: 'ON_SALE' | 'OFF_SHELF';
-  main_image_url: string | null;
-  /** 已下架的收藏仍保留，但不可进详情 */
-  detail_available: boolean;
-  favorited_at: string;
-}
-
-export interface OrderRow {
-  order_id: string;
-  order_no: string;
-  status: OrderStatus;
-  total_amount: number;
-  /** 明细行数（同一商品买多件仍算一行） */
-  item_count: number;
-  create_at: string;
-  update_at: string;
-  buyer: { id: string; username: string };
-  /** 下单时的收货快照；地址簿之后改名或删除都不影响这里 */
-  receiver_name: string | null;
-  receiver_phone: string | null;
-  receiver_address: string | null;
-  /** 未支付时两者都为 null */
-  payment_channel: 'BANK_CARD' | 'CREDIT_CARD' | 'ALIPAY' | 'WECHAT' | null;
-  paid_at: string | null;
-  /** 仅待支付单有值 */
-  pay_deadline: string | null;
-  /** 发货后才有；tracking_no 可能含换行（多包裹） */
-  carrier: string | null;
-  tracking_no: string | null;
-  logistics_remark: string | null;
-  /** 取消退款 + 售后退款（只算「已完成 + 退款类结果」） */
-  refunded_amount: number;
-  /** 该订单售后条数（含待处理与换货） */
-  aftersale_count: number;
-}
-
-export interface OrderItemRow {
-  /** 售后申请用它定位，不要用 goods_id */
-  order_item_id: string;
-  goods_id: string;
-  goods_name: string;
-  unit_price: number;
-  quantity: number;
-  amount: number;
-}
+export type CartRow = CartItemData;
+export type FavoriteRow = FavoriteItemData;
+export type OrderRow = OrderData;
+export type OrderItemRow = OrderItemData;
 
 /** 加购；非在售商品返回 70001。接口只回成功/失败，不回明细。 */
 export async function addToCart(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
-  return ok(ctx, 'POST', '/api/buyer/cart', { goods_id: goodsId }, { token: buyerToken });
+  return ok(ctx, 'POST', ENDPOINTS.buyerCart, { goods_id: goodsId }, { token: buyerToken });
 }
 
 export async function listCart(ctx: APIRequestContext, buyerToken: string) {
-  return ok<{ items: CartRow[] }>(ctx, 'GET', '/api/buyer/cart', undefined, { token: buyerToken });
+  return ok<CartListData>(ctx, 'GET', ENDPOINTS.buyerCart, undefined, { token: buyerToken });
 }
 
 export async function removeFromCart(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
-  return ok(ctx, 'DELETE', `/api/buyer/cart/${goodsId}`, undefined, { token: buyerToken });
+  return ok(ctx, 'DELETE', ENDPOINTS.buyerCartItem(goodsId), undefined, { token: buyerToken });
 }
 
 export async function addFavorite(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
@@ -334,7 +292,7 @@ export async function removeFavorite(ctx: APIRequestContext, buyerToken: string,
 }
 
 export async function listFavorites(ctx: APIRequestContext, buyerToken: string) {
-  return ok<{ items: FavoriteRow[]; page: number; page_size: number; total: number }>(
+  return ok<PageResponse<FavoriteItemData>>(
     ctx,
     'GET',
     '/api/buyer/favorites',
@@ -343,35 +301,19 @@ export async function listFavorites(ctx: APIRequestContext, buyerToken: string) 
   );
 }
 
-export interface PlaceOrderItem {
-  goods_id: string;
-  quantity: number;
-}
+export type { PlaceOrderItem };
 
 // ---------- 收货地址 ----------
 
-export interface AddressRow {
-  id: string;
-  receiver_name: string;
-  receiver_phone: string;
-  detail_address: string;
-  is_default: boolean;
-  create_at: string;
-  update_at: string;
-}
-
-export interface AddressInput {
-  receiver_name: string;
-  receiver_phone: string;
-  detail_address: string;
-}
+export type AddressRow = AddressData;
+export type AddressInput = AddressRequest;
 
 export async function createAddress(ctx: APIRequestContext, buyerToken: string, input: AddressInput) {
   return ok<AddressRow>(ctx, 'POST', '/api/buyer/addresses', input, { token: buyerToken });
 }
 
 export async function listAddresses(ctx: APIRequestContext, buyerToken: string) {
-  return ok<{ items: AddressRow[] }>(ctx, 'GET', '/api/buyer/addresses', undefined, {
+  return ok<AddressListData>(ctx, 'GET', '/api/buyer/addresses', undefined, {
     token: buyerToken,
   });
 }
@@ -428,7 +370,7 @@ export async function placeOrder(
   addressId?: string,
 ) {
   const address = addressId ?? (await ensureAddress(ctx, buyerToken));
-  return ok<{ order_id: string; order_no: string; total_amount: number; status: OrderStatus }>(
+  return ok<OrderPlacedData>(
     ctx,
     'POST',
     '/api/buyer/orders',
@@ -443,24 +385,24 @@ export async function listBuyerOrders(
   query: { status?: OrderStatus; page?: number; page_size?: number } = {},
 ) {
   const search = toSearch(query);
-  return ok<{ items: OrderRow[]; page: number; page_size: number; total: number }>(
+  return ok<PageResponse<OrderData>>(
     ctx,
     'GET',
-    `/api/buyer/orders${search ? `?${search}` : ''}`,
+    ENDPOINTS.buyerOrders + (search ? `?${search}` : ''),
     undefined,
     { token: buyerToken },
   );
 }
 
 export async function buyerOrderDetail(ctx: APIRequestContext, buyerToken: string, orderId: string) {
-  return ok<OrderRow>(ctx, 'GET', `/api/buyer/orders/${orderId}`, undefined, { token: buyerToken });
+  return ok<OrderRow>(ctx, 'GET', ENDPOINTS.buyerOrder(orderId), undefined, { token: buyerToken });
 }
 
 export async function buyerCancelOrder(ctx: APIRequestContext, buyerToken: string, orderId: string) {
-  return ok<{ order_id: string; status: OrderStatus }>(
+  return ok<OrderStatusData>(
     ctx,
     'POST',
-    `/api/buyer/orders/${orderId}/cancel`,
+    ENDPOINTS.buyerOrderCancel(orderId),
     {},
     { token: buyerToken },
   );
@@ -480,7 +422,7 @@ export async function listSellerOrders(
   query: SellerOrderQuery = {},
 ) {
   const search = toSearch(query);
-  return ok<{ items: OrderRow[]; page: number; page_size: number; total: number }>(
+  return ok<PageResponse<OrderData>>(
     ctx,
     'GET',
     `/api/seller/orders${search ? `?${search}` : ''}`,
@@ -494,7 +436,7 @@ export async function sellerOrderDetail(ctx: APIRequestContext, token: string, o
 }
 
 export async function sellerOrderItems(ctx: APIRequestContext, token: string, orderId: string) {
-  return ok<{ items: OrderItemRow[] }>(
+  return ok<OrderItemsData>(
     ctx,
     'GET',
     `/api/seller/orders/${orderId}/items`,
@@ -503,11 +445,7 @@ export async function sellerOrderItems(ctx: APIRequestContext, token: string, or
   );
 }
 
-export interface LogisticsInput {
-  carrier: string;
-  tracking_no: string;
-  logistics_remark?: string;
-}
+export type LogisticsInput = ShipLogisticsRequest;
 
 /**
  * 卖家推进：确认 → 备货完成 → 发货，以及取消。
@@ -520,7 +458,7 @@ export async function advanceOrder(
   action: 'confirm' | 'prepare' | 'ship' | 'cancel',
   logistics?: LogisticsInput,
 ) {
-  return ok<{ order_id: string; order_no: string; status: OrderStatus }>(
+  return ok<OrderStatusData>(
     ctx,
     'POST',
     `/api/seller/orders/${orderId}/${action}`,
@@ -536,7 +474,7 @@ export async function updateLogistics(
   orderId: string,
   input: LogisticsInput,
 ) {
-  return ok<{ order_id: string; order_no: string; status: OrderStatus }>(
+  return ok<OrderStatusData>(
     ctx,
     'PUT',
     `/api/seller/orders/${orderId}/logistics`,
@@ -550,12 +488,12 @@ export async function payOrder(
   ctx: APIRequestContext,
   buyerToken: string,
   orderId: string,
-  channel: 'BANK_CARD' | 'CREDIT_CARD' | 'ALIPAY' | 'WECHAT',
+  channel: PaymentChannel,
 ) {
-  return ok<{ order_id: string; order_no: string; status: OrderStatus; paid_at: string }>(
+  return ok<OrderPaymentData>(
     ctx,
     'POST',
-    `/api/buyer/orders/${orderId}/pay`,
+    ENDPOINTS.buyerOrderPay(orderId),
     { payment_channel: channel },
     { token: buyerToken },
   );
@@ -563,10 +501,10 @@ export async function payOrder(
 
 /** 买家确认收货：成交并扣库存；库存不足整单 60004。 */
 export async function confirmReceipt(ctx: APIRequestContext, buyerToken: string, orderId: string) {
-  return ok<{ order_id: string; order_no: string; status: OrderStatus }>(
+  return ok<OrderStatusData>(
     ctx,
     'POST',
-    `/api/buyer/orders/${orderId}/confirm-receipt`,
+    ENDPOINTS.buyerOrderConfirmReceipt(orderId),
     {},
     { token: buyerToken },
   );
@@ -606,44 +544,10 @@ export async function completedOrderViaApi(
 
 // ---------- 售后 ----------
 
-export type AftersaleStatus = 'PENDING' | 'COMPLETED' | 'CANCELED';
-export type AftersaleResult = 'RETURN_AND_REFUND' | 'REFUND_ONLY' | 'EXCHANGE';
-
-export interface AftersaleRow {
-  aftersale_id: string;
-  aftersale_no: string;
-  order_id: string;
-  order_no: string;
-  order_item_id: string;
-  goods_name: string;
-  title: string;
-  status: AftersaleStatus;
-  result: AftersaleResult | null;
-  refund_amount: number | null;
-  refunded_at: string | null;
-  create_at: string;
-}
-
-export interface AftersaleDetailRow extends AftersaleRow {
-  description: string;
-  image_urls: string[];
-  update_at: string;
-}
-
-export interface AftersaleApplyInput {
-  order_item_id: string;
-  title: string;
-  description: string;
-  image_urls?: string[];
-}
-
-/** 申请成功只回这四项：标题、描述等要看详情接口。 */
-export interface AftersaleAppliedRow {
-  aftersale_id: string;
-  aftersale_no: string;
-  status: AftersaleStatus;
-  create_at: string;
-}
+export type AftersaleRow = AftersaleData;
+export type AftersaleDetailRow = AftersaleDetailData;
+export type AftersaleApplyInput = AftersaleApplyRequest;
+export type AftersaleAppliedRow = AftersaleAppliedData;
 
 export async function applyAftersale(
   ctx: APIRequestContext,
@@ -661,7 +565,7 @@ export async function listBuyerAftersales(
   query: { status?: AftersaleStatus; order_id?: string; page?: number; page_size?: number } = {},
 ) {
   const search = toSearch(query);
-  return ok<{ items: AftersaleRow[]; page: number; page_size: number; total: number }>(
+  return ok<PageResponse<AftersaleData>>(
     ctx,
     'GET',
     `/api/buyer/aftersales${search ? `?${search}` : ''}`,
@@ -698,7 +602,7 @@ export async function uploadAftersaleImage(
       file: { name: file.name, mimeType: file.mimeType, buffer: file.buffer },
     },
   });
-  const body = (await res.json()) as { code: number; message: string; data?: { url: string } };
+  const body = (await res.json()) as ApiResponse<MediaUploadData>;
   if (body.code !== 0 || !body.data) {
     throw new ApiError(res.status(), body.code, body.message);
   }
@@ -711,7 +615,7 @@ export async function listSellerAftersales(
   query: { status?: AftersaleStatus; order_no?: string; page?: number; page_size?: number } = {},
 ) {
   const search = toSearch(query);
-  return ok<{ items: AftersaleRow[]; page: number; page_size: number; total: number }>(
+  return ok<PageResponse<AftersaleData>>(
     ctx,
     'GET',
     `/api/seller/aftersales${search ? `?${search}` : ''}`,
@@ -752,7 +656,7 @@ export async function cancelSellerAftersale(
 // ---------- 客户 ----------
 
 export async function customers(ctx: APIRequestContext, token: string) {
-  return ok<{ items: Array<Record<string, unknown>>; total: number }>(
+  return ok<PageResponse<CustomerSummaryData>>(
     ctx,
     'GET',
     '/api/seller/customers?page=1&page_size=50',
@@ -762,5 +666,5 @@ export async function customers(ctx: APIRequestContext, token: string) {
 }
 
 export async function customerDetail(ctx: APIRequestContext, token: string, id: string) {
-  return ok<Record<string, unknown>>(ctx, 'GET', `/api/seller/customers/${id}`, undefined, { token });
+  return ok<CustomerDetailData>(ctx, 'GET', `/api/seller/customers/${id}`, undefined, { token });
 }

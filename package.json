@@ -1,0 +1,30 @@
+{
+  "name": "simple-shop",
+  "version": "1.7.2",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "build:contract": "pnpm --filter @simple-shop/api-contract build",
+    "predev:buyer": "pnpm run build:contract",
+    "dev:buyer": "pnpm --filter simple-shop-buyer-frontend dev",
+    "predev:seller": "pnpm run build:contract",
+    "dev:seller": "pnpm --filter simple-shop-seller-frontend dev",
+    "prebuild": "pnpm run build:contract",
+    "build:buyer": "pnpm --filter simple-shop-buyer-frontend build",
+    "build:seller": "pnpm --filter simple-shop-seller-frontend build",
+    "build": "pnpm run build:buyer && pnpm run build:seller",
+    "test:unit:buyer": "pnpm --filter simple-shop-buyer-frontend test:unit",
+    "test:unit:seller": "pnpm --filter simple-shop-seller-frontend test:unit",
+    "pretest:unit": "pnpm run build:contract",
+    "test:unit": "pnpm run test:unit:buyer && pnpm run test:unit:seller",
+    "pretypecheck": "pnpm run build:contract",
+    "typecheck": "pnpm --filter simple-shop-buyer-frontend exec vue-tsc -b && pnpm --filter simple-shop-seller-frontend type-check && pnpm --filter simple-shop-test-e2e typecheck",
+    "e2e:typecheck": "pnpm --filter simple-shop-test-e2e typecheck",
+    "e2e": "pnpm --filter simple-shop-test-e2e test",
+    "test:contract": "pnpm --filter @simple-shop/api-contract test",
+    "e2e:clean": "pnpm --filter simple-shop-test-e2e clean:artifacts"
+  }
+}
