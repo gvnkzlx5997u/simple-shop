@@ -81,7 +81,7 @@ public class ApiVersionFilter extends OncePerRequestFilter {
     /**
      * 前缀匹配要带边界：否则 {@code /carts-export} 这类未来路径会被误当成 agent 资源。
      */
-    static boolean isAgentPath(String uri) {
+    public static boolean isAgentPath(String uri) {
         if (uri == null) {
             return false;
         }

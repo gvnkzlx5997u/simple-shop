@@ -42,6 +42,11 @@ public class AgentException extends RuntimeException {
         return new AgentException(HttpStatus.CONFLICT, ApiError.REQUEST_NOT_IDEMPOTENT, code, message, null);
     }
 
+    /** 幂等冲突也可能指向具体参数（同 key 不同体的场景会指明 Idempotency-Key）。 */
+    public static AgentException idempotentConflict(String code, String message, String param) {
+        return new AgentException(HttpStatus.CONFLICT, ApiError.REQUEST_NOT_IDEMPOTENT, code, message, param);
+    }
+
     public HttpStatus status() {
         return status;
     }

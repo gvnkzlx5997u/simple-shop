@@ -5,6 +5,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.simpleshop.agent.idempotency.IdempotencyFilter;
+import com.simpleshop.agent.idempotency.IdempotencyService;
 import com.simpleshop.common.web.RequestIdFilter;
 
 /**
@@ -25,6 +28,20 @@ public class AgentWebConfig {
                 new FilterRegistrationBean<>(new RequestIdFilter());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         registration.setName("requestIdFilter");
+        return registration;
+    }
+
+    /**
+     * 幂等过滤器排在版本头之后：Security 链（含鉴权与版本校验）默认 order = -100，
+     * 这里用 0 就能保证「先 401、再 400、最后才认领幂等键」。
+     */
+    @Bean
+    FilterRegistrationBean<IdempotencyFilter> idempotencyFilter(
+            IdempotencyService service, ObjectMapper objectMapper) {
+        FilterRegistrationBean<IdempotencyFilter> registration =
+                new FilterRegistrationBean<>(new IdempotencyFilter(service, objectMapper));
+        registration.setOrder(0);
+        registration.setName("idempotencyFilter");
         return registration;
     }
 }
