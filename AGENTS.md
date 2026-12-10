@@ -25,12 +25,16 @@
 
 下面几条改任何一端都要同时满足，其余细节见各 README。
 
-- **契约变更三同步**：改接口或 DTO 时同批更新后端实现、当期的 `openapi.json` 与《契约交接》、`packages/api-contract`（DTO/路径/码表），以及受影响的接口测试。两端 `api/types.ts` 只是垫片，不再另存 DTO；只改一端视为没做完。
+- **契约变更三同步**：改接口或 DTO 时同批更新后端实现、`packages/api-contract`（DTO/路径/码表）与当期 `openapi.json`，以及受影响的接口测试。前端契约以 `api-contract` 为唯一来源，两端 `api/types.ts` 只是垫片，不再另存 DTO；《契约交接》只在阶段需要时另写。只改一端视为没做完。
 - **业务码只增不改**：按域分段（1xxxx 账号、2xxxx 类别商品、5xxxx 通用、6xxxx 订单、7xxxx 购物车收藏、8xxxx 地址/售后/物流/支付），停用码位不复用（`3xxxx`、`4xxxx`、`10008`、`20020`）。
 - **响应外壳**：`{code, message, data}`，`code=0` 成功；业务拒绝多为 HTTP 200 + 业务码，只有 401/400/404/500 用 HTTP 状态；参数校验错误带 `errors[]`。`message` 只给日志与排查，界面按码映射中文。
 - **分页**：`page` 从 1 起，`page_size` 默认 10、上限 100，响应 `{items, page, page_size, total}`。
 - **状态与按钮**：唯一依据是当期《契约交接》§4 的状态矩阵与后端实现，不要从状态名自行推断，也不要沿用旧阶段的流程表。
 - **前端不推断业务状态**：能否购买/加购看后端 `purchasable`，购物车行是否可选看 `selectable`；字段名保持 snake_case，不擅自转驼峰。
+- **购物车两套，不合并**：商城购物车保持无状态（数量与勾选只在 localStorage，服务端只存行）；智能体购物车是独立表，24h 绝对过期、定时清理。不得给商城购物车加 `quantity`/id/状态列，也不实现「Web 车映射给 agent」的混合流程。口径见《阶段五 · 状态模型》。
+- **状态机不共用**：订单七态只有一套，智能体 `complete` 只把**会话**置 completed、订单仍落「待支付」，不得跳态或新增状态；结算会话三态不复用 `OrderStatus`。
+- **库存两条扣减路径**：商城「成交才扣」、智能体「`complete` 即扣」，各自成包，由 `PackageDependencyTest` 拦跨包合并；改这条要同时改门禁与状态模型，属显式决策。
+- **商品以 SKU 为可下单单位**（v1.8.0 起）：`goods_spu` + `goods_sku` 两级，变体必须拆独立 SKU，不得塞进 `attributes`。
 - **两端互不依赖**：买家端与卖家端不互相 import；共享契约只经 `@simple-shop/api-contract`，该包只放 DTO、路径、码表与纯函数，不放 Vue/Pinia/axios 实例。
 - **时间**：库内、接口、日志统一 UTC；实体时间字段保留 `@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)`，连接串的 `connectionTimeZone=UTC` 不能删。
 - **迁移只增不改**：已发布的 Flyway 脚本不可修改（改注释也会 checksum 失配）；`ddl-auto=validate` 不要改成 `update`/`create`，应用能启动本身就是实体与表结构一致的断言。
