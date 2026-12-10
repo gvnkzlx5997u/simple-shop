@@ -32,7 +32,8 @@ class PackageDependencyTest {
                             "com.simpleshop.favorite..",
                             "com.simpleshop.address..",
                             "com.simpleshop.payment..",
-                            "com.simpleshop.aftersale..");
+                            "com.simpleshop.aftersale..",
+                            "com.simpleshop.agent..");
 
     @ArchTest
     static final ArchRule controllers_must_not_depend_on_repositories =

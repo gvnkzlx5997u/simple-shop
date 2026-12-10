@@ -25,6 +25,12 @@ public class AppProperties {
     private final Payment payment = new Payment();
     private final Order order = new Order();
 
+    /**
+     * 出站绝对 URL 的前缀（如 {@code http://1.2.3.4}），只用于智能体响应里的
+     * 图片、链接与 {@code permalink_url}。留空表示不绝对化，出站保持相对路径。
+     */
+    private String publicBaseUrl = "";
+
     public Media getMedia() {
         return media;
     }
@@ -51,6 +57,14 @@ public class AppProperties {
 
     public Order getOrder() {
         return order;
+    }
+
+    public String getPublicBaseUrl() {
+        return publicBaseUrl;
+    }
+
+    public void setPublicBaseUrl(String publicBaseUrl) {
+        this.publicBaseUrl = publicBaseUrl;
     }
 
     /** 媒体存储与上传限制。 */

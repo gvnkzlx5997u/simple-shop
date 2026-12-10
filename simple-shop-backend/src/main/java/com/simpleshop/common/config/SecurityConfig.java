@@ -10,12 +10,14 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.CacheControlHeadersWriter;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 
 import com.simpleshop.common.auth.AuthErrorWriter;
 import com.simpleshop.common.auth.BearerAuthenticationFilter;
+import com.simpleshop.common.protocol.ApiVersionFilter;
 
 /**
  * 接口鉴权入口：默认拒绝 + 显式白名单。
@@ -47,10 +49,21 @@ public class SecurityConfig {
         return registration;
     }
 
+    /**
+     * 版本头过滤器同理：只挂在 Security 链上，关掉容器自动注册。
+     */
+    @Bean
+    FilterRegistrationBean<ApiVersionFilter> apiVersionFilterRegistration(ApiVersionFilter filter) {
+        FilterRegistrationBean<ApiVersionFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
     @Bean
     SecurityFilterChain apiSecurity(
             HttpSecurity http,
             BearerAuthenticationFilter bearerFilter,
+            ApiVersionFilter apiVersionFilter,
             AuthErrorWriter errorWriter) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -84,6 +97,10 @@ public class SecurityConfig {
                         .requestMatchers("/carts/**", "/checkout_sessions/**", "/api/agent/**").hasRole("AGENT")
                         .anyRequest().authenticated())
                 .addFilterBefore(bearerFilter, UsernamePasswordAuthenticationFilter.class)
+                // 顺序有意：授权在前（无身份/无权限先 401/403），版本校验在授权之后、业务之前。
+                // 若挂在 Bearer 之后就校验，匿名请求会因缺版本头得到 400，把「你是谁」和
+                // 「请求合不合规」混在一起。
+                .addFilterAfter(apiVersionFilter, AuthorizationFilter.class)
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(errorWriter)
                         .accessDeniedHandler(errorWriter));

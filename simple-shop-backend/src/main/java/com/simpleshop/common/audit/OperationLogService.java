@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -11,6 +12,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import com.simpleshop.common.auth.AuthAttributes;
 import com.simpleshop.common.auth.AuthSubject;
 import com.simpleshop.common.tx.AfterCommit;
+import com.simpleshop.common.web.RequestIdFilter;
 
 /**
  * 关键操作日志。
@@ -73,21 +75,25 @@ public class OperationLogService {
         try {
             // 操作者必须在请求线程内捕获；afterCommit 回调执行时请求上下文可能已经变化。
             String operator = currentOperator();
-            AfterCommit.run(() -> write(operation, targetType, targetId, operator, detail));
+            // 请求 ID 同样在这里取：排障时靠它把一条审计与一次调用的其他日志串起来。
+            String requestId = MDC.get(RequestIdFilter.MDC_KEY);
+            AfterCommit.run(() -> write(operation, targetType, targetId, operator, detail, requestId));
         } catch (RuntimeException ignored) {
             // 审计失败不影响业务
         }
     }
 
     private static void write(
-            String operation, String targetType, String targetId, String operator, String detail) {
+            String operation, String targetType, String targetId, String operator, String detail,
+            String requestId) {
         try {
+            String id = requestId == null || requestId.isBlank() ? "-" : requestId;
             if (detail == null) {
-                AUDIT.info("operation={} targetType={} targetId={} operator={}",
-                        operation, targetType, targetId, operator);
+                AUDIT.info("operation={} targetType={} targetId={} operator={} requestId={}",
+                        operation, targetType, targetId, operator, id);
             } else {
-                AUDIT.info("operation={} targetType={} targetId={} operator={} detail={}",
-                        operation, targetType, targetId, operator, detail);
+                AUDIT.info("operation={} targetType={} targetId={} operator={} detail={} requestId={}",
+                        operation, targetType, targetId, operator, detail, id);
             }
         } catch (RuntimeException ignored) {
             // 审计失败不影响业务

@@ -41,6 +41,11 @@ server:
     max-swallow-size: 25MB
 
 simple-shop:
+  # 出站绝对 URL 的前缀（部署时填 EIP 或域名，如 http://1.2.3.4）。
+  # 只影响智能体响应里的图片、links 与 permalink_url；留空则出站仍给相对路径。
+  # 本阶段 HTTPS 非强制，HTTP 即可。
+  public-base-url: ${PUBLIC_BASE_URL:}
+
   media:
     # 媒体根目录。保留 IMAGE_DIR 作为阶段一部署变量的兼容回退。
     directory: ${MEDIA_DIR:${IMAGE_DIR:./data/media}}
