@@ -122,7 +122,10 @@ public class AgentKeyStore {
      */
     public boolean ensureBootstrapKey(String rawKey, String name) {
         if (rawKey == null || !rawKey.startsWith(KEY_PREFIX) || rawKey.length() <= KEY_PREFIX.length()) {
-            log.warn("agent api key bootstrap skipped: key must start with {} and carry a value", KEY_PREFIX);
+            // 前缀是整串密钥的一部分，后端不会自动补。少了它这里静默跳过，随后所有请求只会
+            // 拿到 401——从调用方视角看是「密钥不对」，很难想到是配置只填了随机段。
+            log.warn("agent api key bootstrap skipped: key must include the full {} prefix "
+                    + "(got {} chars)", KEY_PREFIX, rawKey == null ? 0 : rawKey.length());
             return false;
         }
         int inserted = jdbc.update(SQL_INSERT_IGNORE,

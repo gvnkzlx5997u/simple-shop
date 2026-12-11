@@ -39,6 +39,14 @@ public class AgentKeyBootstrap implements ApplicationRunner {
             log.info("agent api key bootstrap: not configured (AGENT_API_KEY empty)");
             return;
         }
+        if (!rawKey.startsWith(AgentKeyStore.KEY_PREFIX)) {
+            // 这是本地联调最常见的一处误配：只填了随机段，没带 sk_live_ 前缀。
+            // 明确说清楚，否则后续只有 401，看不出根因。
+            log.error("agent api key bootstrap rejected: AGENT_API_KEY must be the full key "
+                    + "including the {} prefix; agent endpoints will answer 401 until this is fixed",
+                    AgentKeyStore.KEY_PREFIX);
+            return;
+        }
         try {
             boolean inserted = keys.ensureBootstrapKey(rawKey, PLATFORM_KEY_NAME);
             // 只记录前缀与结果，绝不记录密钥本身
