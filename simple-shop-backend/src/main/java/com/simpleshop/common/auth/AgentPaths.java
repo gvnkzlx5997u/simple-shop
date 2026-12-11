@@ -1,18 +1,21 @@
 package com.simpleshop.common.auth;
 
-import java.util.List;
 
 /**
  * 智能体接口的路径判定。
  *
  * <p>这些路径的响应体是接入协议的裸对象（{@code {type, code, message, param}}），
- * 与存量接口的 {@code {code, message, data}} 外壳不同。错误输出、后续的异常翻译
- * 都要按路径选格式，所以判定收敛在这一处，不要在调用点各写一遍 startsWith。
+ * 与存量接口的 {@code {code, message, data}} 外壳不同。错误输出、版本头、幂等都要按路径
+ * 选行为，所以判定收敛在这一处，不要在调用点各写一遍 startsWith。
+ *
+ * <p><b>为什么全部收在 {@code /api/agent} 下</b>：协议允许自定义资源路径，只要在发现文档
+ * 与平台登记页写明。放在 /api 前缀内有两个好处：nginx 不需要为根路径另开规则（少一处
+ * 「漏配就返回 HTML 200」的事故点），鉴权与版本头也只认一个前缀。代价是与协议示例的
+ * {@code /carts} 不同名，靠发现文档消除歧义。
  */
 public final class AgentPaths {
 
-    private static final List<String> PREFIXES = List.of(
-            "/api/agent", "/carts", "/checkout_sessions");
+    private static final String PREFIX = "/api/agent";
 
     private AgentPaths() {
     }
@@ -21,12 +24,24 @@ public final class AgentPaths {
         if (uri == null || uri.isEmpty()) {
             return false;
         }
-        for (String prefix : PREFIXES) {
-            // 必须按段匹配：/carts 匹配 /carts 与 /carts/xx，不匹配 /cartsel
-            if (uri.equals(prefix) || uri.startsWith(prefix + "/")) {
-                return true;
-            }
-        }
-        return false;
+        // 必须按段匹配：/api/agent 匹配自身与 /api/agent/xx，不匹配 /api/agentx
+        return uri.equals(PREFIX) || uri.startsWith(PREFIX + "/");
+    }
+
+    /** 智能体资源的规范路径，供发现文档与测试共用，避免各处手拼。 */
+    public static String carts() {
+        return PREFIX + "/carts";
+    }
+
+    public static String checkoutSessions() {
+        return PREFIX + "/checkout_sessions";
+    }
+
+    public static String feed() {
+        return PREFIX + "/feed";
+    }
+
+    public static String chat() {
+        return PREFIX + "/chat";
     }
 }

@@ -7,6 +7,7 @@ import com.simpleshop.common.audit.OperationLogService;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.enums.OrderStatus;
 import com.simpleshop.order.repository.OrderRepository;
+import com.simpleshop.order.service.OrderStockRestorer;
 import com.simpleshop.order.service.OrderTimeoutService;
 import com.simpleshop.order.support.PaymentDeadline;
 
@@ -22,14 +23,17 @@ public class OrderTimeoutServiceImpl implements OrderTimeoutService {
     private final OrderRepository orders;
     private final PaymentDeadline deadlines;
     private final OperationLogService audit;
+    private final OrderStockRestorer stockRestorer;
 
     public OrderTimeoutServiceImpl(
             OrderRepository orders,
             PaymentDeadline deadlines,
-            OperationLogService audit) {
+            OperationLogService audit,
+            OrderStockRestorer stockRestorer) {
         this.orders = orders;
         this.deadlines = deadlines;
         this.audit = audit;
+        this.stockRestorer = stockRestorer;
     }
 
     @Override
@@ -48,6 +52,9 @@ public class OrderTimeoutServiceImpl implements OrderTimeoutService {
         }
 
         order.cancelForTimeout();
+        // 智能体订单在 complete 时扣过库存，超时取消要把库存还回去；
+        // WEB 订单在成交前从不扣库存，这里对它是空操作。
+        stockRestorer.restoreIfNeeded(order);
         orders.saveAndFlush(order);
         // 后台线程没有请求上下文，操作者写进 detail，便于日志里区分「系统取消」与人工取消。
         audit.log(OperationLogService.ORDER_TIMEOUT_CANCEL,

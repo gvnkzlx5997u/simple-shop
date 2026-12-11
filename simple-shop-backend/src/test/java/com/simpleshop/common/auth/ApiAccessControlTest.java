@@ -54,7 +54,7 @@ class ApiAccessControlTest extends DataLayerTestBase {
     @Test
     @DisplayName("智能体路径无密钥：按协议输出 {type, code, message, param}")
     void agentPathWithoutKeyUsesProtocolBody() throws Exception {
-        mockMvc.perform(post("/carts")
+        mockMvc.perform(post("/api/agent/carts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized())
@@ -78,14 +78,54 @@ class ApiAccessControlTest extends DataLayerTestBase {
         agentKeys.ensureBootstrapKey(RAW_KEY, "platform");
 
         mockMvc.perform(get("/api/agent/_probe")
-                        .header("Authorization", "Bearer " + RAW_KEY))
+                        .header("Authorization", "Bearer " + RAW_KEY)
+                        .header("API-Version", "2026-11-19"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    @DisplayName("根路径的购物车与结算段同样受保护")
+    @DisplayName("带密钥且版本正确：探活端点可达，响应不是存量外壳")
+    void probeReachableWithValidKeyAndVersion() throws Exception {
+        agentKeys.ensureBootstrapKey(RAW_KEY, "platform");
+
+        mockMvc.perform(get("/api/agent/health")
+                        .header("Authorization", "Bearer " + RAW_KEY)
+                        .header("API-Version", "2026-11-19"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"))
+                .andExpect(jsonPath("$.code").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("带密钥但缺版本头：400 + 协议错误对象，不进入业务层")
+    void missingVersionHeaderIsRejected() throws Exception {
+        agentKeys.ensureBootstrapKey(RAW_KEY, "platform");
+
+        mockMvc.perform(get("/api/agent/health")
+                        .header("Authorization", "Bearer " + RAW_KEY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("invalid_request"))
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMS"))
+                .andExpect(jsonPath("$.param").value("API-Version"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("版本头不在支持列表：同样 400")
+    void unsupportedVersionHeaderIsRejected() throws Exception {
+        agentKeys.ensureBootstrapKey(RAW_KEY, "platform");
+
+        mockMvc.perform(get("/api/agent/health")
+                        .header("Authorization", "Bearer " + RAW_KEY)
+                        .header("API-Version", "1999-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMS"));
+    }
+
+    @Test
+    @DisplayName("智能体购物车与结算段同样受保护")
     void rootAgentPrefixesAreProtected() throws Exception {
-        mockMvc.perform(get("/checkout_sessions/cs_1"))
+        mockMvc.perform(get("/api/agent/checkout_sessions/cs_1"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }

@@ -63,6 +63,18 @@ public class GoodsStock {
         available -= quantity;
     }
 
+    /**
+     * 回补库存。只加不减，负数没有意义；上限由 int 兜底，实际订单量达不到。
+     *
+     * <p>调用方必须保证「扣过且未回补」，实体不记录这件事——那是订单上的时间戳。
+     */
+    public void restore(int quantity) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("quantity must be at least 1");
+        }
+        available += quantity;
+    }
+
     @PrePersist
     @PreUpdate
     void touch() {

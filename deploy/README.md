@@ -15,10 +15,11 @@
 浏览器 :80
    │
    ▼
-frontend(nginx) ── /            → 买家 SPA
-   │            ├─ /seller/     → 卖家 SPA
-   │            ├─ /api         → backend:8080
-   │            └─ /media       → backend:8080
+frontend(nginx) ── /                   → 买家 SPA
+   │            ├─ /seller/           → 卖家 SPA
+   │            ├─ /api              → backend:8080
+   │            ├─ /media            → backend:8080
+   │            └─ /.well-known/     → backend:8080（阶段五，发现文档）
    ▼
 backend(Spring Boot, 不映射宿主端口)
    ▼
@@ -28,6 +29,7 @@ mysql:8.0 (不映射宿主端口)
 - **只有 frontend 暴露宿主 80 端口**；backend 与 mysql 只在内网 `shop-net` 里。
 - MySQL 容器只负责建库与账号，建表与种子数据由后端启动时的 Flyway 完成。
 - nginx 的 `client_max_body_size` 必须与后端 multipart 上限（25MB）对齐，小于后端时上传会先收到 413，而不是业务错误码。
+- 阶段五只多了一条根路径 `/.well-known/`（协议钉死了这个地址），必须显式转后端；漏配会落进 SPA 兜底返回 HTML 200。购物车与结算会话收在 `/api/agent/**` 下，复用 `/api/` 代理——这是有意选择：少一条根路径规则，就少一处「漏配返回 HTML」的事故点。
 
 ## 卷（三个都不能省）
 
@@ -57,7 +59,34 @@ docker compose up -d
 
 - 口令与应用数据库账号全部来自 `.env`，**`.env` 已被 `.gitignore` 排除，不要提交**；生产环境必须改掉种子卖家 `seller` 的初始口令。
 - 应用连库用最小权限账号 `simpleshop`，root 口令只给初始化与备份用。
-- 阶段五起多一个可选变量 `AGENT_API_KEY`（平台智能体的接入密钥，`sk_live_` 开头）：启动时幂等写入 `simpleshop_agent_api_key`，库里只留摘要。**不填也能正常启动**，只是智能体接口一律 401，商城不受影响。生成方式见 `.env.example`。
+- 阶段五起多一个可选变量 `AGENT_API_KEY`（平台智能体的接入密钥，**整串包含 `sk_live_` 前缀**，后端不会自动补）：启动时幂等写入 `simpleshop_agent_api_key`，库里只留摘要。**不填也能正常启动**，只是智能体接口一律 401，商城不受影响。生成方式见 `.env.example`。
+- 阶段五再加两个变量：`PUBLIC_BASE_URL`（出站绝对 URL 前缀，云端填 `http://<EIP>`；留空则出站给相对路径，只适合本地）与 `AGENT_MERCHANT_NAME`（发现文档里的商城名称）。换了 EIP 记得同步改这里与平台登记页。
+
+## 阶段五接入自检（公网）
+
+部署后按顺序跑一遍，全绿才算入口收口完成。`<EIP>` 换成实际公网地址，`$KEY` 是登记到平台的 `sk_live_...`。
+
+```bash
+# 1. 发现文档：公开可达，JSON 200，端点地址是公网绝对地址
+curl -i http://<EIP>/.well-known/acp.json
+
+# 2. 智能体路径默认受保护：无密钥返回协议 401，而不是 HTML
+curl -i http://<EIP>/api/agent/carts/cart_probe
+
+# 3. 带密钥与版本头：探活端点可达
+curl -i -H "Authorization: Bearer $KEY" -H "API-Version: 2026-11-19" \
+     http://<EIP>/api/agent/health
+
+# 4. 缺版本头：400 + INVALID_PARAMS（param 指向 API-Version）
+curl -i -H "Authorization: Bearer $KEY" http://<EIP>/api/agent/health
+
+# 5. 存量商城不受影响：首页与商品页仍是 HTML 200
+curl -i http://<EIP>/goods
+```
+
+判据：第 1 条能直接看到 `endpoints` 里四个公网 URL；第 2 条是 JSON 而不是 `<!DOCTYPE html>`；第 3 条 `{"status":"ok"}`；第 4 条 400；第 5 条 HTML。
+
+> `/api/agent/carts` 与 `/api/agent/checkout_sessions` 在阶段二/三才会出现真实控制器，当前带密钥访问会得到 404 JSON——只要不是 HTML 就说明路由对了。
 
 ## 构建与发布
 

@@ -12,7 +12,7 @@ import com.simpleshop.testing.DataLayerTestBase;
 class SchemaDataTest extends DataLayerTestBase {
 
     @Test
-    @DisplayName("迁移到 V6 后正好 18 张表：交易四表、地址售后四表、会话与接入密钥两表都在")
+    @DisplayName("迁移到 V7 后正好 23 张表：交易四表、地址售后四表、会话与接入密钥两表、交易底座五表都在")
     void migratesToEighteenTables() {
         List<String> tables = jdbcTemplate.queryForList(
                 "select table_name from information_schema.tables "
@@ -37,7 +37,12 @@ class SchemaDataTest extends DataLayerTestBase {
                 "simpleshop_aftersale_image",
                 "simpleshop_payment_refund",
                 "simpleshop_session",
-                "simpleshop_agent_api_key");
+                "simpleshop_agent_api_key",
+                "simpleshop_idempotency_record",
+                "simpleshop_agent_cart",
+                "simpleshop_agent_cart_item",
+                "simpleshop_checkout_session",
+                "simpleshop_checkout_session_item");
         assertThat(tables).doesNotContain(
                 "simpleshop_intention",
                 "simpleshop_intention_history",

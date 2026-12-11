@@ -102,9 +102,26 @@ public class StockServiceImpl implements StockPort {
         return List.of();
     }
 
+    @Override
+    @Transactional
+    public void restoreAll(Map<String, Integer> quantities) {
+        Map<String, Integer> required = normalize(quantities);
+        if (required.isEmpty()) {
+            return;
+        }
+        // 与 deductAll 相同的加锁顺序：混合两种操作时也不会形成环。
+        Map<String, GoodsStock> locked = new HashMap<>(required.size());
+        for (String goodsId : required.keySet()) {
+            locked.put(goodsId, lock(goodsId));
+        }
+        for (Map.Entry<String, Integer> entry : required.entrySet()) {
+            locked.get(entry.getKey()).restore(entry.getValue());
+        }
+        stocks.saveAllAndFlush(locked.values());
+    }
+
     /** 归一化数量表：去掉空 ID、按 ID 升序，数量必须为正。 */
-    private static Map<String, Integer> normalize(Map<String, Integer> quantities) {
-        Map<String, Integer> required = new TreeMap<>();
+    private static Map<String, Integer> normalize(Map<String, Integer> quantities) {        Map<String, Integer> required = new TreeMap<>();
         if (quantities == null) {
             return required;
         }

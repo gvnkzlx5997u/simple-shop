@@ -26,6 +26,7 @@ import org.hibernate.type.SqlTypes;
 import com.simpleshop.common.id.Ids;
 import com.simpleshop.common.text.TextRules;
 import com.simpleshop.common.time.DatabaseTimeProvider;
+import com.simpleshop.order.enums.OrderSource;
 import com.simpleshop.order.enums.OrderStatus;
 import com.simpleshop.payment.api.PaymentChannel;
 
@@ -66,6 +67,22 @@ public class Order {
     @Column(name = "fk_buyer_id", nullable = false, length = 50)
     private String buyerId;
 
+    /**
+     * 来源标记只影响库存扣减时点与统计口径，不影响状态机。
+     * 存量订单由库层 DEFAULT 'WEB' 归位，应用侧不需要回填。
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private OrderSource source = OrderSource.WEB;
+
+    /** 平台侧 buyer.id，只作追溯；不建外键、不参与查询条件。 */
+    @Column(name = "agent_buyer_ref", length = 50)
+    private String agentBuyerRef;
+
+    /** 来源结算会话；AGENT 订单必填，且一个会话最多一张单（库层唯一索引兜底）。 */
+    @Column(name = "checkout_session_id", length = 50)
+    private String checkoutSessionId;
+
     /** 收货人、手机号、详细地址各存一份快照，不引用地址簿。 */
     @Column(name = "receiver_name", nullable = false, length = 50)
     private String receiverName;
@@ -94,6 +111,18 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrderStatus status;
+
+    /**
+     * 库存记账的两个时间戳。为什么不用一个布尔：时间戳既能表达状态，又能回答
+     * 「什么时候扣的、什么时候还回去的」。判断只看这两列，不看 {@code source}。
+     */
+    @Column(name = "stock_deducted_at")
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
+    private LocalDateTime stockDeductedAt;
+
+    @Column(name = "stock_restored_at")
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
+    private LocalDateTime stockRestoredAt;
 
     /**
      * 物流三项只在发货时写入，发货后允许卖家修正。单号是多行文本：
@@ -162,6 +191,44 @@ public class Order {
                     item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
         }
         return order;
+    }
+
+    /**
+     * 智能体下单：与 {@link #place} 完全同构，只额外记来源会话与平台买家引用。
+     *
+     * <p>状态仍然是待支付——{@code complete} 只把结算会话置 completed，不等于订单已支付。
+     * 订单要挂商城的系统买家账号（地址取该账号的默认地址），所以入参的 buyerId 是系统账号，
+     * 平台侧的 buyer 只落 {@code agentBuyerRef} 作追溯。
+     */
+    public static Order placeForAgent(
+            String orderNo, String buyerId, ReceiverSnapshot receiver, List<OrderLine> lines,
+            String checkoutSessionId, String agentBuyerRef) {
+        Order order = place(orderNo, buyerId, receiver, lines);
+        order.source = OrderSource.AGENT;
+        order.checkoutSessionId = requireText(checkoutSessionId, "checkout session id");
+        order.agentBuyerRef = agentBuyerRef == null || agentBuyerRef.isBlank()
+                ? null
+                : agentBuyerRef.trim();
+        return order;
+    }
+
+    /**
+     * 记录库存扣减时点。重复调用不改写第一次的时间：同一个订单被重复处理时，
+     * 「什么时候扣的」应当是首次成功的那一次。
+     */
+    public void markStockDeductedAt(LocalDateTime at) {
+        if (stockDeductedAt == null) {
+            stockDeductedAt = Objects.requireNonNull(at, "stock deducted time");
+        }
+    }
+
+    /**
+     * 记录库存回补时点。没有扣减过的订单不会被标记——避免出现「没扣却回补」的账。
+     */
+    public void markStockRestoredAt(LocalDateTime at) {
+        if (stockDeductedAt != null && stockRestoredAt == null) {
+            stockRestoredAt = Objects.requireNonNull(at, "stock restored time");
+        }
     }
 
     private static String requireOrderNo(String orderNo) {
@@ -237,6 +304,26 @@ public class Order {
 
     public String getBuyerId() {
         return buyerId;
+    }
+
+    public OrderSource getSource() {
+        return source;
+    }
+
+    public String getAgentBuyerRef() {
+        return agentBuyerRef;
+    }
+
+    public String getCheckoutSessionId() {
+        return checkoutSessionId;
+    }
+
+    public LocalDateTime getStockDeductedAt() {
+        return stockDeductedAt;
+    }
+
+    public LocalDateTime getStockRestoredAt() {
+        return stockRestoredAt;
     }
 
     public String getReceiverName() {

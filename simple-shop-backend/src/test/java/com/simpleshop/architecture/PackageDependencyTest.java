@@ -32,7 +32,8 @@ class PackageDependencyTest {
                             "com.simpleshop.favorite..",
                             "com.simpleshop.address..",
                             "com.simpleshop.payment..",
-                            "com.simpleshop.aftersale..");
+                            "com.simpleshop.aftersale..",
+                            "com.simpleshop.agent..");
 
     @ArchTest
     static final ArchRule controllers_must_not_depend_on_repositories =
@@ -134,6 +135,31 @@ class PackageDependencyTest {
                             "com.simpleshop.order.dto..",
                             "com.simpleshop.order.controller..",
                             "com.simpleshop.order.support..");
+
+    /**
+     * 智能体侧的单据必须经 {@code order.api} 认识订单，不能碰实体、仓储与 DTO。
+     *
+     * <p>与售后的理由相同：订单状态与快照的构造规则只在订单域内部，agent 包若直接
+     * 建订单就会绕过「明细不可变、状态只按序前进」的约束。异常枚举可以共享。
+     */
+    @ArchTest
+    static final ArchRule agent_must_not_depend_on_order_internals =
+            noClasses().that().resideInAPackage("com.simpleshop.agent..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.simpleshop.order.service..",
+                            "com.simpleshop.order.entity..",
+                            "com.simpleshop.order.repository..",
+                            "com.simpleshop.order.dto..",
+                            "com.simpleshop.order.controller..",
+                            "com.simpleshop.order.support..");
+
+    /**
+     * 订单域不得反向认识智能体包：两条库存扣减路径各自成包，合并必须先改这条门禁。
+     */
+    @ArchTest
+    static final ArchRule order_must_not_depend_on_agent =
+            noClasses().that().resideInAPackage("com.simpleshop.order..")
+                    .should().dependOnClassesThat().resideInAPackage("com.simpleshop.agent..");
 
     @ArchTest
     static final ArchRule feature_packages_must_not_have_cycles =
