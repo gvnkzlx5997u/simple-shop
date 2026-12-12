@@ -19,14 +19,14 @@ import com.simpleshop.common.id.Ids;
 import com.simpleshop.common.time.DatabaseTimeProvider;
 
 /**
- * 商品主图或图集图片。只保存图片，不保存视频。
+ * 商品主图或图集图片。只保存图片，不保存视频。挂在款上：图片是「这款商品」的，不按变体拆。
  *
  * <p>{@code is_main} 用 byte 映射 tinyint，{@code main_flag} 是数据库生成列。
  */
 @Entity
 @Table(name = "simpleshop_goods_image",
        uniqueConstraints = @UniqueConstraint(
-               name = "uk_goods_image_sort", columnNames = {"fk_goods_id", "sort_no"}))
+               name = "uk_goods_image_sort", columnNames = {"fk_spu_id", "sort_no"}))
 public class GoodsImage {
 
     @Id
@@ -34,8 +34,8 @@ public class GoodsImage {
     private String id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "fk_goods_id", nullable = false)
-    private Goods goods;
+    @JoinColumn(name = "fk_spu_id", nullable = false)
+    private GoodsSpu spu;
 
     @Column(nullable = false, length = 512)
     private String url;
@@ -53,13 +53,13 @@ public class GoodsImage {
     protected GoodsImage() {
     }
 
-    public static GoodsImage add(Goods goods, String url, boolean main, int sortNo) {
+    public static GoodsImage add(GoodsSpu spu, String url, boolean main, int sortNo) {
         if (sortNo < 1) {
             throw new IllegalArgumentException("sort_no must be at least 1");
         }
         GoodsImage value = new GoodsImage();
         value.id = Ids.next("GI");
-        value.goods = goods;
+        value.spu = spu;
         value.url = url;
         value.isMain = (byte) (main ? 1 : 0);
         value.sortNo = sortNo;
@@ -85,8 +85,8 @@ public class GoodsImage {
         return id;
     }
 
-    public Goods getGoods() {
-        return goods;
+    public GoodsSpu getSpu() {
+        return spu;
     }
 
     public String getUrl() {

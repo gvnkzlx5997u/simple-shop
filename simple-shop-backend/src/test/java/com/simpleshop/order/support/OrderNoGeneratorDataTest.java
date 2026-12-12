@@ -9,7 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.simpleshop.account.entity.BuyerAccount;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.entity.OrderLine;
 import com.simpleshop.testing.DataLayerTestBase;
@@ -23,7 +23,7 @@ class OrderNoGeneratorDataTest extends DataLayerTestBase {
     @DisplayName("重启后从库内当日最大序列继续，不重发已用编号")
     void seedsFromMaxSequenceOfTheDay() {
         BuyerAccount buyer = createBuyer();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         Order existing = createOrder(buyer, goods, 1);
         flushAndClear();
 
@@ -39,7 +39,7 @@ class OrderNoGeneratorDataTest extends DataLayerTestBase {
     @DisplayName("连续取号都能落库，不触发 uk_order_no")
     void generatedNumbersAreInsertable() {
         BuyerAccount buyer = createBuyer();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         Order first = place(buyer, goods, orderNoGenerator.next());
         OrderNoGenerator restarted = new OrderNoGenerator(orders);
@@ -49,11 +49,11 @@ class OrderNoGeneratorDataTest extends DataLayerTestBase {
         assertThat(orders.findByOrderNo(second.getOrderNo())).isPresent();
     }
 
-    private Order place(BuyerAccount buyer, Goods goods, String orderNo) {
+    private Order place(BuyerAccount buyer, GoodsSpu goods, String orderNo) {
         return orders.saveAndFlush(Order.place(
                 orderNo,
                 buyer.getId(),
                 receiver(),
-                List.of(new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), 1))));
+                List.of(new OrderLine(goods.getId(), goods.getName(), "", DEFAULT_PRICE, 1))));
     }
 }

@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.address.entity.Address;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.testing.ApiTestBase;
 
@@ -54,14 +54,14 @@ abstract class AftersaleTestSupport extends ApiTestBase {
 
     protected Order pendingOrder(BuyerAccount buyer) throws Exception {
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         MvcResult placed = mockMvc.perform(post("/api/buyer/orders")
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "address_id", address.getId(),
-                                "items", List.of(Map.of("goods_id", goods.getId(), "quantity", 1))))))
+                                "items", List.of(Map.of("sku_id", goods.getId(), "quantity", 1))))))
                 .andExpect(status().isOk())
                 .andReturn();
         return orders.findById(dataOf(placed).path("order_id").asText()).orElseThrow();

@@ -13,7 +13,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.address.entity.Address;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.testing.ApiTestBase;
 
@@ -30,7 +30,7 @@ abstract class PaymentTestSupport extends ApiTestBase {
     /** 下单并返回响应体：需要看 pay_deadline 这类只在下单响应里出现的字段时用它。 */
     protected JsonNode placeOrderData(BuyerAccount buyer) throws Exception {
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
         MvcResult placed = mockMvc.perform(post("/api/buyer/orders")
@@ -38,7 +38,7 @@ abstract class PaymentTestSupport extends ApiTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "address_id", address.getId(),
-                                "items", List.of(Map.of("goods_id", goods.getId(), "quantity", 1))))))
+                                "items", List.of(Map.of("sku_id", goods.getId(), "quantity", 1))))))
                 .andExpect(status().isOk())
                 .andReturn();
         return dataOf(placed);

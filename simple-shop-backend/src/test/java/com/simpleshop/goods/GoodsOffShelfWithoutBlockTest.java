@@ -13,7 +13,7 @@ import org.springframework.http.MediaType;
 
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.category.entity.CategoryL2;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.enums.GoodsStatus;
 import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.testing.ApiTestBase;
@@ -31,14 +31,14 @@ class GoodsOffShelfWithoutBlockTest extends ApiTestBase {
     void offShelfAllowedWithUnfinishedOrder() throws Exception {
         BuyerAccount buyer = createBuyer();
         CategoryL2 category = createCategory();
-        Goods goods = createGoods(category);
+        GoodsSpu goods = createGoods(category);
         createOrder(buyer, goods, 1);
 
         mockMvc.perform(post("/api/seller/goods/{id}/off-shelf", goods.getId())
                         .header("Authorization", bearer(loginSeller("Abcd@1234"))))
                 .andExpect(status().isOk());
 
-        Goods after = reloadGoods(goods);
+        GoodsSpu after = reloadGoods(goods);
         assertThat(after.getStatus()).isEqualTo(GoodsStatus.OFF_SHELF);
         assertThat(after.getOffShelfReason()).isEqualTo(OffShelfReason.MANUAL);
     }
@@ -48,23 +48,24 @@ class GoodsOffShelfWithoutBlockTest extends ApiTestBase {
     void zeroStockAllowedWithUnfinishedOrder() throws Exception {
         BuyerAccount buyer = createBuyer();
         CategoryL2 category = createCategory();
-        Goods goods = createGoods(category);
+        GoodsSpu goods = createGoods(category);
         createOrder(buyer, goods, 1);
 
-        mockMvc.perform(put("/api/seller/goods/{id}/stock", goods.getId())
+        mockMvc.perform(put("/api/seller/goods/{id}/skus/{skuId}/stock",
+                        goods.getId(), goods.getId())
                         .header("Authorization", bearer(loginSeller("Abcd@1234")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("stock", 0))))
                 .andExpect(status().isOk());
 
-        Goods after = reloadGoods(goods);
+        GoodsSpu after = reloadGoods(goods);
         assertThat(after.getStatus()).isEqualTo(GoodsStatus.OFF_SHELF);
         assertThat(after.getOffShelfReason()).isEqualTo(OffShelfReason.STOCK_ZERO);
         assertThat(stockItems.findById(goods.getId()).orElseThrow().getAvailable()).isZero();
     }
 
-    private Goods reloadGoods(Goods goods) {
+    private GoodsSpu reloadGoods(GoodsSpu goods) {
         flushAndClear();
-        return goodsRepository.findById(goods.getId()).orElseThrow();
+        return goodsSpus.findById(goods.getId()).orElseThrow();
     }
 }

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.simpleshop.account.entity.BuyerAccount;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.testing.ConcurrencyTestBase;
 
 /**
@@ -24,7 +24,7 @@ class CartConcurrencyTest extends ConcurrencyTestBase {
     @Test
     @DisplayName("两线程同时加购同一商品：只留一行，两边都不报错")
     void concurrentAddKeepsSingleRow() throws Exception {
-        Goods goods = publishedGoods(5);
+        GoodsSpu goods = publishedGoods(5);
         BuyerAccount buyer = createBuyer();
 
         List<String> outcomes = runConcurrently(2,
@@ -37,7 +37,7 @@ class CartConcurrencyTest extends ConcurrencyTestBase {
     @Test
     @DisplayName("两线程同时转同一批：收藏只留一件，购物车被清空")
     void concurrentMoveToFavoritesMovesOnce() throws Exception {
-        Goods goods = publishedGoods(5);
+        GoodsSpu goods = publishedGoods(5);
         BuyerAccount buyer = createBuyer();
         cart.add(buyer.getId(), goods.getId());
 
@@ -53,7 +53,7 @@ class CartConcurrencyTest extends ConcurrencyTestBase {
     @Test
     @DisplayName("两线程同时移除同一件：都返回成功，库里没有残留")
     void concurrentRemoveIsIdempotent() throws Exception {
-        Goods goods = publishedGoods(5);
+        GoodsSpu goods = publishedGoods(5);
         BuyerAccount buyer = createBuyer();
         cart.add(buyer.getId(), goods.getId());
 
@@ -67,7 +67,7 @@ class CartConcurrencyTest extends ConcurrencyTestBase {
     @Test
     @DisplayName("两线程同时取消同一收藏：都返回成功，库里没有残留")
     void concurrentUnfavoriteIsIdempotent() throws Exception {
-        Goods goods = publishedGoods(5);
+        GoodsSpu goods = publishedGoods(5);
         BuyerAccount buyer = createBuyer();
         favoriteService.add(buyer.getId(), goods.getId());
 

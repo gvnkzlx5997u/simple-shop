@@ -44,10 +44,10 @@ public class BuyerCartController {
     }
 
     @PostMapping
-    @Operation(summary = "加入购物车；重复加购只有一行，商品不在售返回 70001")
+    @Operation(summary = "加入购物车；单位是 SKU，重复加购只有一行，款不在售返回 70001")
     public ApiResponse<Void> add(
             @Valid @RequestBody AddCartItemRequest request, HttpServletRequest httpRequest) {
-        cartService.add(buyerId(httpRequest), request.goodsId());
+        cartService.add(buyerId(httpRequest), request.skuId());
         return ApiResponse.ok();
     }
 
@@ -57,18 +57,18 @@ public class BuyerCartController {
         return ApiResponse.ok(cartService.list(buyerId(httpRequest)));
     }
 
-    @DeleteMapping("/{goodsId}")
+    @DeleteMapping("/{skuId}")
     @Operation(summary = "移除一件；行不存在也返回成功")
-    public ApiResponse<Void> remove(@PathVariable String goodsId, HttpServletRequest httpRequest) {
-        cartService.remove(buyerId(httpRequest), goodsId);
+    public ApiResponse<Void> remove(@PathVariable String skuId, HttpServletRequest httpRequest) {
+        cartService.remove(buyerId(httpRequest), skuId);
         return ApiResponse.ok();
     }
 
     @PostMapping("/move-to-favorites")
-    @Operation(summary = "批量转收藏；含已下架商品时整批拒绝并返回 70003")
+    @Operation(summary = "批量转收藏；购物车与收藏同粒度（SKU），含已下架商品时整批拒绝并返回 70003")
     public ApiResponse<MoveToFavoritesData> moveToFavorites(
             @Valid @RequestBody MoveToFavoritesRequest request, HttpServletRequest httpRequest) {
-        int moved = cartToFavoriteService.moveToFavorites(buyerId(httpRequest), request.goodsIds());
+        int moved = cartToFavoriteService.moveToFavorites(buyerId(httpRequest), request.skuIds());
         return ApiResponse.ok(new MoveToFavoritesData(moved));
     }
 

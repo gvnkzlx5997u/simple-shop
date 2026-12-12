@@ -12,8 +12,8 @@ import com.simpleshop.testing.DataLayerTestBase;
 class SchemaDataTest extends DataLayerTestBase {
 
     @Test
-    @DisplayName("迁移到 V7 后正好 23 张表：交易四表、地址售后四表、会话与接入密钥两表、交易底座五表都在")
-    void migratesToEighteenTables() {
+    @DisplayName("迁移到 V8 后正好 24 张表：商品拆成款与变体两表，其余阶段四、阶段五表都在")
+    void migratesToTwentyFourTables() {
         List<String> tables = jdbcTemplate.queryForList(
                 "select table_name from information_schema.tables "
                         + "where table_schema = database() and table_name like 'simpleshop\\_%'",
@@ -24,7 +24,8 @@ class SchemaDataTest extends DataLayerTestBase {
                 "simpleshop_category_l2",
                 "simpleshop_seller_account",
                 "simpleshop_buyer_account",
-                "simpleshop_goods",
+                "simpleshop_goods_spu",
+                "simpleshop_goods_sku",
                 "simpleshop_goods_stock",
                 "simpleshop_goods_image",
                 "simpleshop_goods_content_block",
@@ -51,21 +52,73 @@ class SchemaDataTest extends DataLayerTestBase {
     }
 
     @Test
-    @DisplayName("库存已拆到独立表，商品表不再有 stock 列")
+    @DisplayName("库存已拆到独立表并改指 SKU，款表不再有 stock 与 price")
     void stockIsSeparateTable() {
-        Long stockColumn = jdbcTemplate.queryForObject(
+        Long spuColumns = jdbcTemplate.queryForObject(
                 "select count(*) from information_schema.columns "
                         + "where table_schema = database() "
-                        + "and table_name = 'simpleshop_goods' and column_name = 'stock'",
+                        + "and table_name = 'simpleshop_goods_spu' "
+                        + "and column_name in ('stock', 'price')",
                 Long.class);
-        assertThat(stockColumn).isZero();
+        assertThat(spuColumns).isZero();
 
-        Long availableColumn = jdbcTemplate.queryForObject(
+        List<String> stockColumns = jdbcTemplate.queryForList(
+                "select concat(column_name, ':', is_nullable) from information_schema.columns "
+                        + "where table_schema = database() "
+                        + "and table_name = 'simpleshop_goods_stock' "
+                        + "and column_name in ('fk_sku_id', 'available')",
+                String.class);
+        assertThat(stockColumns).containsExactlyInAnyOrder(
+                "fk_sku_id:NO", "available:NO");
+    }
+
+    @Test
+    @DisplayName("变体表承载价格、规格与编码，款内排序唯一")
+    void skuTableCarriesPriceSpecsAndCode() {
+        String price = jdbcTemplate.queryForObject(
+                "select concat(data_type, '(', numeric_precision, ',', numeric_scale, ')') "
+                        + "from information_schema.columns "
+                        + "where table_schema = database() "
+                        + "and table_name = 'simpleshop_goods_sku' and column_name = 'price'",
+                String.class);
+        assertThat(price).isEqualTo("decimal(8,2)");
+
+        List<String> keys = jdbcTemplate.queryForList(
+                "select distinct index_name from information_schema.statistics "
+                        + "where table_schema = database() and non_unique = 0 "
+                        + "and table_name = 'simpleshop_goods_sku' "
+                        + "and index_name in ('uk_goods_sku_code', 'uk_goods_sku_spu_sort')",
+                String.class);
+        assertThat(keys).containsExactlyInAnyOrder(
+                "uk_goods_sku_code", "uk_goods_sku_spu_sort");
+    }
+
+    @Test
+    @DisplayName("购物车、收藏、订单项都按 SKU 引用，订单项保留规格快照列")
+    void tradeTablesReferenceSku() {
+        List<String> legacyColumns = jdbcTemplate.queryForList(
+                "select concat(table_name, '.', column_name) from information_schema.columns "
+                        + "where table_schema = database() "
+                        + "and table_name in ('simpleshop_cart_item', 'simpleshop_favorite', "
+                        + "'simpleshop_order_item', 'simpleshop_agent_cart_item', "
+                        + "'simpleshop_checkout_session_item') "
+                        + "and column_name in ('fk_goods_id', 'fk_sku_id') "
+                        + "order by table_name",
+                String.class);
+        assertThat(legacyColumns).containsExactly(
+                "simpleshop_agent_cart_item.fk_sku_id",
+                "simpleshop_cart_item.fk_sku_id",
+                "simpleshop_checkout_session_item.fk_sku_id",
+                "simpleshop_favorite.fk_sku_id",
+                "simpleshop_order_item.fk_sku_id");
+
+        Long specColumns = jdbcTemplate.queryForObject(
                 "select count(*) from information_schema.columns "
                         + "where table_schema = database() "
-                        + "and table_name = 'simpleshop_goods_stock' and column_name = 'available'",
+                        + "and table_name in ('simpleshop_order_item', 'simpleshop_checkout_session_item') "
+                        + "and column_name = 'sku_spec'",
                 Long.class);
-        assertThat(availableColumn).isEqualTo(1);
+        assertThat(specColumns).isEqualTo(2);
     }
 
     @Test
@@ -73,7 +126,7 @@ class SchemaDataTest extends DataLayerTestBase {
     void goodsOffShelfColumnsAreNullable() {
         List<String> nullable = jdbcTemplate.queryForList(
                 "select concat(column_name, ':', is_nullable) from information_schema.columns "
-                        + "where table_schema = database() and table_name = 'simpleshop_goods' "
+                        + "where table_schema = database() and table_name = 'simpleshop_goods_spu' "
                         + "and column_name in ('off_shelf_reason', 'off_shelf_at')",
                 String.class);
         assertThat(nullable).containsExactlyInAnyOrder(
@@ -81,7 +134,7 @@ class SchemaDataTest extends DataLayerTestBase {
 
         Long checks = jdbcTemplate.queryForObject(
                 "select count(*) from information_schema.table_constraints "
-                        + "where table_schema = database() and table_name = 'simpleshop_goods' "
+                        + "where table_schema = database() and table_name = 'simpleshop_goods_spu' "
                         + "and constraint_type = 'CHECK' "
                         + "and constraint_name in ('ck_goods_status', 'ck_goods_off_shelf')",
                 Long.class);

@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.address.entity.Address;
 import com.simpleshop.aftersale.repository.AftersaleRepository;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.order.entity.Order;
 
 

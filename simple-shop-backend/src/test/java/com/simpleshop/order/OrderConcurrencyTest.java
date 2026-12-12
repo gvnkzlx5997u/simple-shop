@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.address.entity.Address;
 import com.simpleshop.common.api.BusinessException;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.enums.GoodsStatus;
 import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.order.dto.PayOrderRequest;
@@ -36,7 +36,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
     @Test
     @DisplayName("并发重复支付：只成功一次，支付时间与渠道只落一次")
     void payingTwiceSucceedsOnce() throws Exception {
-        Goods goods = publishedGoods(3);
+        GoodsSpu goods = publishedGoods(3);
         BuyerAccount buyer = createBuyer();
         Order order = placeOrder(buyer, goods, 1);
 
@@ -53,7 +53,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
     @Test
     @DisplayName("过期订单：支付被拒、超时取消成功，不产生退款流水")
     void expiredOrderCannotBePaidWhileTimeoutCancels() throws Exception {
-        Goods goods = publishedGoods(3);
+        GoodsSpu goods = publishedGoods(3);
         BuyerAccount buyer = createBuyer();
         Order order = placeOrder(buyer, goods, 1);
         LocalDateTime expired = LocalDateTime.now(ZoneOffset.UTC).minusHours(25);
@@ -78,7 +78,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
         // 库存 2、两笔各 1 件：两笔都应成交，扣减合计 2。
         // 不用「库存 1 + 两笔」来测抢最后一件——第一笔扣到 0 会触发自动下架，
         // 第二笔按「已下架商品成交不扣库存」直接完成，结果取决于谁先拿到锁，断言会变成抛硬币。
-        Goods goods = publishedGoods(2);
+        GoodsSpu goods = publishedGoods(2);
         BuyerAccount buyer = createBuyer();
         Order first = shippedOrder(buyer, goods, 1);
         Order second = shippedOrder(buyer, goods, 1);
@@ -91,7 +91,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
         assertThat(List.of(statusOf(first), statusOf(second)))
                 .containsExactly(OrderStatus.COMPLETED, OrderStatus.COMPLETED);
 
-        Goods soldOut = goodsRepository.findById(goods.getId()).orElseThrow();
+        GoodsSpu soldOut = goodsSpus.findById(goods.getId()).orElseThrow();
         assertThat(soldOut.getStatus()).isEqualTo(GoodsStatus.OFF_SHELF);
         assertThat(soldOut.getOffShelfReason()).isEqualTo(OffShelfReason.SOLD_OUT);
     }
@@ -99,7 +99,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
     @Test
     @DisplayName("确认收货 vs 卖家取消：先到先得，只有取消才退款")
     void receiptAndSellerCancelAreSerialized() throws Exception {
-        Goods goods = publishedGoods(5);
+        GoodsSpu goods = publishedGoods(5);
         BuyerAccount buyer = createBuyer();
         Order order = shippedOrder(buyer, goods, 2);
 
@@ -123,7 +123,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
         }
     }
 
-    private Order placeOrder(BuyerAccount buyer, Goods goods, int quantity) {
+    private Order placeOrder(BuyerAccount buyer, GoodsSpu goods, int quantity) {
         Address address = createAddress(buyer);
         String orderId = buyerOrders.place(buyer.getId(), new PlaceOrderRequest(
                         address.getId(),

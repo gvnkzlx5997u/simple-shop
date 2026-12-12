@@ -19,7 +19,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.address.entity.Address;
 import com.simpleshop.category.entity.CategoryL2;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.entity.OrderItem;
@@ -42,8 +42,8 @@ class BuyerOrderApiTest extends ApiTestBase {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
         CategoryL2 category = createCategory();
-        Goods first = createGoods(category);
-        Goods second = createGoods(category);
+        GoodsSpu first = createGoods(category);
+        GoodsSpu second = createGoods(category);
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
         MvcResult result = place(token, address.getId(),
@@ -64,7 +64,7 @@ class BuyerOrderApiTest extends ApiTestBase {
 
         List<OrderItem> items = orderItems.findByOrder_IdOrderByGoodsNameAscIdAsc(order.getId());
         assertThat(items).hasSize(2);
-        assertThat(items).extracting(OrderItem::getGoodsId)
+        assertThat(items).extracting(OrderItem::getSkuId)
                 .containsExactlyInAnyOrder(first.getId(), second.getId());
     }
 
@@ -73,7 +73,7 @@ class BuyerOrderApiTest extends ApiTestBase {
     void rejectsDuplicateGoods() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
         // 重复商品属于「调用方把明细拼错了」，按参数错误返回 400 + 50002
@@ -88,9 +88,9 @@ class BuyerOrderApiTest extends ApiTestBase {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
         CategoryL2 category = createCategory();
-        Goods offShelfGoods = createGoods(category);
+        GoodsSpu offShelfGoods = createGoods(category);
         offShelf(offShelfGoods, OffShelfReason.MANUAL);
-        Goods shortStock = createGoods(category);
+        GoodsSpu shortStock = createGoods(category);
         setStock(shortStock, 1);
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
@@ -108,8 +108,8 @@ class BuyerOrderApiTest extends ApiTestBase {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
         CategoryL2 category = createCategory();
-        Goods available = createGoods(category);
-        Goods offShelfGoods = createGoods(category);
+        GoodsSpu available = createGoods(category);
+        GoodsSpu offShelfGoods = createGoods(category);
         offShelf(offShelfGoods, OffShelfReason.MANUAL);
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
@@ -123,7 +123,7 @@ class BuyerOrderApiTest extends ApiTestBase {
     void validatesRequestShape() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
         MvcResult emptyItems = mockMvc.perform(post("/api/buyer/orders")
@@ -137,7 +137,7 @@ class BuyerOrderApiTest extends ApiTestBase {
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("address_id", address.getId(),
-                                "items", List.of(Map.of("goods_id", goods.getId(),
+                                "items", List.of(Map.of("sku_id", goods.getId(),
                                         "quantity", 0))))))
                 .andReturn();
         assertApiStatusAndCode(zeroQuantity, 400, 50002);
@@ -155,7 +155,7 @@ class BuyerOrderApiTest extends ApiTestBase {
     void requiresBuyerSession() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String body = json(Map.of("address_id", address.getId(),
                 "items", List.of(item(goods, 1))));
 
@@ -175,7 +175,7 @@ class BuyerOrderApiTest extends ApiTestBase {
     void buyerSeesOnlyOwnOrders() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         String orderId = dataOf(place(token, address.getId(), List.of(item(goods, 1))))
                 .path("order_id").asText();
@@ -204,11 +204,11 @@ class BuyerOrderApiTest extends ApiTestBase {
                 .andReturn();
     }
 
-    private static Map<String, Object> item(Goods goods, int quantity) {
-        return Map.of("goods_id", goods.getId(), "quantity", quantity);
+    private static Map<String, Object> item(GoodsSpu goods, int quantity) {
+        return Map.of("sku_id", goods.getId(), "quantity", quantity);
     }
 
     private static Map<String, Object> item(String goodsId, int quantity) {
-        return Map.of("goods_id", goodsId, "quantity", quantity);
+        return Map.of("sku_id", goodsId, "quantity", quantity);
     }
 }

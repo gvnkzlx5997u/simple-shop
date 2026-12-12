@@ -18,7 +18,7 @@ class OrderAgentOriginTest {
             new ReceiverSnapshot("平台智能体", "00000000000", "平台下单占位地址");
 
     private static OrderLine line() {
-        return new OrderLine("G1", "保温杯", new BigDecimal("89.00"), 2);
+        return new OrderLine("G1", "保温杯", "", new BigDecimal("89.00"), 2);
     }
 
     @Test

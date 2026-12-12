@@ -92,11 +92,13 @@ public class OrderAssembler {
         return order.canPay() ? UtcIso8601.of(deadlines.of(order)) : null;
     }
 
-    public OrderItemData item(OrderItem item) {
+    public OrderItemData item(OrderItem item, String spuId) {
         return new OrderItemData(
                 item.getId(),
-                item.getGoodsId(),
+                item.getSkuId(),
+                spuId,
                 item.getGoodsName(),
+                item.getSkuSpec(),
                 item.getUnitPrice(),
                 item.getQuantity(),
                 item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));

@@ -34,7 +34,7 @@ public class OrderStockRestorer {
         }
         Map<String, Integer> quantities = new LinkedHashMap<>();
         for (OrderItem item : order.getItems()) {
-            quantities.merge(item.getGoodsId(), item.getQuantity(), Integer::sum);
+            quantities.merge(item.getSkuId(), item.getQuantity(), Integer::sum);
         }
         if (quantities.isEmpty()) {
             return;

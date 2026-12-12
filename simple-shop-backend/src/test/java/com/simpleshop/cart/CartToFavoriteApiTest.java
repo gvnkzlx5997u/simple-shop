@@ -15,7 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.simpleshop.category.entity.CategoryL2;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.testing.ApiTestBase;
 
@@ -31,8 +31,8 @@ class CartToFavoriteApiTest extends ApiTestBase {
     void movesAllSelectedGoods() throws Exception {
         String token = buyerToken();
         CategoryL2 category = createCategory();
-        Goods first = createGoods(category);
-        Goods second = createGoods(category);
+        GoodsSpu first = createGoods(category);
+        GoodsSpu second = createGoods(category);
         addToCart(token, first.getId());
         addToCart(token, second.getId());
 
@@ -48,7 +48,7 @@ class CartToFavoriteApiTest extends ApiTestBase {
     @DisplayName("重复转同一批：收藏不重复，移动数为 0")
     void repeatedMoveIsIdempotent() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         addToCart(token, goods.getId());
 
         assertApiCode(move(token, List.of(goods.getId())), 0);
@@ -64,8 +64,8 @@ class CartToFavoriteApiTest extends ApiTestBase {
     void rejectsWholeBatchWhenAnyGoodsIsOffShelf() throws Exception {
         String token = buyerToken();
         CategoryL2 category = createCategory();
-        Goods onSale = createGoods(category);
-        Goods offShelfGoods = createGoods(category);
+        GoodsSpu onSale = createGoods(category);
+        GoodsSpu offShelfGoods = createGoods(category);
         addToCart(token, onSale.getId());
         addToCart(token, offShelfGoods.getId());
         offShelf(offShelfGoods, OffShelfReason.MANUAL);
@@ -89,9 +89,9 @@ class CartToFavoriteApiTest extends ApiTestBase {
         MvcResult result = mockMvc.perform(post("/api/buyer/cart/move-to-favorites")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_ids", List.of()))))
+                        .content(json(Map.of("sku_ids", List.of()))))
                 .andReturn();
-        assertApiFieldError(result, "goods_ids");
+        assertApiFieldError(result, "sku_ids");
     }
 
     @Test
@@ -99,8 +99,8 @@ class CartToFavoriteApiTest extends ApiTestBase {
     void ignoresGoodsNotInCart() throws Exception {
         String token = buyerToken();
         CategoryL2 category = createCategory();
-        Goods inCart = createGoods(category);
-        Goods notInCart = createGoods(category);
+        GoodsSpu inCart = createGoods(category);
+        GoodsSpu notInCart = createGoods(category);
         addToCart(token, inCart.getId());
 
         MvcResult result = move(token, List.of(inCart.getId(), notInCart.getId()));
@@ -110,17 +110,17 @@ class CartToFavoriteApiTest extends ApiTestBase {
         assertThat(cartItems(token)).isEmpty();
         JsonNode favorites = favoriteItems(token);
         assertThat(favorites).hasSize(1);
-        assertThat(favorites.get(0).path("goods_id").asText()).isEqualTo(inCart.getId());
+        assertThat(favorites.get(0).path("sku_id").asText()).isEqualTo(inCart.getId());
     }
 
     @Test
     @DisplayName("未登录不能转收藏")
     void rejectsGuest() throws Exception {
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiStatusAndCode(
                 mockMvc.perform(post("/api/buyer/cart/move-to-favorites")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_ids", List.of(goods.getId()))))).andReturn(),
+                        .content(json(Map.of("sku_ids", List.of(goods.getId()))))).andReturn(),
                 401, 10002);
     }
 
@@ -135,7 +135,7 @@ class CartToFavoriteApiTest extends ApiTestBase {
                 mockMvc.perform(post("/api/buyer/cart")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_id", goodsId))))
+                        .content(json(Map.of("sku_id", goodsId))))
                         .andReturn(),
                 0);
     }
@@ -144,7 +144,7 @@ class CartToFavoriteApiTest extends ApiTestBase {
         return mockMvc.perform(post("/api/buyer/cart/move-to-favorites")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_ids", goodsIds))))
+                        .content(json(Map.of("sku_ids", goodsIds))))
                 .andReturn();
     }
 

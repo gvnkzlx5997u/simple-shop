@@ -8,5 +8,5 @@ import com.simpleshop.goods.entity.GoodsContentBlock;
 
 public interface GoodsContentBlockRepository extends JpaRepository<GoodsContentBlock, String> {
 
-    List<GoodsContentBlock> findByGoods_IdOrderBySortNoAsc(String goodsId);
+    List<GoodsContentBlock> findBySpu_IdOrderBySortNoAsc(String spuId);
 }

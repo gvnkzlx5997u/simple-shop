@@ -12,7 +12,8 @@ public interface SellerGoodsService {
 
     GoodsDetailData publish(GoodsPublishRequest request);
 
-    GoodsDetailData updateStock(String id, Integer stockValue);
+    /** 按变体改库存：id 是款，skuId 是变体。 */
+    GoodsDetailData updateStock(String id, String skuId, Integer stockValue);
 
     GoodsDetailData offShelf(String id);
 

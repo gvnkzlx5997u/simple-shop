@@ -1,5 +1,5 @@
 /**
- * 后端 Web 接口路径（阶段四冻结快照的 50 条，根路径绝对形式）。
+ * 后端 Web 接口路径（阶段四冻结的 50 条，v1.8.0 商品 SKU 化后路径与参数名同步，根路径绝对形式）。
  *
  * 为什么不带 /api 前缀的「相对形式」：三端（买家/卖家/E2E）都要用同一份路径，
  * 而 E2E 以 origin 为 baseURL、两个 SPA 以 origin 为 baseURL（v1.7.2 起），
@@ -19,12 +19,12 @@ export const ENDPOINTS = {
   buyerSession: '/api/buyer/auth/session',
   buyerMedia: '/api/buyer/media',
 
-  // 购物车与收藏
+  // 购物车与收藏（都按 SKU）
   buyerCart: '/api/buyer/cart',
-  buyerCartItem: (goodsId: string) => '/api/buyer/cart/' + encodeURIComponent(goodsId),
+  buyerCartItem: (skuId: string) => '/api/buyer/cart/' + encodeURIComponent(skuId),
   buyerCartMoveToFavorites: '/api/buyer/cart/move-to-favorites',
   buyerFavorites: '/api/buyer/favorites',
-  buyerFavorite: (goodsId: string) => '/api/buyer/favorites/' + encodeURIComponent(goodsId),
+  buyerFavorite: (skuId: string) => '/api/buyer/favorites/' + encodeURIComponent(skuId),
 
   // 订单
   buyerOrders: '/api/buyer/orders',
@@ -58,7 +58,8 @@ export const ENDPOINTS = {
   // 商品
   sellerGoods: '/api/seller/goods',
   sellerGoodsItem: (id: string) => '/api/seller/goods/' + encodeURIComponent(id),
-  sellerGoodsStock: (id: string) => '/api/seller/goods/' + encodeURIComponent(id) + '/stock',
+  sellerGoodsSkuStock: (id: string, skuId: string) =>
+    '/api/seller/goods/' + encodeURIComponent(id) + '/skus/' + encodeURIComponent(skuId) + '/stock',
   sellerGoodsOffShelf: (id: string) => '/api/seller/goods/' + encodeURIComponent(id) + '/off-shelf',
   sellerGoodsCategory: (id: string) => '/api/seller/goods/' + encodeURIComponent(id) + '/category',
 

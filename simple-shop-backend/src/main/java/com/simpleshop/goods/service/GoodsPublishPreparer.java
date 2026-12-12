@@ -41,6 +41,13 @@ public class GoodsPublishPreparer {
                 prepareDescription(description));
     }
 
+    public void verifySkuImage(String url) {
+        if (url == null || url.isBlank()) {
+            return;
+        }
+        media.verifyStoredUrl(url, MediaPurpose.GOODS_IMAGE);
+    }
+
     private List<ImageInput> prepareImages(String mainImage, List<String> galleryImages) {
         List<String> gallery = galleryImages == null ? List.of() : galleryImages;
         if (mainImage == null && !gallery.isEmpty()) {

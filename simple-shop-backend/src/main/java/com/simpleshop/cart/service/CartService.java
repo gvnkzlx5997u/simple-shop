@@ -7,11 +7,11 @@ import com.simpleshop.cart.dto.CartListData;
  */
 public interface CartService {
 
-    /** 加购；商品不在售拒绝，重复加购幂等。 */
-    void add(String buyerId, String goodsId);
+    /** 加购；款不在售拒绝，重复加购幂等。单位是 SKU。 */
+    void add(String buyerId, String skuId);
 
     CartListData list(String buyerId);
 
     /** 移除；行不存在也视为成功。 */
-    void remove(String buyerId, String goodsId);
+    void remove(String buyerId, String skuId);
 }

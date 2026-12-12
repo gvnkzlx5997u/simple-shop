@@ -40,10 +40,10 @@ public class BuyerFavoriteController {
     }
 
     @PostMapping
-    @Operation(summary = "收藏；重复收藏只有一行，商品不在售返回 70002")
+    @Operation(summary = "收藏；单位是 SKU（与购物车一致），重复收藏只有一行，款不在售返回 70002")
     public ApiResponse<Void> add(
             @Valid @RequestBody AddFavoriteRequest request, HttpServletRequest httpRequest) {
-        favoriteService.add(buyerId(httpRequest), request.goodsId());
+        favoriteService.add(buyerId(httpRequest), request.skuId());
         return ApiResponse.ok();
     }
 
@@ -56,18 +56,18 @@ public class BuyerFavoriteController {
         return ApiResponse.ok(favoriteService.list(buyerId(httpRequest), page, pageSize));
     }
 
-    @GetMapping("/{goodsId}")
-    @Operation(summary = "当前买家是否收藏了这件商品；详情页据此显示「收藏 / 已收藏」")
+    @GetMapping("/{skuId}")
+    @Operation(summary = "当前买家是否收藏了这个 SKU；详情页据此显示「收藏 / 已收藏」")
     public ApiResponse<FavoriteStatusData> favorited(
-            @PathVariable String goodsId, HttpServletRequest httpRequest) {
+            @PathVariable String skuId, HttpServletRequest httpRequest) {
         return ApiResponse.ok(
-                new FavoriteStatusData(favoriteService.favorited(buyerId(httpRequest), goodsId)));
+                new FavoriteStatusData(favoriteService.favorited(buyerId(httpRequest), skuId)));
     }
 
-    @DeleteMapping("/{goodsId}")
+    @DeleteMapping("/{skuId}")
     @Operation(summary = "取消收藏；不要求商品在售，行不存在也返回成功")
-    public ApiResponse<Void> remove(@PathVariable String goodsId, HttpServletRequest httpRequest) {
-        favoriteService.remove(buyerId(httpRequest), goodsId);
+    public ApiResponse<Void> remove(@PathVariable String skuId, HttpServletRequest httpRequest) {
+        favoriteService.remove(buyerId(httpRequest), skuId);
         return ApiResponse.ok();
     }
 

@@ -1,6 +1,7 @@
 package com.simpleshop.order.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,28 +33,49 @@ public interface OrderRepository extends JpaRepository<Order, String> {
     Optional<Order> findWithLockById(@Param("id") String id);
 
     /**
-     * 订单列表的三种入口共用一条查询：买家「我的订单」只传 buyerId，卖家订单管理可任意组合，
-     * 按商品查订单时经订单项反查订单 ID。参数为 null 表示该条件不参与筛选。
+     * 订单列表：买家「我的订单」传 buyerId，卖家订单管理可再按状态筛选。
+     * 参数为 null 表示该条件不参与筛选。
      */
     @Query(value = """
             select o from Order o
             where (:status is null or o.status = :status)
               and (:buyerId is null or o.buyerId = :buyerId)
-              and (:goodsId is null or exists (
-                    select i.id from OrderItem i where i.order = o and i.goodsId = :goodsId))
             order by o.createAt desc, o.id desc
             """,
             countQuery = """
             select count(o) from Order o
             where (:status is null or o.status = :status)
               and (:buyerId is null or o.buyerId = :buyerId)
-              and (:goodsId is null or exists (
-                    select i.id from OrderItem i where i.order = o and i.goodsId = :goodsId))
             """)
     Page<Order> search(
             @Param("status") OrderStatus status,
             @Param("buyerId") String buyerId,
-            @Param("goodsId") String goodsId,
+            Pageable pageable);
+
+    /**
+     * 卖家「按商品」查订单：入参是款，调用方先把款展开成 SKU 集合。
+     * 单独一条查询而不是给 {@link #search} 加可空集合参数：JPQL 对空 IN 列表的行为
+     * 在不同 Hibernate 版本上不一致，调用方在款下没有变体时直接返回空页更明确。
+     */
+    @Query(value = """
+            select o from Order o
+            where (:status is null or o.status = :status)
+              and (:buyerId is null or o.buyerId = :buyerId)
+              and exists (
+                    select i.id from OrderItem i where i.order = o and i.skuId in :skuIds)
+            order by o.createAt desc, o.id desc
+            """,
+            countQuery = """
+            select count(o) from Order o
+            where (:status is null or o.status = :status)
+              and (:buyerId is null or o.buyerId = :buyerId)
+              and exists (
+                    select i.id from OrderItem i where i.order = o and i.skuId in :skuIds)
+            """)
+    Page<Order> searchBySkuIds(
+            @Param("status") OrderStatus status,
+            @Param("buyerId") String buyerId,
+            @Param("skuIds") Collection<String> skuIds,
             Pageable pageable);
 
     /**

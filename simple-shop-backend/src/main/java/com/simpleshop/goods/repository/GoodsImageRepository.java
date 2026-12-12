@@ -12,10 +12,10 @@ import com.simpleshop.goods.entity.GoodsImage;
 
 public interface GoodsImageRepository extends JpaRepository<GoodsImage, String> {
 
-    List<GoodsImage> findByGoods_IdOrderBySortNoAsc(String goodsId);
+    List<GoodsImage> findBySpu_IdOrderBySortNoAsc(String spuId);
 
-    List<GoodsImage> findByGoods_IdInOrderBySortNoAsc(Collection<String> goodsIds);
+    List<GoodsImage> findBySpu_IdInOrderBySortNoAsc(Collection<String> spuIds);
 
-    @Query("select i from GoodsImage i where i.goods.id = :goodsId and i.isMain = 1")
-    Optional<GoodsImage> findMainByGoodsId(@Param("goodsId") String goodsId);
+    @Query("select i from GoodsImage i where i.spu.id = :spuId and i.isMain = 1")
+    Optional<GoodsImage> findMainBySpuId(@Param("spuId") String spuId);
 }

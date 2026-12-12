@@ -17,7 +17,7 @@ import org.springframework.data.domain.PageRequest;
 
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.category.entity.CategoryL2;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.entity.OrderItem;
 import com.simpleshop.order.entity.OrderLine;
@@ -31,16 +31,16 @@ class OrderDataTest extends DataLayerTestBase {
     void persistsOrderWithItemSnapshots() {
         BuyerAccount buyer = createBuyer();
         CategoryL2 category = createCategory();
-        Goods first = createGoods(category);
-        Goods second = createGoods(category);
+        GoodsSpu first = createGoods(category);
+        GoodsSpu second = createGoods(category);
 
         Order order = orders.saveAndFlush(Order.place(
                 orderNoGenerator.next(),
                 buyer.getId(),
                 receiver(),
                 List.of(
-                        new OrderLine(first.getId(), first.getName(), first.getPrice(), 2),
-                        new OrderLine(second.getId(), second.getName(), second.getPrice(), 1))));
+                        new OrderLine(first.getId(), first.getName(), "", DEFAULT_PRICE, 2),
+                        new OrderLine(second.getId(), second.getName(), "", DEFAULT_PRICE, 1))));
         flushAndClear();
 
         Order loaded = orders.findById(order.getId()).orElseThrow();
@@ -54,14 +54,14 @@ class OrderDataTest extends DataLayerTestBase {
         assertThat(loaded.getUpdateAt()).isNotNull();
 
         assertThat(loadedItems).hasSize(2);
-        assertThat(loadedItems).extracting(OrderItem::getGoodsId)
+        assertThat(loadedItems).extracting(OrderItem::getSkuId)
                 .containsExactlyInAnyOrder(first.getId(), second.getId());
         OrderItem item = loadedItems.stream()
-                .filter(row -> row.getGoodsId().equals(first.getId()))
+                .filter(row -> row.getSkuId().equals(first.getId()))
                 .findFirst()
                 .orElseThrow();
         assertThat(item.getGoodsName()).isEqualTo(first.getName());
-        assertThat(item.getUnitPrice()).isEqualByComparingTo(first.getPrice());
+        assertThat(item.getUnitPrice()).isEqualByComparingTo(DEFAULT_PRICE);
         assertThat(item.getQuantity()).isEqualTo(2);
     }
 
@@ -70,16 +70,16 @@ class OrderDataTest extends DataLayerTestBase {
     void totalAmountIsSumOfLineAmounts() {
         BuyerAccount buyer = createBuyer();
         CategoryL2 category = createCategory();
-        Goods first = createGoods(category);
-        Goods second = createGoods(category);
+        GoodsSpu first = createGoods(category);
+        GoodsSpu second = createGoods(category);
 
         Order order = orders.saveAndFlush(Order.place(
                 orderNoGenerator.next(),
                 buyer.getId(),
                 receiver(),
                 List.of(
-                        new OrderLine(first.getId(), first.getName(), new BigDecimal("0.01"), 3),
-                        new OrderLine(second.getId(), second.getName(), new BigDecimal("12.30"), 7))));
+                        new OrderLine(first.getId(), first.getName(), "", new BigDecimal("0.01"), 3),
+                        new OrderLine(second.getId(), second.getName(), "", new BigDecimal("12.30"), 7))));
 
         assertThat(order.getTotalAmount()).isEqualByComparingTo(new BigDecimal("86.13"));
         assertThat(order.getTotalAmount().scale()).isEqualTo(2);
@@ -94,7 +94,7 @@ class OrderDataTest extends DataLayerTestBase {
     void rejectsInvalidLinesBeforePersisting() {
         BuyerAccount buyer = createBuyer();
         CategoryL2 category = createCategory();
-        Goods goods = createGoods(category);
+        GoodsSpu goods = createGoods(category);
         String orderNo = orderNoGenerator.next();
 
         assertThatThrownBy(() -> Order.place(orderNo, buyer.getId(), receiver(), List.of()))
@@ -102,28 +102,28 @@ class OrderDataTest extends DataLayerTestBase {
                 .hasMessageContaining("at least one line");
 
         assertThatThrownBy(() -> Order.place(orderNo, buyer.getId(), receiver(), List.of(
-                new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), 1),
-                new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), 2))))
+                new OrderLine(goods.getId(), goods.getName(), "", DEFAULT_PRICE, 1),
+                new OrderLine(goods.getId(), goods.getName(), "", DEFAULT_PRICE, 2))))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("duplicate goods");
+                .hasMessageContaining("duplicate sku");
 
         assertThatThrownBy(() -> Order.place(orderNo, buyer.getId(), receiver(), List.of(
-                new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), 0))))
+                new OrderLine(goods.getId(), goods.getName(), "", DEFAULT_PRICE, 0))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("quantity");
 
         assertThatThrownBy(() -> Order.place(orderNo, buyer.getId(), receiver(), List.of(
-                new OrderLine(goods.getId(), goods.getName(), new BigDecimal("9.999"), 1))))
+                new OrderLine(goods.getId(), goods.getName(), "", new BigDecimal("9.999"), 1))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("2 decimals");
 
         assertThatThrownBy(() -> Order.place(orderNo, buyer.getId(), receiver(), List.of(
-                new OrderLine(goods.getId(), goods.getName(), BigDecimal.ZERO, 1))))
+                new OrderLine(goods.getId(), goods.getName(), "", BigDecimal.ZERO, 1))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("unit price");
 
         assertThatThrownBy(() -> Order.place("SO" + "9".repeat(40), buyer.getId(), receiver(), List.of(
-                new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), 1))))
+                new OrderLine(goods.getId(), goods.getName(), "", DEFAULT_PRICE, 1))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("32");
     }
@@ -133,12 +133,12 @@ class OrderDataTest extends DataLayerTestBase {
     void rejectsDuplicateOrderNo() {
         BuyerAccount buyer = createBuyer();
         CategoryL2 category = createCategory();
-        Goods goods = createGoods(category);
+        GoodsSpu goods = createGoods(category);
         String orderNo = orderNoGenerator.next();
 
-        orders.saveAndFlush(Order.place(orderNo, buyer.getId(), receiver(), List.of(new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), 1))));
+        orders.saveAndFlush(Order.place(orderNo, buyer.getId(), receiver(), List.of(new OrderLine(goods.getId(), goods.getName(), "", DEFAULT_PRICE, 1))));
 
-        Order duplicate = Order.place(orderNo, buyer.getId(), receiver(), List.of(new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), 1)));
+        Order duplicate = Order.place(orderNo, buyer.getId(), receiver(), List.of(new OrderLine(goods.getId(), goods.getName(), "", DEFAULT_PRICE, 1)));
         assertThatThrownBy(() -> orders.saveAndFlush(duplicate))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
@@ -148,7 +148,7 @@ class OrderDataTest extends DataLayerTestBase {
     void pagesBuyerOrdersNewestFirst() {
         BuyerAccount buyer = createBuyer();
         BuyerAccount other = createBuyer();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         Order older = createOrder(buyer, goods, 1);
         Order newer = createOrder(buyer, goods, 1);
@@ -161,12 +161,12 @@ class OrderDataTest extends DataLayerTestBase {
                 base.plusHours(1), base.plusHours(1), newer.getId());
         flushAndClear();
 
-        Page<Order> page = orders.search(null, buyer.getId(), null, PageRequest.of(0, 10));
+        Page<Order> page = orders.search(null, buyer.getId(), PageRequest.of(0, 10));
         assertThat(page.getTotalElements()).isEqualTo(2);
         assertThat(page.getContent()).extracting(Order::getId)
                 .containsExactly(newer.getId(), older.getId());
 
-        assertThat(orders.search(null, other.getId(), null, PageRequest.of(0, 10))
+        assertThat(orders.search(null, other.getId(), PageRequest.of(0, 10))
                 .getContent())
                 .extracting(Order::getId)
                 .containsExactly(foreign.getId());
@@ -177,7 +177,7 @@ class OrderDataTest extends DataLayerTestBase {
     void filtersOrdersByStatus() {
         BuyerAccount buyer = createBuyer();
         BuyerAccount other = createBuyer();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         Order pending = createOrder(buyer, goods, 1);
         Order confirmed = createOrder(other, goods, 1);
@@ -185,16 +185,16 @@ class OrderDataTest extends DataLayerTestBase {
                 OrderStatus.CONFIRMED.name(), confirmed.getId());
         flushAndClear();
 
-        Page<Order> all = orders.search(null, null, null, PageRequest.of(0, 10));
+        Page<Order> all = orders.search(null, null, PageRequest.of(0, 10));
         assertThat(all.getContent()).extracting(Order::getId)
                 .containsExactlyInAnyOrder(pending.getId(), confirmed.getId());
 
         Page<Order> confirmedOnly = orders.search(
-                OrderStatus.CONFIRMED, null, null, PageRequest.of(0, 10));
+                OrderStatus.CONFIRMED, null, PageRequest.of(0, 10));
         assertThat(confirmedOnly.getContent()).extracting(Order::getId)
                 .containsExactly(confirmed.getId());
 
-        assertThat(orders.search(OrderStatus.CONFIRMED, buyer.getId(), null,
+        assertThat(orders.search(OrderStatus.CONFIRMED, buyer.getId(),
                 PageRequest.of(0, 10)).getTotalElements())
                 .isZero();
     }
@@ -204,18 +204,18 @@ class OrderDataTest extends DataLayerTestBase {
     void findsOrdersByGoods() {
         BuyerAccount buyer = createBuyer();
         CategoryL2 category = createCategory();
-        Goods ordered = createGoods(category);
-        Goods untouched = createGoods(category);
+        GoodsSpu ordered = createGoods(category);
+        GoodsSpu untouched = createGoods(category);
 
         Order order = createOrder(buyer, ordered, 2);
         Order otherOrder = createOrder(buyer, untouched, 1);
 
-        assertThat(orders.search(null, null, ordered.getId(), PageRequest.of(0, 10))
+        assertThat(orders.searchBySkuIds(null, null, List.of(ordered.getId()), PageRequest.of(0, 10))
                 .getContent())
                 .extracting(Order::getId)
                 .containsExactly(order.getId());
 
-        assertThat(orders.search(null, null, untouched.getId(), PageRequest.of(0, 10))
+        assertThat(orders.searchBySkuIds(null, null, List.of(untouched.getId()), PageRequest.of(0, 10))
                 .getContent())
                 .extracting(Order::getId)
                 .containsExactly(otherOrder.getId());
@@ -225,7 +225,7 @@ class OrderDataTest extends DataLayerTestBase {
     @DisplayName("按订单号与锁定查询都能取到订单")
     void findsOrderByNumberAndWithLock() {
         BuyerAccount buyer = createBuyer();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         Order order = createOrder(buyer, goods, 1);
         flushAndClear();
 

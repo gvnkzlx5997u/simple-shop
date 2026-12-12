@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.testing.ApiTestBase;
 
 /**
@@ -25,14 +25,14 @@ class FavoriteDataTest extends ApiTestBase {
     @DisplayName("重复收藏在库里只留一行")
     void duplicateAddKeepsSingleRow() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         addFavorite(token, goods.getId());
         LocalDateTime first = storedCreateAt(goods.getId());
         addFavorite(token, goods.getId());
 
         Integer rows = jdbcTemplate.queryForObject(
-                "select count(*) from simpleshop_favorite where fk_goods_id = ?",
+                "select count(*) from simpleshop_favorite where fk_sku_id = ?",
                 Integer.class, goods.getId());
         assertThat(rows).isEqualTo(1);
         assertThat(storedCreateAt(goods.getId())).isEqualTo(first);
@@ -42,7 +42,7 @@ class FavoriteDataTest extends ApiTestBase {
     @DisplayName("收藏时间按 UTC 写库")
     void storesCreateAtInUtc() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         addFavorite(token, goods.getId());
 
@@ -62,14 +62,14 @@ class FavoriteDataTest extends ApiTestBase {
                 mockMvc.perform(post("/api/buyer/favorites")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_id", goodsId))))
+                        .content(json(Map.of("sku_id", goodsId))))
                         .andReturn(),
                 0);
     }
 
     private LocalDateTime storedCreateAt(String goodsId) {
         return jdbcTemplate.queryForObject(
-                "select create_at from simpleshop_favorite where fk_goods_id = ?",
+                "select create_at from simpleshop_favorite where fk_sku_id = ?",
                 LocalDateTime.class, goodsId);
     }
 }

@@ -5,7 +5,8 @@ import { orderStatus, paymentChannel } from './enums'
 export const buyerRefData = z.object({ id: z.string(), username: z.string() })
 export type BuyerRefData = z.infer<typeof buyerRefData>
 
-export const placeOrderItem = z.object({ goods_id: z.string(), quantity: z.number().int() })
+/** 下单单位是 SKU：同款不同规格可以同时出现在一张订单里。 */
+export const placeOrderItem = z.object({ sku_id: z.string(), quantity: z.number().int() })
 export type PlaceOrderItem = z.infer<typeof placeOrderItem>
 
 export const placeOrderRequest = z.object({
@@ -51,10 +52,13 @@ export const orderData = z.object({
 })
 export type OrderData = z.infer<typeof orderData>
 
+/** 订单项：SKU 引用、下单快照与数量。spec_text 是下单时的规格快照，历史订单为 null。 */
 export const orderItemData = z.object({
   order_item_id: z.string(),
-  goods_id: z.string(),
+  sku_id: z.string(),
+  spu_id: z.string(),
   goods_name: z.string(),
+  spec_text: z.string().nullable(),
   unit_price: z.number(),
   quantity: z.number().int(),
   amount: z.number(),

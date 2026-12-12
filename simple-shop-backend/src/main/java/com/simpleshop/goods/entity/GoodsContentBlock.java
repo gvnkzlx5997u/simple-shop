@@ -22,12 +22,12 @@ import com.simpleshop.common.time.DatabaseTimeProvider;
 import com.simpleshop.goods.enums.ContentBlockType;
 
 /**
- * 商品描述内容块：纯文本、图片或视频，按 sort_no 混排。
+ * 商品描述内容块：纯文本、图片或视频，按 sort_no 混排。挂在款上。
  */
 @Entity
 @Table(name = "simpleshop_goods_content_block",
        uniqueConstraints = @UniqueConstraint(
-               name = "uk_goods_content_block_sort", columnNames = {"fk_goods_id", "sort_no"}))
+               name = "uk_goods_content_block_sort", columnNames = {"fk_spu_id", "sort_no"}))
 public class GoodsContentBlock {
 
     @Id
@@ -35,8 +35,8 @@ public class GoodsContentBlock {
     private String id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "fk_goods_id", nullable = false)
-    private Goods goods;
+    @JoinColumn(name = "fk_spu_id", nullable = false)
+    private GoodsSpu spu;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "block_type", nullable = false, length = 10)
@@ -58,43 +58,43 @@ public class GoodsContentBlock {
     protected GoodsContentBlock() {
     }
 
-    public static GoodsContentBlock text(Goods goods, String text, int sortNo) {
+    public static GoodsContentBlock text(GoodsSpu spu, String text, int sortNo) {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("text block must not be blank");
         }
         if (text.codePointCount(0, text.length()) > 1000) {
             throw new IllegalArgumentException("single text block must not exceed 1000 characters");
         }
-        GoodsContentBlock value = base(goods, ContentBlockType.TEXT, sortNo);
+        GoodsContentBlock value = base(spu, ContentBlockType.TEXT, sortNo);
         value.textContent = text;
         return value;
     }
 
-    public static GoodsContentBlock image(Goods goods, String url, int sortNo) {
-        return media(goods, ContentBlockType.IMAGE, url, sortNo);
+    public static GoodsContentBlock image(GoodsSpu spu, String url, int sortNo) {
+        return media(spu, ContentBlockType.IMAGE, url, sortNo);
     }
 
-    public static GoodsContentBlock video(Goods goods, String url, int sortNo) {
-        return media(goods, ContentBlockType.VIDEO, url, sortNo);
+    public static GoodsContentBlock video(GoodsSpu spu, String url, int sortNo) {
+        return media(spu, ContentBlockType.VIDEO, url, sortNo);
     }
 
     private static GoodsContentBlock media(
-            Goods goods, ContentBlockType type, String url, int sortNo) {
+            GoodsSpu spu, ContentBlockType type, String url, int sortNo) {
         if (url == null || url.isBlank()) {
             throw new IllegalArgumentException("media block must have a url");
         }
-        GoodsContentBlock value = base(goods, type, sortNo);
+        GoodsContentBlock value = base(spu, type, sortNo);
         value.mediaUrl = url;
         return value;
     }
 
-    private static GoodsContentBlock base(Goods goods, ContentBlockType type, int sortNo) {
+    private static GoodsContentBlock base(GoodsSpu spu, ContentBlockType type, int sortNo) {
         if (sortNo < 1) {
             throw new IllegalArgumentException("sort_no must be at least 1");
         }
         GoodsContentBlock value = new GoodsContentBlock();
         value.id = Ids.next("GB");
-        value.goods = goods;
+        value.spu = spu;
         value.blockType = type;
         value.sortNo = sortNo;
         return value;
@@ -111,8 +111,8 @@ public class GoodsContentBlock {
         return id;
     }
 
-    public Goods getGoods() {
-        return goods;
+    public GoodsSpu getSpu() {
+        return spu;
     }
 
     public ContentBlockType getBlockType() {

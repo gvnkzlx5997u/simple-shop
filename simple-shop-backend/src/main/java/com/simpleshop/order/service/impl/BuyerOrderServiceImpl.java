@@ -20,9 +20,9 @@ import com.simpleshop.common.api.ErrorCode;
 import com.simpleshop.common.audit.OperationLogService;
 import com.simpleshop.common.time.DatabaseTimeProvider;
 import com.simpleshop.common.security.RateLimiter;
-import com.simpleshop.goods.api.GoodsQueryPort;
-import com.simpleshop.goods.api.GoodsSalePort;
-import com.simpleshop.goods.api.GoodsSnapshot;
+import com.simpleshop.goods.api.SkuQueryPort;
+import com.simpleshop.goods.api.SkuSalePort;
+import com.simpleshop.goods.api.SkuSnapshot;
 import com.simpleshop.goods.enums.GoodsStatus;
 import com.simpleshop.inventory.api.StockPort;
 import com.simpleshop.inventory.api.StockShortage;
@@ -66,9 +66,9 @@ import com.simpleshop.payment.api.PaymentResult;
 public class BuyerOrderServiceImpl implements BuyerOrderService {
 
     private final OrderRepository orders;
-    private final GoodsQueryPort goodsQuery;
+    private final SkuQueryPort skuQuery;
     private final StockPort stockPort;
-    private final GoodsSalePort goodsSale;
+    private final SkuSalePort skuSale;
     private final AddressPort addresses;
     private final PaymentPort payments;
     private final PaymentDeadline deadlines;
@@ -81,9 +81,9 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
 
     public BuyerOrderServiceImpl(
             OrderRepository orders,
-            GoodsQueryPort goodsQuery,
+            SkuQueryPort skuQuery,
             StockPort stockPort,
-            GoodsSalePort goodsSale,
+            SkuSalePort skuSale,
             AddressPort addresses,
             PaymentPort payments,
             PaymentDeadline deadlines,
@@ -94,9 +94,9 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
             OrderAssembler assembler,
             OrderStockRestorer stockRestorer) {
         this.orders = orders;
-        this.goodsQuery = goodsQuery;
+        this.skuQuery = skuQuery;
         this.stockPort = stockPort;
-        this.goodsSale = goodsSale;
+        this.skuSale = skuSale;
         this.addresses = addresses;
         this.payments = payments;
         this.deadlines = deadlines;
@@ -186,10 +186,10 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
     /**
      * 确认收货：成交，订单进入交易完成。这是唯一的完成入口。
      *
-     * <p>库存只在这一刻变化：在售商品按明细数量扣减，已下架商品跳过——商品下架后仍要允许
+     * <p>库存只在这一刻变化：在售款按明细的 SKU 数量扣减，已下架款跳过——商品下架后仍要允许
      * 买家把货收下，库存账因此可能不反映这笔成交，这是需求确定的唯一例外。
      *
-     * <p>锁顺序固定：订单行 → 商品行（ID 升序）→ 库存行（ID 升序），与下单、卖家改库存一致。
+     * <p>锁顺序固定：订单行 → SKU 行（ID 升序）→ 库存行（ID 升序），与下单、卖家改库存一致。
      * 先锁订单再判断，重复确认的第二个请求会看到已交易完成，不会重复扣库存。
      */
     @Transactional
@@ -206,15 +206,15 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
         // WEB 订单没有扣减时间戳，走原来的「成交才扣」，行为与改造前一致。
         if (order.getStockDeductedAt() == null) {
             Map<String, Integer> required = requiredQuantities(order);
-            Map<String, GoodsSnapshot> snapshots = goodsQuery.lockForOrder(required.keySet()).stream()
-                    .collect(Collectors.toMap(GoodsSnapshot::id, Function.identity()));
+            Map<String, SkuSnapshot> snapshots = skuQuery.lockForOrder(required.keySet()).stream()
+                    .collect(Collectors.toMap(SkuSnapshot::id, Function.identity()));
 
             Map<String, Integer> toDeduct = new LinkedHashMap<>();
             for (Map.Entry<String, Integer> line : required.entrySet()) {
-                GoodsSnapshot snapshot = snapshots.get(line.getKey());
+                SkuSnapshot snapshot = snapshots.get(line.getKey());
                 if (snapshot == null) {
                     throw new BusinessException(ErrorCode.GOODS_NOT_FOUND,
-                            "goods not found: " + line.getKey());
+                            "goods variant not found: " + line.getKey());
                 }
                 if (snapshot.status() == GoodsStatus.ON_SALE) {
                     toDeduct.put(line.getKey(), line.getValue());
@@ -228,7 +228,7 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
                     throw new BusinessException(
                             ErrorCode.ORDER_STOCK_SHORTAGE, shortageMessage(shortages));
                 }
-                goodsSale.markSoldOut(toDeduct.keySet());
+                skuSale.markSoldOut(toDeduct.keySet());
             }
             order.markStockDeductedAt(DatabaseTimeProvider.utcNow());
         }
@@ -281,7 +281,7 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
     private static Map<String, Integer> requiredQuantities(Order order) {
         Map<String, Integer> required = new LinkedHashMap<>();
         for (OrderItem item : order.getItems()) {
-            required.merge(item.getGoodsId(), item.getQuantity(), Integer::sum);
+            required.merge(item.getSkuId(), item.getQuantity(), Integer::sum);
         }
         return required;
     }
@@ -289,7 +289,7 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
     /** 只报商品与数量缺口，不带名称、单价等完整订单项信息。 */
     private static String shortageMessage(List<StockShortage> shortages) {
         return "insufficient stock: " + shortages.stream()
-                .map(shortage -> shortage.goodsId() + " needs " + shortage.required()
+                .map(shortage -> shortage.skuId() + " needs " + shortage.required()
                         + ", has " + shortage.available())
                 .collect(Collectors.joining("; "));
     }
@@ -302,10 +302,10 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
     }
 
     /**
-     * 形状校验：空明细、重复商品、数量非法都在碰数据库之前拒绝。
+     * 形状校验：空明细、重复 SKU、数量非法都在碰数据库之前拒绝。
      *
      * <p>数量小于 1 本来就会被请求校验拦下，这里再挡一次，是为了让内部调用
-     * 也拿不到非法明细。
+     * 也拿不到非法明细。同款不同规格是不同 SKU，可以同时出现在一张订单里。
      */
     private void requireWellFormed(List<PlaceOrderItemRequest> requested) {
         if (requested.isEmpty()) {
@@ -318,45 +318,50 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
             if (item == null) {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, "order item must not be null");
             }
-            String goodsId = item.goodsId() == null ? "" : item.goodsId().trim();
-            if (!seen.add(goodsId)) {
+            String skuId = item.skuId() == null ? "" : item.skuId().trim();
+            if (!seen.add(skuId)) {
                 throw new BusinessException(
-                        ErrorCode.PARAM_INVALID, "duplicate goods in one order: " + goodsId);
+                        ErrorCode.PARAM_INVALID, "duplicate sku in one order: " + skuId);
             }
             if (item.quantity() == null || item.quantity() < 1) {
                 throw new BusinessException(
-                        ErrorCode.PARAM_INVALID, "quantity must be at least 1 for goods " + goodsId);
+                        ErrorCode.PARAM_INVALID, "quantity must be at least 1 for sku " + skuId);
             }
         }
     }
 
-    /** 锁商品行、校验在售与库存，并把通过的明细转成下单快照。 */
+    /** 锁 SKU 行、校验款在售与该 SKU 库存，并把通过的明细转成下单快照。 */
     private List<OrderLine> resolveLines(List<PlaceOrderItemRequest> requested) {
-        List<String> goodsIds = requested.stream()
-                .map(item -> item.goodsId().trim())
+        List<String> skuIds = requested.stream()
+                .map(item -> item.skuId().trim())
                 .toList();
-        Map<String, GoodsSnapshot> snapshots = goodsQuery.lockForOrder(goodsIds).stream()
-                .collect(Collectors.toMap(GoodsSnapshot::id, Function.identity()));
+        Map<String, SkuSnapshot> snapshots = skuQuery.lockForOrder(skuIds).stream()
+                .collect(Collectors.toMap(SkuSnapshot::id, Function.identity()));
 
         Map<String, Integer> stock = stockPort.availableAll(snapshots.keySet());
 
         List<OrderLine> lines = new ArrayList<>(requested.size());
         for (PlaceOrderItemRequest item : requested) {
-            String goodsId = item.goodsId().trim();
-            GoodsSnapshot snapshot = snapshots.get(goodsId);
+            String skuId = item.skuId().trim();
+            SkuSnapshot snapshot = snapshots.get(skuId);
             if (snapshot == null) {
                 throw new BusinessException(
-                        ErrorCode.GOODS_NOT_FOUND, "goods not found: " + goodsId);
+                        ErrorCode.GOODS_NOT_FOUND, "goods variant not found: " + skuId);
             }
             if (snapshot.status() != GoodsStatus.ON_SALE) {
                 throw new BusinessException(
-                        ErrorCode.GOODS_NOT_ON_SALE, "goods is not on sale: " + goodsId);
+                        ErrorCode.GOODS_NOT_ON_SALE, "goods is not on sale: " + skuId);
             }
-            if (item.quantity() > stock.getOrDefault(goodsId, 0)) {
+            if (item.quantity() > stock.getOrDefault(skuId, 0)) {
                 throw new BusinessException(
-                        ErrorCode.STOCK_INVALID, "insufficient stock for goods " + goodsId);
+                        ErrorCode.STOCK_INVALID, "insufficient stock for sku " + skuId);
             }
-            lines.add(new OrderLine(goodsId, snapshot.name(), snapshot.price(), item.quantity()));
+            lines.add(new OrderLine(
+                    skuId,
+                    snapshot.name(),
+                    snapshot.specText(),
+                    snapshot.price(),
+                    item.quantity()));
         }
         return lines;
     }

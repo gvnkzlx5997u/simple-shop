@@ -15,15 +15,17 @@ import org.hibernate.type.SqlTypes;
 import com.simpleshop.common.time.DatabaseTimeProvider;
 
 /**
- * 商品库存。主键即商品 ID，与商品一对一并独立加锁，库存变更不更新商品行。
+ * 变体库存。主键即 SKU ID，与 SKU 一对一并独立加锁，库存变更不更新商品行。
+ *
+ * <p>库存是独立聚合：商品/订单只经 {@code StockPort} 读写，不直接改商品表字段。
  */
 @Entity
 @Table(name = "simpleshop_goods_stock")
-public class GoodsStock {
+public class SkuStock {
 
     @Id
-    @Column(name = "fk_goods_id", length = 50)
-    private String goodsId;
+    @Column(name = "fk_sku_id", length = 50)
+    private String skuId;
 
     @Column(nullable = false)
     private int available;
@@ -32,15 +34,15 @@ public class GoodsStock {
     @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime updateAt;
 
-    protected GoodsStock() {
+    protected SkuStock() {
     }
 
-    public static GoodsStock initialize(String goodsId, int available) {
+    public static SkuStock initialize(String skuId, int available) {
         if (available < 1) {
             throw new IllegalArgumentException("initial stock must be at least 1");
         }
-        GoodsStock value = new GoodsStock();
-        value.goodsId = goodsId;
+        SkuStock value = new SkuStock();
+        value.skuId = skuId;
         value.available = available;
         return value;
     }
@@ -58,7 +60,7 @@ public class GoodsStock {
             throw new IllegalArgumentException("quantity must be at least 1");
         }
         if (available < quantity) {
-            throw new IllegalStateException("insufficient stock for goods " + goodsId);
+            throw new IllegalStateException("insufficient stock for sku " + skuId);
         }
         available -= quantity;
     }
@@ -81,8 +83,8 @@ public class GoodsStock {
         updateAt = DatabaseTimeProvider.utcNow();
     }
 
-    public String getGoodsId() {
-        return goodsId;
+    public String getSkuId() {
+        return skuId;
     }
 
     public int getAvailable() {

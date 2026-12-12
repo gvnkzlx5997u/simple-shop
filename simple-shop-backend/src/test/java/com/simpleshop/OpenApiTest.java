@@ -32,6 +32,12 @@ class OpenApiTest extends ApiTestBase {
                 .path("properties").has("refunded_amount")).isTrue();
         assertThat(document.path("components").path("schemas").path("AftersaleData")
                 .path("properties").has("aftersale_no")).isTrue();
+        assertThat(document.path("components").path("schemas").path("GoodsDetailData")
+                .path("properties").has("skus")).isTrue();
+        assertThat(document.path("components").path("schemas").path("GoodsDetailData")
+                .path("properties").has("price_min")).isTrue();
+        assertThat(document.path("components").path("schemas").path("PlaceOrderItemRequest")
+                .path("properties").has("sku_id")).isTrue();
         assertThat(body).contains(
                 // 公共
                 "/api/public/health",
@@ -49,7 +55,7 @@ class OpenApiTest extends ApiTestBase {
                 "/api/seller/categories/l2",
                 // 商品
                 "/api/seller/goods",
-                "/api/seller/goods/{id}/stock",
+                "/api/seller/goods/{id}/skus/{skuId}/stock",
                 "/api/seller/goods/{id}/off-shelf",
                 "/api/seller/goods/{id}/category",
                 // 客户
@@ -80,10 +86,10 @@ class OpenApiTest extends ApiTestBase {
                 "/api/seller/orders/{id}/cancel",
                 // 购物车与收藏
                 "/api/buyer/cart",
-                "/api/buyer/cart/{goodsId}",
+                "/api/buyer/cart/{skuId}",
                 "/api/buyer/cart/move-to-favorites",
                 "/api/buyer/favorites",
-                "/api/buyer/favorites/{goodsId}");
+                "/api/buyer/favorites/{skuId}");
 
         assertThat(body).doesNotContain(
                 // 阶段四：卖家不再有「完成订单」，成交由买家确认收货推进

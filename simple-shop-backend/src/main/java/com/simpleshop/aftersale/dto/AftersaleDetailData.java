@@ -17,6 +17,7 @@ public record AftersaleDetailData(
         @JsonProperty("order_no") String orderNo,
         @JsonProperty("order_item_id") String orderItemId,
         @JsonProperty("goods_name") String goodsName,
+        @JsonProperty("spec_text") String specText,
         @JsonProperty("title") String title,
         @JsonProperty("description") String description,
         @JsonProperty("image_urls") List<String> imageUrls,

@@ -28,6 +28,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.address.entity.Address;
 import com.simpleshop.address.repository.AddressRepository;
+import com.simpleshop.aftersale.repository.AftersaleImageRepository;
+import com.simpleshop.aftersale.repository.AftersaleRepository;
 import com.simpleshop.account.repository.BuyerAccountRepository;
 import com.simpleshop.cart.repository.CartItemRepository;
 import com.simpleshop.cart.service.CartService;
@@ -37,16 +39,15 @@ import com.simpleshop.category.entity.CategoryL2;
 import com.simpleshop.category.repository.CategoryL1Repository;
 import com.simpleshop.category.repository.CategoryL2Repository;
 import com.simpleshop.common.auth.PasswordHasher;
+import com.simpleshop.common.time.DatabaseTimeProvider;
 import com.simpleshop.favorite.repository.FavoriteRepository;
 import com.simpleshop.favorite.service.FavoriteService;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.repository.GoodsContentBlockRepository;
 import com.simpleshop.goods.repository.GoodsImageRepository;
-import com.simpleshop.aftersale.repository.AftersaleImageRepository;
-import com.simpleshop.aftersale.repository.AftersaleRepository;
-import com.simpleshop.goods.repository.GoodsRepository;
-import com.simpleshop.inventory.entity.GoodsStock;
-import com.simpleshop.inventory.repository.GoodsStockRepository;
+import com.simpleshop.goods.repository.GoodsSkuRepository;
+import com.simpleshop.goods.repository.GoodsSpuRepository;
+import com.simpleshop.inventory.repository.SkuStockRepository;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.entity.OrderLine;
 import com.simpleshop.order.entity.ReceiverSnapshot;
@@ -75,6 +76,9 @@ public abstract class ConcurrencyTestBase {
      */
     private static final String SYSTEM_AGENT_BUYER_ID = "BA0000000-0000-4000-8000-000000000001";
 
+    /** 夹具统一价。 */
+    protected static final BigDecimal DEFAULT_PRICE = new BigDecimal("99.99");
+
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
         TestDatabase.register(registry);
@@ -82,10 +86,11 @@ public abstract class ConcurrencyTestBase {
 
     @Autowired protected CategoryL1Repository categoryL1s;
     @Autowired protected CategoryL2Repository categoryL2s;
-    @Autowired protected GoodsRepository goodsRepository;
+    @Autowired protected GoodsSpuRepository goodsSpus;
+    @Autowired protected GoodsSkuRepository goodsSkus;
     @Autowired protected GoodsImageRepository goodsImages;
     @Autowired protected GoodsContentBlockRepository contentBlocks;
-    @Autowired protected GoodsStockRepository stockItems;
+    @Autowired protected SkuStockRepository stockItems;
     @Autowired protected BuyerAccountRepository buyerAccounts;
     @Autowired protected AddressRepository addresses;
     @Autowired protected AftersaleRepository aftersales;
@@ -121,7 +126,8 @@ public abstract class ConcurrencyTestBase {
         contentBlocks.deleteAllInBatch();
         goodsImages.deleteAllInBatch();
         stockItems.deleteAllInBatch();
-        goodsRepository.deleteAllInBatch();
+        goodsSkus.deleteAllInBatch();
+        goodsSpus.deleteAllInBatch();
         jdbcTemplate.update("delete from simpleshop_buyer_account where id <> ?",
                 SYSTEM_AGENT_BUYER_ID);
         categoryL2s.deleteAllInBatch();
@@ -143,36 +149,54 @@ public abstract class ConcurrencyTestBase {
         return buyerAccounts.saveAndFlush(buyer);
     }
 
-    /** 下单需要选一个已有地址：直接落一条地址行，不走还没实现的地址接口。 */
+    /** 下单需要选一个已有地址：直接落一条地址行，不走地址接口。 */
     protected Address createAddress(BuyerAccount buyer) {
         return addresses.saveAndFlush(Address.create(
                 buyer.getId(), "张三", "13800000000", "北京市朝阳区某路 1 号", true));
     }
 
-    protected Goods publishedGoods(int stock) {
-        Goods goods = goodsRepository.saveAndFlush(
-                Goods.publish(unique("商品-"), new BigDecimal("99.99"), createCategory()));
-        stockItems.saveAndFlush(GoodsStock.initialize(goods.getId(), stock));
-        return goods;
+    /**
+     * 单变体商品夹具：款 + 一个变体（id 复用款 id），库存由调用方指定。
+     * 测试里同一个 id 既能当款查详情、又能当 SKU 加购/下单。
+     */
+    protected GoodsSpu publishedGoods(int stock) {
+        GoodsSpu spu = goodsSpus.saveAndFlush(
+                GoodsSpu.publish(unique("商品-"), createCategory()));
+        insertSku(spu.getId(), DEFAULT_PRICE, stock);
+        return spu;
     }
 
-    protected void setStock(Goods goods, int available) {
-        GoodsStock stock = stockItems.findById(goods.getId())
+    /** 直接落一个变体：id 与款 id 相同。 */
+    protected void insertSku(String id, BigDecimal price, int stock) {
+        LocalDateTime now = DatabaseTimeProvider.utcNow();
+        jdbcTemplate.update("""
+                insert into simpleshop_goods_sku
+                    (id, fk_spu_id, sku_code, price, specs, spec_text, image_url,
+                     sort_no, create_at, update_at)
+                values (?, ?, null, ?, null, '', null, 1, ?, ?)
+                """, id, id, price, now, now);
+        stockItems.saveAndFlush(
+                com.simpleshop.inventory.entity.SkuStock.initialize(id, stock));
+    }
+
+    protected void setStock(GoodsSpu goods, int available) {
+        var stock = stockItems.findById(goods.getId())
                 .orElseThrow(() -> new IllegalStateException("stock row missing"));
         stock.setAvailable(available);
         stockItems.saveAndFlush(stock);
     }
 
-    protected Order createOrder(BuyerAccount buyer, Goods goods, int quantity) {
+    protected Order createOrder(BuyerAccount buyer, GoodsSpu goods, int quantity) {
         return orders.saveAndFlush(Order.place(
                 orderNoGenerator.next(),
                 buyer.getId(),
                 new ReceiverSnapshot("张三", "13800000000", "北京市朝阳区某路 1 号"),
-                List.of(new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), quantity))));
+                List.of(new OrderLine(
+                        goods.getId(), goods.getName(), "", DEFAULT_PRICE, quantity))));
     }
 
     /** 建一笔已发货订单，用于完成/取消类并发用例。 */
-    protected Order shippedOrder(BuyerAccount buyer, Goods goods, int quantity) {
+    protected Order shippedOrder(BuyerAccount buyer, GoodsSpu goods, int quantity) {
         Order order = createOrder(buyer, goods, quantity);
         Order managed = orders.findById(order.getId()).orElseThrow();
         managed.pay(PaymentChannel.ALIPAY, LocalDateTime.now(ZoneOffset.UTC));
@@ -182,8 +206,8 @@ public abstract class ConcurrencyTestBase {
         return orders.saveAndFlush(managed);
     }
 
-    protected Goods reload(Goods goods) {
-        return goodsRepository.findById(goods.getId()).orElseThrow();
+    protected GoodsSpu reload(GoodsSpu goods) {
+        return goodsSpus.findById(goods.getId()).orElseThrow();
     }
 
     protected OrderStatus orderStatusOf(Order order) {

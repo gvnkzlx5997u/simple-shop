@@ -21,9 +21,10 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("simple-shop API")
-                        .version("1.0.0")
+                        .version("1.8.0")
                         .description("""
-                                阶段三 REST 接口：商品两态、订单、购物车与收藏；买家与卖家令牌按角色隔离，不能互用。
+                                v1.8.0 REST 接口：商品分款（SPU）与变体（SKU）两级，加购、下单、收藏与库存都以 SKU 为单位；
+                                买家与卖家令牌按角色隔离，不能互用。
 
                                 全局约定：
                                 - 统一响应体 {code, message, data}；业务拒绝返回 HTTP 200 + 业务码，
@@ -34,6 +35,8 @@ public class OpenApiConfig {
                                   订单项按订单 ID 单独查询，避免一层返回里出现两层分页。
                                 - 需要登录的接口使用 Authorization: Bearer <token>；
                                   /api/public/** 无需令牌。
+                                - 商品列表按款展示价格区间与库存合计；详情返回全部变体，
+                                  能否购买看每个变体的 purchasable，前端不自行推断。
                                 - 媒体文件经 /media/** 直接访问；上传走 POST /api/seller/media，
                                   发布商品时回填返回的相对 URL。
                                 """))

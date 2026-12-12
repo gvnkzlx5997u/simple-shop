@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
 import com.simpleshop.category.entity.CategoryL2;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.testing.ApiTestBase;
 
 /**
@@ -30,14 +30,14 @@ class CartDataTest extends ApiTestBase {
     @DisplayName("重复加购在库里只留一行，且不刷新加购时间")
     void duplicateAddKeepsSingleRow() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         addToCart(token, goods.getId());
         LocalDateTime first = storedCreateAt(goods.getId());
         addToCart(token, goods.getId());
 
         Integer rows = jdbcTemplate.queryForObject(
-                "select count(*) from simpleshop_cart_item where fk_goods_id = ?",
+                "select count(*) from simpleshop_cart_item where fk_sku_id = ?",
                 Integer.class, goods.getId());
         assertThat(rows).isEqualTo(1);
         assertThat(storedCreateAt(goods.getId())).isEqualTo(first);
@@ -47,7 +47,7 @@ class CartDataTest extends ApiTestBase {
     @DisplayName("加购时间按 UTC 写库")
     void storesCreateAtInUtc() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         addToCart(token, goods.getId());
 
@@ -60,9 +60,9 @@ class CartDataTest extends ApiTestBase {
     @Test
     @DisplayName("买家不存在时外键拒绝写入")
     void rejectsUnknownBuyerByForeignKey() throws Exception {
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "insert into simpleshop_cart_item (id, fk_buyer_id, fk_goods_id, create_at)"
+                "insert into simpleshop_cart_item (id, fk_buyer_id, fk_sku_id, create_at)"
                         + " values (?, ?, ?, ?)",
                 "CI-test", "B-not-exist", goods.getId(),
                 LocalDateTime.now(ZoneOffset.UTC)))
@@ -80,14 +80,14 @@ class CartDataTest extends ApiTestBase {
                 mockMvc.perform(post("/api/buyer/cart")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_id", goodsId))))
+                        .content(json(Map.of("sku_id", goodsId))))
                         .andReturn(),
                 0);
     }
 
     private LocalDateTime storedCreateAt(String goodsId) {
         return jdbcTemplate.queryForObject(
-                "select create_at from simpleshop_cart_item where fk_goods_id = ?",
+                "select create_at from simpleshop_cart_item where fk_sku_id = ?",
                 LocalDateTime.class, goodsId);
     }
 }
