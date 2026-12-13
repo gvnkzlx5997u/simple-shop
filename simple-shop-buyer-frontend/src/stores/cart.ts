@@ -13,9 +13,10 @@ import { useAuthStore } from './auth'
  * 购物车状态。
  *
  * 数据分两半：
- * - **服务端行**（商品、价格、库存、是否在售）每次进页面重新拉，是唯一事实来源；
+ * - **服务端行**（变体、价格、库存、是否在售）每次进页面重新拉，是唯一事实来源；
  * - **本地状态**（数量、勾选）只存 localStorage，按用户名隔离，服务端没有这两列。
  *
+ * 一行是一个变体（SKU）：同款不同规格各占一行，`sku_id` 才是这一行的键。
  * `rows` 是两者合并后的展示结果，页面只读它，不各自拼。
  */
 
@@ -25,14 +26,16 @@ const MAX_QUANTITY = 999
 export interface CartRow extends CartItemData {
   /** 本地数量；有效行至少 1。 */
   quantity: number
-  /** 本地勾选；不可买的行恒为 false。 */
+  /** 本地勾选；已下架的行恒为 false。 */
   checked: boolean
   /**
-   * 能否勾选下单 = 在售**且**有库存。
-   * 在售但缺货的行仍保留展示（等补货），但不能带进订单。
+   * 能否勾选下单 = 款在售。
+   *
+   * 不掺库存：加购时还可能有货，进车后卖光是常态，是否真能下单交给后端在结算时判，
+   * 前端预先取消勾选会让买家以为这件商品「不能买」，而实际只是暂时缺货。
    */
   checkable: boolean
-  /** 在售但库存为 0：文案要写「库存不足」而不是「已下架」。 */
+  /** 在售但库存为 0：文案要写「缺货」而不是「已下架」。 */
   stockShort: boolean
 }
 
@@ -52,16 +55,16 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   /**
-   * 本地状态与服务端行对齐（D3-4）。三件事一次做完：
-   * 1. 本地有、服务端没有 → 丢弃（孤儿记录，商品可能在别处被移除）；
+   * 本地状态与服务端行对齐。三件事一次做完：
+   * 1. 本地有、服务端没有 → 丢弃（孤儿记录，变体可能在别处被移除）；
    * 2. 服务端有、本地没有 → 补 `{quantity: 1, checked: true}`；
-   * 3. 不可买的行（已下架或库存 0）→ 强制 `checked = false`，不许带进下单。
+   * 3. 已下架的行 → 强制 `checked = false`，不许带进下单。
    */
   function syncLocal(serverItems: CartItemData[]): void {
     const next: CartLocalState = {}
     for (const item of serverItems) {
-      const prev = local.value[item.goods_id]
-      next[item.goods_id] = {
+      const prev = local.value[item.sku_id]
+      next[item.sku_id] = {
         quantity: prev ? clampQuantity(prev.quantity, item) : 1,
         checked: isCheckable(item) ? (prev ? prev.checked : true) : false,
       }
@@ -70,9 +73,9 @@ export const useCartStore = defineStore('cart', () => {
     persist()
   }
 
-  /** 能下单的条件统一放一处：在售且有库存。 */
+  /** 能勾选的条件统一放一处：所属款在售。 */
   function isCheckable(item: CartItemData): boolean {
-    return item.selectable && item.stock > 0
+    return item.selectable
   }
 
   /** 数量夹到 [1, 库存]；库存为 0 时按 1 保留，下单会由后端给出库存不足。 */
@@ -85,7 +88,7 @@ export const useCartStore = defineStore('cart', () => {
 
   const rows = computed<CartRow[]>(() =>
     items.value.map((item) => {
-      const entry = local.value[item.goods_id]
+      const entry = local.value[item.sku_id]
       const checkable = isCheckable(item)
       return {
         ...item,
@@ -97,9 +100,9 @@ export const useCartStore = defineStore('cart', () => {
     }),
   )
 
-  /** 可下单的行：在售、有库存、已勾选。 */
+  /** 待下单的行：在售且已勾选（库存由结算判，见 checkable 的说明）。 */
   const checkedRows = computed(() => rows.value.filter((r) => r.checkable && r.checked))
-  /** 不可下单的行：已下架或缺货，界面要分开说明原因。 */
+  /** 不可下单的行：已下架，界面要说明原因。 */
   const invalidRows = computed(() => rows.value.filter((r) => !r.checkable))
 
   /** 合计按「分」累加再折回元，避开 0.1 + 0.2 这类浮点尾数（仅用于展示）。 */
@@ -142,25 +145,25 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
-  function setQuantity(goodsId: string, quantity: number): void {
-    const item = items.value.find((i) => i.goods_id === goodsId)
+  function setQuantity(skuId: string, quantity: number): void {
+    const item = items.value.find((i) => i.sku_id === skuId)
     if (!item || !isCheckable(item)) return
     local.value = {
       ...local.value,
-      [goodsId]: {
+      [skuId]: {
         quantity: clampQuantity(quantity, item),
-        checked: local.value[goodsId]?.checked ?? true,
+        checked: local.value[skuId]?.checked ?? true,
       },
     }
     persist()
   }
 
-  function toggleChecked(goodsId: string, checked: boolean): void {
-    const item = items.value.find((i) => i.goods_id === goodsId)
+  function toggleChecked(skuId: string, checked: boolean): void {
+    const item = items.value.find((i) => i.sku_id === skuId)
     if (!item || !isCheckable(item)) return
     local.value = {
       ...local.value,
-      [goodsId]: { quantity: local.value[goodsId]?.quantity ?? 1, checked },
+      [skuId]: { quantity: local.value[skuId]?.quantity ?? 1, checked },
     }
     persist()
   }
@@ -168,10 +171,10 @@ export const useCartStore = defineStore('cart', () => {
   function toggleAll(checked: boolean): void {
     const next = { ...local.value }
     for (const item of items.value) {
-      const entry = next[item.goods_id]
-      next[item.goods_id] = {
+      const entry = next[item.sku_id]
+      next[item.sku_id] = {
         quantity: entry?.quantity ?? 1,
-        // 不可买的行无论全选与否都保持 false。
+        // 有不可买的行时保持 false。
         checked: isCheckable(item) ? checked : false,
       }
     }
@@ -180,11 +183,11 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   /** 移除一行。后端对不存在的行也返回成功，本地直接删即可。 */
-  async function remove(goodsId: string): Promise<void> {
-    await api.removeCartItem(goodsId)
-    items.value = items.value.filter((i) => i.goods_id !== goodsId)
+  async function remove(skuId: string): Promise<void> {
+    await api.removeCartItem(skuId)
+    items.value = items.value.filter((i) => i.sku_id !== skuId)
     const next = { ...local.value }
-    delete next[goodsId]
+    delete next[skuId]
     local.value = next
     persist()
   }
@@ -195,13 +198,13 @@ export const useCartStore = defineStore('cart', () => {
    * 判断分两路：已加载过列表就看服务端行，没加载过就看本地记录
    * （本地记录在上次加购时就写下了），避免为了判断多打一次列表请求。
    */
-  async function add(goodsId: string): Promise<'added' | 'existed'> {
+  async function add(skuId: string): Promise<'added' | 'existed'> {
     const existed =
-      items.value.some((i) => i.goods_id === goodsId) || Boolean(local.value[goodsId])
-    await api.addToCart(goodsId)
+      items.value.some((i) => i.sku_id === skuId) || Boolean(local.value[skuId])
+    await api.addToCart(skuId)
     // 先补本地状态，再拉列表：否则 syncLocal 会补成默认值，看不出差异。
-    if (!local.value[goodsId]) {
-      local.value = { ...local.value, [goodsId]: { quantity: 1, checked: true } }
+    if (!local.value[skuId]) {
+      local.value = { ...local.value, [skuId]: { quantity: 1, checked: true } }
       persist()
     }
     await load()
@@ -213,7 +216,7 @@ export const useCartStore = defineStore('cart', () => {
    *
    * 地址必须由调用方给出（下单必填，且只能是地址簿里已有的一条）。
    * 后端下单**不会**顺带清购物车（订单服务与购物车表互不引用），
-   * 所以成交后要自己把这几行删掉，否则同一件商品还能再被下单一次。
+   * 所以成交后要自己把这几行删掉，否则同一个变体还能再被下单一次。
    * 删除失败不影响订单已成立，吞掉即可——下一次 load 仍会按服务端为准。
    *
    * 失败时**原样保留**勾选与数量，让用户能直接回购物车调整。
@@ -225,12 +228,12 @@ export const useCartStore = defineStore('cart', () => {
     }
     const placed = await placeOrder(
       addressId,
-      targets.map((r) => ({ goods_id: r.goods_id, quantity: r.quantity })),
+      targets.map((r) => ({ sku_id: r.sku_id, quantity: r.quantity })),
     )
-    await Promise.allSettled(targets.map((r) => api.removeCartItem(r.goods_id)))
+    await Promise.allSettled(targets.map((r) => api.removeCartItem(r.sku_id)))
     // 提交成功才动本地状态：这些行在后端与购物车都该消失了。
     const next = { ...local.value }
-    for (const r of targets) delete next[r.goods_id]
+    for (const r of targets) delete next[r.sku_id]
     local.value = next
     persist()
     await load()
@@ -250,9 +253,9 @@ export const useCartStore = defineStore('cart', () => {
     if (targets.length === 0) {
       throw new Error('empty selection')
     }
-    const data = await api.moveToFavorites(targets.map((r) => r.goods_id))
+    const data = await api.moveToFavorites(targets.map((r) => r.sku_id))
     const next = { ...local.value }
-    for (const r of targets) delete next[r.goods_id]
+    for (const r of targets) delete next[r.sku_id]
     local.value = next
     persist()
     await load()

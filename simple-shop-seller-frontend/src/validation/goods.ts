@@ -1,7 +1,7 @@
 import { LIMITS, singleLineProblem } from '@simple-shop/api-contract/validation'
 
 import { ApiCode } from '../api/types'
-import type { DescriptionBlockRequest } from '../api/types'
+import type { DescriptionBlockRequest, GoodsSkuRequest, SpecItem } from '../api/types'
 import { apiCodeMessage, M10 } from '../constants/messages'
 import { countChars, fail, hasAngleBracket, ok, trimToNull } from './shared'
 import type { Validated } from './shared'
@@ -165,65 +165,230 @@ export function validateImageSelection(
 
 export interface PublishFormInput {
   name: string
-  price: string
-  stock: number | ''
   categoryL1: string | null
   categoryL2: string | null
 }
 
 export interface PublishFormErrors {
   name?: string
-  price?: string
-  stock?: string
   category?: string
 }
 
 export interface PublishFormValues {
   name: string
-  price: number
-  stock: number
   categoryId: string
 }
 
 /**
- * 发布表单基础字段一次性校验：返回逐字段错误文案与归一化后的值。
- * 任一字段不通过时 values 为 null；描述与图片的预检不在此处（发布页与上传后终检负责）。
+ * 发布表单的款级字段：名称与类别。
+ *
+ * 价格与库存已经落到变体上，不再属于款；它们的校验见 `validateSkuRows`。
  */
 export function validatePublishForm(form: PublishFormInput): {
   errors: PublishFormErrors
   values: PublishFormValues | null
 } {
   const nameResult = validateGoodsName(form.name)
-  const priceResult = validatePrice(form.price)
-  const stockResult = validatePublishStock(form.stock)
   const errors: PublishFormErrors = {
     name: nameResult.ok
       ? undefined
       : nameResult.code === ApiCode.PARAM_INVALID
         ? M10.nameRequired
         : apiCodeMessage(nameResult.code),
-    price: priceResult.ok
-      ? undefined
-      : priceResult.code === ApiCode.PARAM_INVALID
-        ? M10.priceRequired
-        : apiCodeMessage(priceResult.code),
-    stock: stockResult.ok ? undefined : apiCodeMessage(stockResult.code),
     category: form.categoryL1
       ? form.categoryL2
         ? undefined
         : M10.categoryL2Required
       : M10.categoryL1Required,
   }
-  if (!nameResult.ok || !priceResult.ok || !stockResult.ok || !form.categoryL2) {
+  if (!nameResult.ok || !form.categoryL2) {
     return { errors, values: null }
   }
   return {
     errors,
-    values: {
-      name: nameResult.value,
-      price: Number(priceResult.value),
-      stock: stockResult.value,
-      categoryId: form.categoryL2,
-    },
+    values: { name: nameResult.value, categoryId: form.categoryL2 },
   }
+}
+
+/** 商家编码最长 64 字（与库列宽一致）。 */
+export const SKU_CODE_MAX_CHARS = 64
+
+/** 一款最多 20 个变体。 */
+export const MAX_SKUS_PER_GOODS = 20
+
+/**
+ * 规格与款级属性的上限，逐条对齐后端 `GoodsRules`。
+ *
+ * 前端先拦一遍：这些值超限时后端只回一个 20029/50002，不说是哪一行哪个字段，
+ * 卖家对着「操作失败」找不出要改哪里。
+ */
+export const MAX_SPECS_PER_SKU = 5
+export const SPEC_KEY_MAX_CHARS = 20
+export const SPEC_VALUE_MAX_CHARS = 30
+export const MAX_ATTRIBUTES = 20
+export const ATTRIBUTE_KEY_MAX_CHARS = 20
+export const ATTRIBUTE_VALUE_MAX_CHARS = 50
+
+/** 一条规格的违规说明；合规返回 null。 */
+function specProblem(spec: SpecItem): string | null {
+  const keyProblem = singleLineProblem(spec.key, SPEC_KEY_MAX_CHARS)
+  if (keyProblem === 'empty') {
+    return '规格名不能为空'
+  }
+  if (keyProblem === 'too-long') {
+    return `规格名最长 ${SPEC_KEY_MAX_CHARS} 字`
+  }
+  if (keyProblem === 'forbidden-char') {
+    return '规格名不能包含 < > 或换行'
+  }
+  const valueProblem = singleLineProblem(spec.value, SPEC_VALUE_MAX_CHARS)
+  if (valueProblem === 'empty') {
+    return '规格值不能为空'
+  }
+  if (valueProblem === 'too-long') {
+    return `规格值最长 ${SPEC_VALUE_MAX_CHARS} 字`
+  }
+  if (valueProblem === 'forbidden-char') {
+    return '规格值不能包含 < > 或换行'
+  }
+  return null
+}
+
+/** 一行变体的规格是否合规：条数、单条规则、规格名不重复。 */
+function specsProblem(specs: SpecItem[]): string | null {
+  if (specs.length > MAX_SPECS_PER_SKU) {
+    return `一个变体最多 ${MAX_SPECS_PER_SKU} 个规格`
+  }
+  const keys = new Set<string>()
+  for (const spec of specs) {
+    const problem = specProblem(spec)
+    if (problem !== null) {
+      return problem
+    }
+    const key = spec.key.trim()
+    if (keys.has(key)) {
+      return `规格名「${key}」重复了，同一款不能有两个同名规格`
+    }
+    keys.add(key)
+  }
+  return null
+}
+
+/** 发布页的一行款级属性。 */
+export interface AttributeRowInput {
+  key: string
+  value: string
+}
+
+/**
+ * 款级属性：可选；最多 20 项，名称 ≤20 字、内容 ≤50 字，名称不重复。
+ *
+ * 全空的行视为「还没填」直接忽略，只填一半才报错——免得卖家点开一行又放弃时发布不了。
+ */
+export function validateAttributes(rows: AttributeRowInput[]): {
+  error?: string
+  values: SpecItem[] | null
+} {
+  const filled = rows.filter((row) => row.key.trim() !== '' || row.value.trim() !== '')
+  if (filled.length > MAX_ATTRIBUTES) {
+    return { error: `商品属性最多 ${MAX_ATTRIBUTES} 项`, values: null }
+  }
+  const seen = new Set<string>()
+  const values: SpecItem[] = []
+  for (const [index, row] of filled.entries()) {
+    const key = row.key.trim()
+    const value = row.value.trim()
+    if (key === '' || value === '') {
+      return { error: `第 ${index + 1} 项属性：名称和内容都要填`, values: null }
+    }
+    if (countChars(key) > ATTRIBUTE_KEY_MAX_CHARS) {
+      return { error: `第 ${index + 1} 项属性：名称最长 ${ATTRIBUTE_KEY_MAX_CHARS} 字`, values: null }
+    }
+    if (countChars(value) > ATTRIBUTE_VALUE_MAX_CHARS) {
+      return { error: `第 ${index + 1} 项属性：内容最长 ${ATTRIBUTE_VALUE_MAX_CHARS} 字`, values: null }
+    }
+    if (hasAngleBracket(key) || hasAngleBracket(value)) {
+      return { error: `第 ${index + 1} 项属性：不能包含 < > 或换行`, values: null }
+    }
+    if (seen.has(key)) {
+      return { error: `属性名「${key}」重复了`, values: null }
+    }
+    seen.add(key)
+    values.push({ key, value })
+  }
+  return { values }
+}
+
+/** 一个变体行：规格 + 价格 + 初始库存 + 可选编码。 */
+export interface SkuRowInput {
+  specs: SpecItem[]
+  price: string
+  stock: number | ''
+  sku_code: string
+}
+
+export interface SkuRowError {
+  index: number
+  field: 'price' | 'stock' | 'code' | 'spec'
+  message: string
+}
+
+/**
+ * 逐行校验变体：价格、初始库存、编码唯一性。
+ *
+ * 规格的合法性（维度一致、组合唯一）由组合展开保证——页面上每一行都来自笛卡尔积，
+ * 不会出现两行同规格或缺规格的半成品。
+ */
+export function validateSkuRows(rows: SkuRowInput[]): {
+  errors: SkuRowError[]
+  values: GoodsSkuRequest[] | null
+} {
+  const errors: SkuRowError[] = []
+  const seenCodes = new Map<string, number>()
+  const values: GoodsSkuRequest[] = []
+
+  rows.forEach((row, index) => {
+    // 规格先查：它不合法时后端整次请求回 20029，价格库存填得再对也没用。
+    const specsMessage = specsProblem(row.specs)
+    if (specsMessage !== null) {
+      errors.push({ index, field: 'spec', message: specsMessage })
+    }
+    const priceResult = validatePrice(row.price)
+    if (!priceResult.ok) {
+      errors.push({
+        index,
+        field: 'price',
+        message:
+          priceResult.code === ApiCode.PARAM_INVALID
+            ? M10.priceRequired
+            : apiCodeMessage(priceResult.code),
+      })
+    }
+    const stockResult = validatePublishStock(row.stock)
+    if (!stockResult.ok) {
+      errors.push({ index, field: 'stock', message: apiCodeMessage(stockResult.code) })
+    }
+
+    const code = trimToNull(row.sku_code)
+    if (code !== null) {
+      if (countChars(code) > SKU_CODE_MAX_CHARS) {
+        errors.push({ index, field: 'code', message: `商家编码最长 ${SKU_CODE_MAX_CHARS} 字` })
+      } else if (seenCodes.has(code)) {
+        errors.push({ index, field: 'code', message: '商家编码不能与前面的变体重复' })
+      } else {
+        seenCodes.set(code, index)
+      }
+    }
+
+    if (priceResult.ok && stockResult.ok) {
+      values.push({
+        price: Number(priceResult.value),
+        stock: stockResult.value,
+        ...(code === null ? {} : { sku_code: code }),
+        ...(row.specs.length > 0 ? { specs: row.specs } : {}),
+      })
+    }
+  })
+
+  return errors.length > 0 ? { errors, values: null } : { errors, values }
 }

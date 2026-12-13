@@ -30,6 +30,8 @@ export function describeError(err: unknown): string {
         return '账号不存在，请重新登录'
       case ApiCode.GOODS_NOT_FOUND:
         return '商品不存在或已下架'
+      case ApiCode.GOODS_SKU_NOT_FOUND:
+        return '这个规格已不存在，请刷新后重新选择'
       case ApiCode.CART_GOODS_NOT_SELECTABLE:
         return '商品已下架，无法加入购物车'
       case ApiCode.GOODS_NOT_ON_SALE:

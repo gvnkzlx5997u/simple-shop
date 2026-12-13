@@ -1,8 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import type { GoodsSummary } from '../../api/types'
 import { formatMoney } from '../../utils/format'
 
-defineProps<{ goods: GoodsSummary }>()
+const props = defineProps<{ goods: GoodsSummary }>()
+
+/** 价格是款内变体的区间；只有一个价时不摆「~」。 */
+const priceText = computed(() => {
+  const min = formatMoney(props.goods.price_min)
+  if (props.goods.price_min === props.goods.price_max) return `¥${min}`
+  return `¥${min} ~ ¥${formatMoney(props.goods.price_max)}`
+})
 </script>
 
 <template>
@@ -22,7 +31,7 @@ defineProps<{ goods: GoodsSummary }>()
     </figure>
     <div class="card-body gap-1 p-3">
       <div class="name font-medium">{{ goods.name }}</div>
-      <div class="price font-semibold text-error">¥{{ formatMoney(goods.price) }}</div>
+      <div class="price font-semibold text-error">{{ priceText }}</div>
       <div class="muted text-xs">
         {{ goods.category?.l1_name ?? '未分类' }} / {{ goods.category?.l2_name ?? '' }}
       </div>

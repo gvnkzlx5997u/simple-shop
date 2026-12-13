@@ -2,13 +2,13 @@
 
 在线购物系统 · 买家端前端（前后端分离）。本工程只包含买家端，卖家端是独立的 `simple-shop-seller-frontend` 工程，两端不互相依赖。
 
-> **当前阶段：阶段五前置任务（v1.7.x）。** v1.7.2 起本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片，注册/地址/售后校验改用包内共享原语；页面行为、登录方式与接口契约保持阶段四原样。阶段五的功能阶段（feed / 购物车 / 结算）才会碰到本端，届时另行评估。
+> **当前阶段：v1.8.0 商品 SKU 化。** 本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片。购物车、收藏、下单的单位从「商品」改为「变体（SKU）」，详情页新增规格选择器；页面结构、登录方式与订单流程不变。
 
 ## 先看哪里
 
 | 要找什么 | 去哪 |
 | --- | --- |
-| 接口清单、字段、错误码 | [openapi.json](../simple-shop-doc/阶段四/openapi.json) + 本工程 `src/api/types.ts`（与契约逐字对应） |
+| 接口清单、字段、错误码 | [openapi.json](../simple-shop-doc/阶段五/openapi.json)（v1.8.0 快照） + 本工程 `src/api/types.ts`（与 `@simple-shop/api-contract` 逐字对应） |
 | 页面与登录要求 | `src/router/index.ts`（`meta.requiresAuth`） |
 | 业务码 → 界面文案 | `src/utils/errorText.ts`（唯一来源） |
 | 订单动作矩阵 | `src/utils/orderStatus.ts` |
@@ -23,10 +23,10 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 
 | 功能域 | 能力 | 是否需要登录 |
 | --- | --- | --- |
-| 商品浏览 | 列表（12 条/页）、关键词搜索、按类别筛选、详情 | 否 |
+| 商品浏览 | 列表（12 条/页）、关键词搜索、按类别筛选、详情（**选规格**后加购/收藏） | 否 |
 | 账号 | 注册、登录、退出；登录后顶栏显示用户名 | 否（注册/登录本身） |
-| 购物车 | 加购、改数量、勾选/全选、移除、失效行、合计、转收藏、去结算 | 是 |
-| 收藏 | 详情页收藏/取消、收藏列表（12 条/页）、失效标注、单条取消 | 是 |
+| 购物车 | 加购（**一行一个规格**）、改数量、勾选/全选、移除、失效行、合计、转收藏、去结算 | 是 |
+| 收藏 | 详情页按规格收藏/取消、收藏列表（12 条/页）、失效标注、单条取消 | 是 |
 | 地址簿 | 列表（默认在前、上限 10）、新建、编辑、删除、设为默认 | 是 |
 | 结算与支付 | 选已有地址下单；四渠道支付、按 `pay_deadline` 倒计时、失败可重试 | 是 |
 | 订单 | 列表（10 条/页、七态筛选）、详情（头/明细/收货/支付/物流/退款/售后）、发货前取消、确认收货 | 是 |
@@ -47,7 +47,7 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 
 - **倒计时只认 `pay_deadline`**：时限是后端配置，前端不按 24 小时自算。归零时只提示并给「刷新」，
   不本地改状态——后端超时扫描默认 60 秒一轮，此刻订单可能还没被置为已取消。
-- **售后入口只用 `order_item_id`**：同一商品可能出现在多张订单里，用 `goods_id` 会指错行。
+- **售后入口只用 `order_item_id`**：同一变体可能出现在多张订单里，用 `sku_id` 会指错行。
 - **金额只用后端值**：`total_amount`、`amount`、`refunded_amount`、`refund_amount` 一律直接展示。
   `refunded_amount` 是「取消退款 + 售后退款」的和，由后端查询时算，前端不再相加。
 - **售后列表不内嵌在订单详情**：按 `order_id` 单独查，与订单头、明细三块独立加载、独立报错、各自可重试。
@@ -57,7 +57,7 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 
 ## 本地存储约定
 
-后端购物车表只有「买家 + 商品 + 加购时间」，**没有数量列也没有勾选列**。数量与勾选只存在浏览器里，按买家隔离。
+后端购物车表只有「买家 + 变体 + 加购时间」，**没有数量列也没有勾选列**。数量与勾选只存在浏览器里，按买家隔离。
 
 | 键 | 内容 | 写入时机 | 清除时机 |
 | --- | --- | --- | --- |
@@ -65,12 +65,13 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 | `simple-shop.buyer.expire-at` | 令牌到期时间 | 同上 | 同上 |
 | `simple-shop.buyer.username` | 用户名（隔离购物车本地状态、顶栏展示） | 同上 | 同上 |
 | `simple-shop.buyer.theme` | 主题偏好 `shop-light` / `shop-dark` | 手动切换主题 | 不清 |
-| `simple-shop.buyer.cart.<username>` | `{ "<goods_id>": { "quantity": 2, "checked": true } }` | 改数量、勾选、加购后 | 退出登录；或该用户名下购物车已空 |
+| `simple-shop.buyer.cart.<username>` | `{ "<sku_id>": { "quantity": 2, "checked": true } }` | 改数量、勾选、加购后 | 退出登录；或该用户名下购物车已空 |
 
 - **按用户名分键**，换账号不串数据；退出登录只清当前用户名那一份。
+- **键是变体 id**：迁移前的旧键（原商品 id）不用清——旧商品拆出的单变体继承了原商品 id，老记录恰好就是新键。
 - **读坏数据当空**：JSON 解析失败、结构不对、数量小于 1 一律回落默认值。
-- **孤儿记录自动清**：本地有、服务端没有的 `goods_id` 在每次拉购物车时丢弃；服务端有、本地没有的补 `{1, true}`。
-- **不可买强制取消勾选**：`selectable === false` 或库存为 0 的行一律置 false。
+- **孤儿记录自动清**：本地有、服务端没有的 `sku_id` 在每次拉购物车时丢弃；服务端有、本地没有的补 `{1, true}`。
+- **已下架强制取消勾选**：`selectable === false` 的行置 false。**缺货行不置 false**——能不能下单由结算时的库存校验定，前端提前取消会让买家以为这件商品不能买。
 - **结算页自己 `load()`**：勾选在本地，所以直接刷新 `/checkout` 也能还原清单，不依赖购物车页的内存状态。
 
 ## 错误码处理
@@ -90,7 +91,7 @@ src/
   components/    common（AppIcon / StatusTag / Pagination / EmptyState / FormModal）与按域分包
   composables/   usePagedList（分页列表）、useCountdown（支付倒计时）、useTheme
   validation/    注册、地址、售后表单校验
-  utils/         金额与时间格式化、订单与售后状态、错误码文案、购物车本地存储
+  utils/         金额与时间格式化、订单与售后状态、错误码文案、购物车本地存储、规格匹配
   router/        路由与登录守卫
   assets/base.css  Tailwind + daisyUI 唯一 CSS 入口
 test/            Vitest 单元测试（按模块镜像 utils / validation / composables / stores）
@@ -144,7 +145,7 @@ pnpm --filter simple-shop-buyer-frontend test:watch # watch 模式
 - **401 统一跳登录**：`http.ts` 的 `toApiError()` 把 401 转成会话失效后走 `fail()`，
   由 `main.ts` 注册的回调清令牌并跳登录。⚠️ 新增请求分支（含 `put`/`upload`）不要绕开 `fail()`。
 - **字段名保持 snake_case**，不做驼峰转换。
-- **业务规则尽量不在前端复制**：可否购买看 `purchasable`，购物车行可用看 `selectable && stock > 0`。
+- **业务规则尽量不在前端复制**：可否购买看 `purchasable`（详情页按当前选中的变体），购物车行可用看 `selectable`。（历史做法是「`selectable && stock > 0`」，v1.8.0 起库存不再参与勾选，理由见上面本地存储约定。）
   **唯一例外是订单按钮矩阵**（接口没有 `can_*` 标记），集中在 `utils/orderStatus.ts`。
 - **时间以 UTC 存、按浏览器本地时区展示**，统一走 `utils/format.ts`。
 - **改页面优先复用** `components/common`、`composables`、`stores`，不要为单个页面另起一套请求/状态实现。
@@ -183,14 +184,14 @@ pnpm --filter simple-shop-buyer-frontend test:watch # watch 模式
 - **订单按钮矩阵由前端按状态派生**：`OrderData` 没有 `can_cancel` 这类标记，只能在前端维护一份与《契约交接》对齐的矩阵。后端若调整边界，这里要同步改。
 - **订单状态筛选只支持单状态**：后端按枚举解析 `status`，组合值会被拒绝，所以做成下拉单选。
 - **购物车合计前端算**：接口只给单价与库存，合计按「分」累加再折回元；下单总额仍以后端为准。
-- **`selectable` 只表示在售、不含库存**：所以「能否下单」前端还要补一个 `stock > 0`。
+- **`selectable` 只表示在售、不含库存**：缺货行照样能勾选下单，被后端以 `20015` 拦下后按码提示。所以「一键全选 + 其中一件缺货」会让整单提交失败，需要买家自己取消那一行。
 - **下单不会自动清购物车**：后端订单服务不引用购物车表，下单成功后由前端删行。
 - **售后「已取消」不区分买家撤销与卖家拒绝**：后端没有独立拒绝态，两者是同一个动作。
 - **商品/收藏列表 12 条/页，订单与售后列表 10 条/页**；后端 `page_size` 上限 100。
 
 ## 买家端不做的事
 
-改资料、改密码、找回密码、购物车多规格、客服；
+改资料、改密码、找回密码、客服；
 真实支付网关与支付宝沙箱、物流轨迹与状态枚举、地址省市区结构化；
 售后按数量部分退款、买家撤销售后、申请时选售后类型；
 超时自动确认收货、运费/优惠/发票/支付流水明细页；

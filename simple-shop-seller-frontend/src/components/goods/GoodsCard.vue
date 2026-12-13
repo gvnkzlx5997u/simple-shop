@@ -31,6 +31,13 @@ function onImageError(): void {
 const statusLabel = computed(() => GOODS_STATUS_LABELS[props.goods.status])
 const statusTone = computed<TagTone>(() => GOODS_STATUS_TONES[props.goods.status])
 
+/** 价格是款内区间的展示串；只有一个价时不摆「~」。 */
+const priceRange = computed(() =>
+  props.goods.price_min === props.goods.price_max
+    ? formatPrice(props.goods.price_min)
+    : `${formatPrice(props.goods.price_min)} ~ ${formatPrice(props.goods.price_max)}`,
+)
+
 /** 下架原因与状态成对出现；在售时 reason 为 null，不渲染。 */
 const reasonLabel = computed(() =>
   props.goods.off_shelf_reason ? OFF_SHELF_REASON_LABELS[props.goods.off_shelf_reason] : '',
@@ -66,7 +73,7 @@ const reasonTone = computed<TagTone>(() =>
         {{ goods.category.l1_name }} / {{ goods.category.l2_name }}
       </p>
       <div class="mt-auto flex items-baseline justify-between gap-2 pt-1">
-        <span class="font-semibold text-error">{{ formatPrice(goods.price) }}</span>
+        <span class="font-semibold text-error">{{ priceRange }}</span>
         <span class="text-xs text-base-content/60">库存 {{ goods.stock }}</span>
       </div>
     </div>

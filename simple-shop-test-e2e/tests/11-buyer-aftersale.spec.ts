@@ -90,12 +90,12 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as01');
     const token = await newBuyer(ctx, buyer);
     const completed = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const shipped = await shippedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
-    const pending = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]);
+    const pending = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]);
     await advanceOrder(ctx, sellerToken, pending.order_id, 'cancel');
 
     await openOrder(page, buyer, completed.order_id);
@@ -120,8 +120,8 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as02');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 2 },
-      { goods_id: goodsB.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 2 },
+      { sku_id: goodsB.skuId, quantity: 1 },
     ]);
 
     await openApply(page, buyer, order.order_id, goodsB.name);
@@ -138,7 +138,7 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as03');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     await openApply(page, buyer, order.order_id, goodsA.name);
 
@@ -160,7 +160,7 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as04');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     await openApply(page, buyer, order.order_id, goodsA.name);
 
@@ -187,7 +187,7 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as05');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     await openApply(page, buyer, order.order_id, goodsA.name);
 
@@ -223,7 +223,7 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as06');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     await openApply(page, buyer, order.order_id, goodsA.name);
 
@@ -254,7 +254,7 @@ test.describe.serial('11 买家售后', () => {
     const token = await newBuyer(ctx, buyer);
 
     const orderPending = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const itemPending = (await sellerOrderItems(ctx, sellerToken, orderPending.order_id)).items[0]!;
     await applyAftersale(ctx, token, {
@@ -263,7 +263,7 @@ test.describe.serial('11 买家售后', () => {
     });
 
     const orderDone = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsB.id, quantity: 1 },
+      { sku_id: goodsB.skuId, quantity: 1 },
     ]);
     const itemDone = (await sellerOrderItems(ctx, sellerToken, orderDone.order_id)).items[0]!;
     const done = await applyAftersale(ctx, token, {
@@ -297,7 +297,7 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as08');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const item = (await sellerOrderItems(ctx, sellerToken, order.order_id)).items[0]!;
     const applied = await applyAftersale(ctx, token, {
@@ -324,7 +324,7 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as09');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const item = (await sellerOrderItems(ctx, sellerToken, order.order_id)).items[0]!;
 
@@ -355,7 +355,7 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as10');
     const token = await newBuyer(ctx, buyer);
     const shipped = await shippedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const item = (await sellerOrderItems(ctx, sellerToken, shipped.order_id)).items[0]!;
 
@@ -373,7 +373,7 @@ test.describe.serial('11 买家售后', () => {
     const buyer = buyerFixture('as11');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const item = (await sellerOrderItems(ctx, sellerToken, order.order_id)).items[0]!;
     const applied = await applyAftersale(ctx, token, {

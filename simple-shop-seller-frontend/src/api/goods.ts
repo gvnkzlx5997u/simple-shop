@@ -40,15 +40,20 @@ export function getGoods(id: string): Promise<GoodsDetailData> {
 }
 
 /**
- * 修改库存。在售改成 0 触发「库存耗尽」下架；
- * 库存耗尽 / 已售下架的商品改成大于 0 保存即自动上架；手动下架的商品库存只读（20023）。
- *
- * 阶段四起不再有「有未完成订单就不许改库存」的限制（20020 已停用）。
+ * 修改某个变体的库存。该变体是 0 时只影响它自己不可售；
+ * 全部变体都为 0 才会「库存耗尽」下架整款；库存耗尽 / 已售下架的商品改大于 0 保存即自动上架；
+ * 手动下架的商品库存只读（20023）。变体不属于该款返回 20030。
  */
-export function updateGoodsStock(id: string, stock: number): Promise<GoodsDetailData> {
+export function updateSkuStock(id: string, skuId: string, stock: number): Promise<GoodsDetailData> {
   return request<GoodsDetailData>({
     method: 'put',
-    url: GOODS_PATH + '/' + encodeURIComponent(id) + '/stock',
+    url:
+      GOODS_PATH +
+      '/' +
+      encodeURIComponent(id) +
+      '/skus/' +
+      encodeURIComponent(skuId) +
+      '/stock',
     data: { stock },
   })
 }

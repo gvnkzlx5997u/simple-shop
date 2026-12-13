@@ -50,7 +50,7 @@ async function load(): Promise<void> {
       fetchOrderItems(orderId.value),
     ])
     order.value = head
-    // 用 order_item_id 定位，不用 goods_id：同一商品可能出现在多张订单里。
+    // 用 order_item_id 定位，不用 sku_id：同一变体可能出现在多张订单里。
     item.value = detail.items.find((i) => i.order_item_id === orderItemId.value) ?? null
     notApplicable.value = !item.value || !canApplyAftersale(head.status)
   } catch (err) {
@@ -169,7 +169,10 @@ onMounted(load)
           <span class="muted">订单号</span>
           <span>{{ order.order_no }}</span>
           <span class="muted">商品</span>
-          <span>{{ item.goods_name }}</span>
+          <span>
+            {{ item.goods_name }}
+            <span v-if="item.spec_text" class="text-base-content/60"> · {{ item.spec_text }}</span>
+          </span>
           <span class="muted">单价 × 数量</span>
           <span>¥{{ formatMoney(item.unit_price) }} × {{ item.quantity }}</span>
           <span class="muted">本行金额</span>

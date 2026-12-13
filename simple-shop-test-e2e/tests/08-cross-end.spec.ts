@@ -79,8 +79,8 @@ test.describe.serial('08 买卖两端联调', () => {
     const goodsB = await newGoods(4, '20.00');
     const { fixture, token } = await newBuyerToken();
 
-    await addToCart(ctx, token, goodsA.id);
-    await addToCart(ctx, token, goodsB.id);
+    await addToCart(ctx, token, goodsA.skuId);
+    await addToCart(ctx, token, goodsB.skuId);
     // 下单必须带地址；helper 会给该买家建一条默认地址
     await ensureAddress(ctx, token);
 
@@ -122,7 +122,7 @@ test.describe.serial('08 买卖两端联调', () => {
   test('T08-02 卖家推进 → 买家侧状态同步可见', async ({ page }) => {
     const goods = await newGoods(3);
     const { fixture, token } = await newBuyerToken();
-    const placed = await placeOrderViaApi(token, goods.id, 1);
+    const placed = await placeOrderViaApi(token, goods.skuId, 1);
     // 卖家第一步是「确认已支付单」
     await payOrder(ctx, token, placed.order_id, 'ALIPAY');
 
@@ -149,7 +149,7 @@ test.describe.serial('08 买卖两端联调', () => {
   test('T08-03 买家确认收货 → 双方都是交易完成，库存按明细扣减', async ({ page }) => {
     const goods = await newGoods(5);
     const { fixture, token } = await newBuyerToken();
-    const placed = await placeOrderViaApi(token, goods.id, 2);
+    const placed = await placeOrderViaApi(token, goods.skuId, 2);
 
     await payOrder(ctx, token, placed.order_id, 'ALIPAY');
     await advanceOrder(ctx, sellerToken, placed.order_id, 'confirm');
@@ -173,7 +173,7 @@ test.describe.serial('08 买卖两端联调', () => {
   test('T08-04 发货前买家取消 → 卖家侧变已取消，推进按钮消失', async ({ page }) => {
     const goods = await newGoods(3);
     const { fixture, token } = await newBuyerToken();
-    const placed = await placeOrderViaApi(token, goods.id, 1);
+    const placed = await placeOrderViaApi(token, goods.skuId, 1);
 
     await buyerLoginUi(page, fixture.username, fixture.password);
     await page.goto(`${BUYER_URL}/orders/${placed.order_id}`);
@@ -196,7 +196,7 @@ test.describe.serial('08 买卖两端联调', () => {
   test('T08-05 发货后买家不能取消：界面无入口、接口 60003', async ({ page }) => {
     const goods = await newGoods(3);
     const { fixture, token } = await newBuyerToken();
-    const placed = await placeOrderViaApi(token, goods.id, 1);
+    const placed = await placeOrderViaApi(token, goods.skuId, 1);
     await payOrder(ctx, token, placed.order_id, 'ALIPAY');
     await advanceOrder(ctx, sellerToken, placed.order_id, 'confirm');
     await advanceOrder(ctx, sellerToken, placed.order_id, 'prepare');
@@ -219,7 +219,7 @@ test.describe.serial('08 买卖两端联调', () => {
   test('T08-06 有未完成订单也能下架；取消订单后仍是已下架', async ({ page }) => {
     const goods = await newGoods(2);
     const { token } = await newBuyerToken();
-    const placed = await placeOrderViaApi(token, goods.id, 1);
+    const placed = await placeOrderViaApi(token, goods.skuId, 1);
 
     // 未完成订单不再阻断下架
     await sellerLoginUi(page);
@@ -246,7 +246,7 @@ test.describe.serial('08 买卖两端联调', () => {
     const first = await newBuyerToken();
     const second = await newBuyerToken();
 
-    const orderA = await placeOrderViaApi(first.token, goods.id, 1);
+    const orderA = await placeOrderViaApi(first.token, goods.skuId, 1);
     expect(orderA.status).toBe('PENDING_PAYMENT');
 
     // 商品没被冻结/下架，仍然在售
@@ -254,7 +254,7 @@ test.describe.serial('08 买卖两端联调', () => {
     expect(mid.status).toBe('ON_SALE');
 
     // 第二个买家同一件商品下单也成功（下单只校验、不预占）
-    const orderB = await placeOrderViaApi(second.token, goods.id, 1);
+    const orderB = await placeOrderViaApi(second.token, goods.skuId, 1);
     expect(orderB.status).toBe('PENDING_PAYMENT');
 
     const orders = await listSellerOrders(ctx, sellerToken, { goods_id: goods.id, page_size: 50 });
@@ -264,11 +264,11 @@ test.describe.serial('08 买卖两端联调', () => {
   test('T08-08 买家订单列表：全部订单、按状态筛选、按下单时间倒序', async ({ page }) => {
     const goods = await newGoods(5);
     const { fixture, token } = await newBuyerToken();
-    const older = await placeOrderViaApi(token, goods.id, 1);
+    const older = await placeOrderViaApi(token, goods.skuId, 1);
     // 下单时间在库里精确到秒：同秒创建的两笔单排序没有确定顺序，
     // 这里隔开一秒，才能稳定断言「倒序」。
     await page.waitForTimeout(1100);
-    const newer = await placeOrderViaApi(token, goods.id, 1);
+    const newer = await placeOrderViaApi(token, goods.skuId, 1);
     await advanceOrder(ctx, sellerToken, older.order_id, 'cancel');
 
     await buyerLoginUi(page, fixture.username, fixture.password);
@@ -295,7 +295,7 @@ test.describe.serial('08 买卖两端联调', () => {
   test('T08-09 买家开着详情时卖家发货 → 点取消提示已发货不能取消', async ({ page }) => {
     const goods = await newGoods(3);
     const { fixture, token } = await newBuyerToken();
-    const placed = await placeOrderViaApi(token, goods.id, 1);
+    const placed = await placeOrderViaApi(token, goods.skuId, 1);
     // 卖家确认只对待支付之后的单生效，先让买家付款
     await payOrder(ctx, token, placed.order_id, 'ALIPAY');
 
@@ -326,8 +326,8 @@ test.describe.serial('08 买卖两端联调', () => {
   // ---- 本文件的小工具 ----
 
   /** 直下：不经过购物车，造数更快（购物车流程由 02b 负责）。 */
-  async function placeOrderViaApi(token: string, goodsId: string, quantity: number) {
-    return placeOrder(ctx, token, [{ goods_id: goodsId, quantity }]);
+  async function placeOrderViaApi(token: string, skuId: string, quantity: number) {
+    return placeOrder(ctx, token, [{ sku_id: skuId, quantity }]);
   }
 
   async function listCartCount(token: string): Promise<number> {

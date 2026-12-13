@@ -91,7 +91,10 @@ onMounted(load)
             {{ detail.order_no }}
           </RouterLink>
           <span class="muted">商品</span>
-          <span>{{ detail.goods_name }}</span>
+          <span>
+            {{ detail.goods_name }}
+            <span v-if="detail.spec_text" class="text-base-content/60"> · {{ detail.spec_text }}</span>
+          </span>
           <span class="muted">申请时间</span>
           <span>{{ formatTime(detail.create_at) }}</span>
           <span class="muted">最近更新</span>

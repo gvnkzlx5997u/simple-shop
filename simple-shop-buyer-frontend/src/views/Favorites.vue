@@ -31,11 +31,11 @@ function go(nextPage: number): void {
 
 async function onRemove(item: FavoriteItemData): Promise<void> {
   if (busyId.value) return
-  busyId.value = item.goods_id
+  busyId.value = item.sku_id
   notice.value = ''
   actionError.value = ''
   try {
-    await removeFavorite(item.goods_id)
+    await removeFavorite(item.sku_id)
     notice.value = '已取消收藏《' + item.name + '》'
     // 删掉最后一页的最后一条时，页数会缩一页，这里回退一页再拉，避免停在空页。
     if (items.value.length === 1 && page.value > 1) {
@@ -84,9 +84,9 @@ onMounted(() => {
       <div class="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
         <FavoriteCard
           v-for="item in items"
-          :key="item.goods_id"
+          :key="item.sku_id"
           :item="item"
-          :busy="busyId === item.goods_id"
+          :busy="busyId === item.sku_id"
           @remove="onRemove"
           @unavailable="onUnavailable"
         />

@@ -60,8 +60,8 @@ test.describe.serial('06 服务端拦截', () => {
     );
     const buyerToken = await newBuyer(ctx, buyerFixture('q1'));
     // 两笔待支付订单 = 未完成订单，阶段四起不再阻断下架与清零
-    await placeOrder(ctx, buyerToken, [{ goods_id: offGoods.id, quantity: 1 }]);
-    await placeOrder(ctx, buyerToken, [{ goods_id: zeroGoods.id, quantity: 1 }]);
+    await placeOrder(ctx, buyerToken, [{ sku_id: offGoods.skuId, quantity: 1 }]);
+    await placeOrder(ctx, buyerToken, [{ sku_id: zeroGoods.skuId, quantity: 1 }]);
 
     const off = await call(ctx, 'POST', `/api/seller/goods/${offGoods.id}/off-shelf`, {}, {
       token: sellerToken,
@@ -72,7 +72,7 @@ test.describe.serial('06 服务端拦截', () => {
     expect(afterOff.status).toBe('OFF_SHELF');
     expect(afterOff.off_shelf_reason).toBe('MANUAL');
 
-    const zero = await call(ctx, 'PUT', `/api/seller/goods/${zeroGoods.id}/stock`, { stock: 0 }, {
+    const zero = await call(ctx, 'PUT', `/api/seller/goods/${zeroGoods.id}/skus/${zeroGoods.skuId}/stock`, { stock: 0 }, {
       token: sellerToken,
     });
     expect(zero.body.code, '有未完成订单也允许把库存改 0').toBe(0);
@@ -94,7 +94,7 @@ test.describe.serial('06 服务端拦截', () => {
     // 下单必须带地址，否则会先被 80004 拦，测不到 20019
     const addressId = await ensureAddress(ctx, buyerToken);
 
-    const cart = await call(ctx, 'POST', '/api/buyer/cart', { goods_id: goods.id }, {
+    const cart = await call(ctx, 'POST', '/api/buyer/cart', { sku_id: goods.skuId }, {
       token: buyerToken,
     });
     expect(cart.body.code, '已下架商品不能加购').toBe(70001);
@@ -103,7 +103,7 @@ test.describe.serial('06 服务端拦截', () => {
       ctx,
       'POST',
       '/api/buyer/orders',
-      { address_id: addressId, items: [{ goods_id: goods.id, quantity: 1 }] },
+      { address_id: addressId, items: [{ sku_id: goods.skuId, quantity: 1 }] },
       { token: buyerToken },
     );
     expect(order.body.code, '已下架商品不能下单').toBe(20019);
@@ -114,7 +114,7 @@ test.describe.serial('06 服务端拦截', () => {
       sellerToken,
       goodsFixture(uniqueName('拦截可加购'), l2Id, { stock: 2 }),
     );
-    const added = await call(ctx, 'POST', '/api/buyer/cart', { goods_id: saleGoods.id }, {
+    const added = await call(ctx, 'POST', '/api/buyer/cart', { sku_id: saleGoods.skuId }, {
       token: buyerToken,
     });
     expect(added.body.code, '在售商品应能加购（对照组）').toBe(0);

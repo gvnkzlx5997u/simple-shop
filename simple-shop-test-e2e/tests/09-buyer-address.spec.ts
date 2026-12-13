@@ -270,7 +270,7 @@ test.describe.serial('09 买家地址簿', () => {
     const snapshotBuyer = buyerFixture('snap');
     const snapshotToken = await newBuyer(ctx, snapshotBuyer);
     const address = await createAddress(ctx, snapshotToken, addressFixture(6));
-    const order = await placeOrder(ctx, snapshotToken, [{ goods_id: goods.id, quantity: 1 }]);
+    const order = await placeOrder(ctx, snapshotToken, [{ sku_id: goods.skuId, quantity: 1 }]);
 
     // 改地址再删掉，订单快照不应受影响
     await updateAddress(ctx, snapshotToken, address.id, {
@@ -291,7 +291,7 @@ test.describe.serial('09 买家地址簿', () => {
     const pickToken = await newBuyer(ctx, pickBuyer);
     const first = await createAddress(ctx, pickToken, addressFixture(7));
     const second = await createAddress(ctx, pickToken, addressFixture(8));
-    await addToCart(ctx, pickToken, goods.id);
+    await addToCart(ctx, pickToken, goods.skuId);
 
     await buyerLoginUi(page, pickBuyer.username, pickBuyer.password);
     await buyerOpenCart(page);

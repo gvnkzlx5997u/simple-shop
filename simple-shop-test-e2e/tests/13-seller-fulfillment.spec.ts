@@ -67,7 +67,7 @@ test.describe.serial('13 卖家发货与物流', () => {
   async function orderAt(
     buyerToken: string,
     stage: 'PAID' | 'CONFIRMED' | 'PREPARED',
-    items: Array<{ goods_id: string; quantity: number }>,
+    items: Array<{ sku_id: string; quantity: number }>,
   ): Promise<OrderRow> {
     const order = await placeOrder(ctx, buyerToken, items);
     await payOrder(ctx, buyerToken, order.order_id, 'WECHAT');
@@ -110,7 +110,7 @@ test.describe.serial('13 卖家发货与物流', () => {
   test('SF-01 发货必填校验：承运商与单号都空', async ({ page }) => {
     const buyer = buyerFixture('sf01');
     const token = await newBuyer(ctx, buyer);
-    const order = await orderAt(token, 'PREPARED', [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await orderAt(token, 'PREPARED', [{ sku_id: goodsA.skuId, quantity: 1 }]);
 
     await openOrder(page, order.order_id);
     await page.getByTestId('order-next').click();
@@ -136,7 +136,7 @@ test.describe.serial('13 卖家发货与物流', () => {
   test('SF-02 发货成功：预设承运商 + 两行单号（详情与列表）', async ({ page }) => {
     const buyer = buyerFixture('sf02');
     const token = await newBuyer(ctx, buyer);
-    const order = await orderAt(token, 'PREPARED', [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await orderAt(token, 'PREPARED', [{ sku_id: goodsA.skuId, quantity: 1 }]);
 
     await openOrder(page, order.order_id);
     await page.getByTestId('order-next').click();
@@ -169,7 +169,7 @@ test.describe.serial('13 卖家发货与物流', () => {
   test('SF-03 承运商选「其他」：空着报错、填了按原文存', async ({ page }) => {
     const buyer = buyerFixture('sf03');
     const token = await newBuyer(ctx, buyer);
-    const order = await orderAt(token, 'PREPARED', [{ goods_id: goodsB.id, quantity: 1 }]);
+    const order = await orderAt(token, 'PREPARED', [{ sku_id: goodsB.skuId, quantity: 1 }]);
 
     await openOrder(page, order.order_id);
     await page.getByTestId('order-next').click();
@@ -192,7 +192,7 @@ test.describe.serial('13 卖家发货与物流', () => {
     const buyer = buyerFixture('sf04');
     const token = await newBuyer(ctx, buyer);
     const order = await shippedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ], { carrier: '顺丰速运', tracking_no: 'OLD001', logistics_remark: '原备注' });
 
     await openOrder(page, order.order_id);
@@ -219,7 +219,7 @@ test.describe.serial('13 卖家发货与物流', () => {
     const buyer = buyerFixture('sf05');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
 
     await openOrder(page, order.order_id);
@@ -233,8 +233,8 @@ test.describe.serial('13 卖家发货与物流', () => {
   test('SF-06 未发货没有物流：详情提示 + 列表「未发货」', async ({ page }) => {
     const buyer = buyerFixture('sf06');
     const token = await newBuyer(ctx, buyer);
-    const paid = await orderAt(token, 'PAID', [{ goods_id: goodsA.id, quantity: 1 }]);
-    const confirmed = await orderAt(token, 'CONFIRMED', [{ goods_id: goodsB.id, quantity: 1 }]);
+    const paid = await orderAt(token, 'PAID', [{ sku_id: goodsA.skuId, quantity: 1 }]);
+    const confirmed = await orderAt(token, 'CONFIRMED', [{ sku_id: goodsB.skuId, quantity: 1 }]);
 
     await openOrder(page, paid.order_id);
     await expect(page.getByText('尚未发货，没有物流信息')).toBeVisible();
@@ -255,15 +255,15 @@ test.describe.serial('13 卖家发货与物流', () => {
     const token = await newBuyer(ctx, buyer);
 
     // ① 已支付后取消：退款 = 订单总额，售后数为 0
-    const canceled = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 2 }]);
+    const canceled = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 2 }]);
     await payOrder(ctx, token, canceled.order_id, 'ALIPAY');
     await advanceOrder(ctx, sellerToken, canceled.order_id, 'cancel');
 
     // ② 交易完成、3 个明细、其中两项各退一次
     const order2 = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
-      { goods_id: goodsB.id, quantity: 2 },
-      { goods_id: goodsC.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
+      { sku_id: goodsB.skuId, quantity: 2 },
+      { sku_id: goodsC.skuId, quantity: 1 },
     ]);
     const items = (await sellerOrderItems(ctx, sellerToken, order2.order_id)).items;
     for (const item of items.slice(0, 2)) {
@@ -276,7 +276,7 @@ test.describe.serial('13 卖家发货与物流', () => {
 
     // ③ 交易完成、无退款
     const order3 = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsC.id, quantity: 1 },
+      { sku_id: goodsC.skuId, quantity: 1 },
     ]);
 
     const canceledView = await sellerOrderDetail(ctx, sellerToken, canceled.order_id);
@@ -308,7 +308,7 @@ test.describe.serial('13 卖家发货与物流', () => {
     const buyer = buyerFixture('sf08');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const item = (await sellerOrderItems(ctx, sellerToken, order.order_id)).items[0]!;
     const applied = await applyAftersale(ctx, token, {

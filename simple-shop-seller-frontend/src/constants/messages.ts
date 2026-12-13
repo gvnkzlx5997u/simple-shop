@@ -28,6 +28,7 @@ export const M10 = {
   categoryL1Required: '请填写一级类别',
   categoryL2Required: '请选择二级类别',
   descriptionInvalid: '描述文本各块合计不超过 1000 个字符，不能包含 < >；媒体块须先上传',
+  descriptionRequired: '商品描述至少要写一段文字',
   imageInvalid: '仅支持 JPG／PNG，单张不超过 5MB',
   videoInvalid: '仅支持 MP4，单个不超过 20MB',
   mediaTypeInvalid: '仅支持 JPG／PNG 图片或 MP4 视频',
@@ -158,6 +159,10 @@ const API_CODE_MESSAGES: Partial<Record<number, string>> = {
   [ApiCode.MAIN_IMAGE_REQUIRED]: M10.mainImageRequired,
   [ApiCode.GOODS_NOT_ON_SALE]: '商品当前不在售，请刷新后重试',
   [ApiCode.GOODS_STATUS_MISMATCH]: '商品状态不允许该操作，请刷新后重试',
+  // v1.8.0 新增：属性与 SKU 是两类不同的错，分别给能落地的提示，不要合并成一句。
+  [ApiCode.GOODS_ATTRIBUTES_INVALID]: '商品属性不合法：最多 20 项，名称 ≤20 字、内容 ≤50 字，名称不能重复',
+  [ApiCode.GOODS_SKUS_INVALID]: '变体信息不合法：规格名 ≤20 字、规格值 ≤30 字且不含 < >，商家编码不能与其他商品重复',
+  [ApiCode.GOODS_SKU_NOT_FOUND]: '变体不存在或不属于该商品，请刷新后重试',
   [ApiCode.VIDEO_INVALID]: M10.videoInvalid,
   [ApiCode.MEDIA_INVALID]: '媒体文件无效或超出大小限制',
   [ApiCode.MEDIA_TYPE_NOT_ALLOWED]: '媒体类型与用途不符（商品图仅图片；描述媒体支持图片／视频）',

@@ -11,7 +11,7 @@ import type {
 /**
  * 买家售后。只能发起与查看，改状态（完成 / 取消）只在卖家端。
  *
- * 申请按 `order_item_id` 定位，不用 `goods_id`：同一商品可能出现在多个订单里。
+ * 申请按 `order_item_id` 定位，不用 `sku_id`：同一变体可能出现在多个订单里。
  */
 
 export function applyAftersale(payload: AftersaleApplyRequest): Promise<AftersaleAppliedData> {

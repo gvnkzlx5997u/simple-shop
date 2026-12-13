@@ -523,12 +523,15 @@ const quantityTotal = computed(() => items.value.reduce((sum, item) => sum + ite
               <tr v-for="item in items" :key="item.order_item_id">
                 <td>
                   <RouterLink
-                    :to="'/goods/' + item.goods_id"
+                    :to="'/goods/' + item.spu_id"
                     class="link link-hover font-medium"
                     :title="`查看商品：${item.goods_name}`"
                   >
                     {{ item.goods_name }}
                   </RouterLink>
+                  <span v-if="item.spec_text" class="ml-1 text-xs text-base-content/60">
+                    {{ item.spec_text }}
+                  </span>
                 </td>
                 <td class="text-right tabular-nums">{{ formatPrice(item.unit_price) }}</td>
                 <td class="text-right tabular-nums">{{ item.quantity }}</td>

@@ -9,15 +9,24 @@ import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import CategoryCascadeSelect from '../components/goods/CategoryCascadeSelect.vue'
 import DescriptionBlockEditor from '../components/goods/DescriptionBlockEditor.vue'
 import ImageFilePicker from '../components/goods/ImageFilePicker.vue'
+import SkuMatrixEditor from '../components/goods/SkuMatrixEditor.vue'
+import { emptyRow } from '../components/goods/skuMatrix'
+import type { SkuDraftRow } from '../components/goods/skuMatrix'
 import { countDescriptionText, createTextLine } from '../components/goods/descriptionEditor'
 import type { DescriptionEditorLine, PickedImage } from '../components/goods/descriptionEditor'
 import { usePublishFlow } from '../composables/usePublishFlow'
 import { M10 } from '../constants/messages'
 import { useToast } from '../composables/useToast'
 import {
+  ATTRIBUTE_KEY_MAX_CHARS,
+  ATTRIBUTE_VALUE_MAX_CHARS,
   DESCRIPTION_TOTAL_MAX_CHARS,
   GOODS_NAME_MAX_CHARS,
+  MAX_ATTRIBUTES,
+  MAX_SKUS_PER_GOODS,
+  validateAttributes,
   validatePublishForm,
+  validateSkuRows,
 } from '../validation/goods'
 import { countChars, hasAngleBracket } from '../validation/shared'
 
@@ -26,15 +35,21 @@ const toast = useToast()
 const { submitting, phase, uploadedCount, uploadTotal, attemptFailed, run } = usePublishFlow()
 
 const name = ref('')
-const price = ref('')
-const stock = ref<number | ''>(1)
 const categoryL1 = ref<string | null>(null)
 const categoryL2 = ref<string | null>(null)
 const mainImages = ref<PickedImage[]>([])
 const galleryImages = ref<PickedImage[]>([])
 const editorLines = ref<DescriptionEditorLine[]>([createTextLine()])
+/** 变体行：没有任何规格维度时就是一行「默认规格」。 */
+const skuRows = ref<SkuDraftRow[]>([emptyRow()])
+/** 款级属性（材质、保温时长……）：描述这款的共性，不分变体。 */
+const attributeRows = ref<{ key: string; value: string }[]>([])
 
-const errors = ref<{ name?: string; price?: string; stock?: string; category?: string }>({})
+const errors = ref<{ name?: string; category?: string }>({})
+/** 变体行的校验错误，单独放一份，避免和款级字段互相覆盖。 */
+const skuError = ref('')
+/** 属性行的校验错误，同上。 */
+const attrError = ref('')
 const confirmOpen = ref(false)
 
 /** 校验通过后暂存的发布基干,确认弹窗后使用。 */
@@ -50,12 +65,14 @@ let allowLeave = false
 const isDirty = computed(
   () =>
     name.value.trim() !== '' ||
-    price.value.trim() !== '' ||
-    stock.value !== 1 ||
     categoryL1.value !== null ||
     mainImages.value.length > 0 ||
     galleryImages.value.length > 0 ||
-    editorLines.value.some((line) => line.kind === 'media' || line.content.trim() !== ''),
+    editorLines.value.some((line) => line.kind === 'media' || line.content.trim() !== '') ||
+    skuRows.value.some(
+      (row) => row.specs.length > 0 || row.price.trim() !== '' || row.sku_code.trim() !== '',
+    ) ||
+    attributeRows.value.some((row) => row.key.trim() !== '' || row.value.trim() !== ''),
 )
 
 onBeforeRouteLeave((to) => {
@@ -110,20 +127,62 @@ const submitLabel = computed(() => {
   return attemptFailed.value ? '重试发布' : '发布商品'
 })
 
+/** 属性行只增删不重排：顺序就是发布后的展示顺序（后端按数组顺序存）。 */
+function addAttribute(): void {
+  if (attributeRows.value.length >= MAX_ATTRIBUTES) {
+    return
+  }
+  attributeRows.value = [...attributeRows.value, { key: '', value: '' }]
+  attrError.value = ''
+}
+
+function removeAttribute(index: number): void {
+  attributeRows.value = attributeRows.value.filter((_, i) => i !== index)
+  attrError.value = ''
+}
+
 function onSubmit(): void {
   const result = validatePublishForm({
     name: name.value,
-    price: price.value,
-    stock: stock.value,
     categoryL1: categoryL1.value,
     categoryL2: categoryL2.value,
   })
   errors.value = result.errors
+  skuError.value = ''
+  attrError.value = ''
   if (!result.values) {
     return
   }
 
+  // 变体逐行校验：查到第一个错就停下，让卖家一处一处改，不要一次抛一堆。
+  if (skuRows.value.length === 0) {
+    skuError.value = '至少需要一个变体'
+    return
+  }
+  if (skuRows.value.length > MAX_SKUS_PER_GOODS) {
+    skuError.value = `一款最多 ${MAX_SKUS_PER_GOODS} 个变体`
+    return
+  }
+  const skuResult = validateSkuRows(skuRows.value)
+  if (!skuResult.values) {
+    const first = skuResult.errors[0]!
+    skuError.value = `第 ${first.index + 1} 行：${first.message}`
+    return
+  }
+
+  // 属性可选；填了就必须成对、不重名，否则后端回 20028 且不指位置。
+  const attrResult = validateAttributes(attributeRows.value)
+  if (!attrResult.values) {
+    attrError.value = attrResult.error ?? '商品属性不合法'
+    return
+  }
+
   // 描述与图片的快速预检(结构性的最终校验在上传回填 URL 后进行)。
+  // 后端要求至少有一个文本块，先在前端拦住，别让卖家点了确认才被打回。
+  if (countDescriptionText(editorLines.value) === 0) {
+    toast.error(M10.descriptionRequired)
+    return
+  }
   if (countDescriptionText(editorLines.value) > DESCRIPTION_TOTAL_MAX_CHARS) {
     toast.error(M10.descriptionInvalid)
     return
@@ -139,9 +198,9 @@ function onSubmit(): void {
 
   pendingPayload.value = {
     name: result.values.name,
-    price: result.values.price,
-    stock: result.values.stock,
     category_id: result.values.categoryId,
+    skus: skuResult.values,
+    ...(attrResult.values.length > 0 ? { attributes: attrResult.values } : {}),
   }
   confirmOpen.value = true
 }
@@ -202,36 +261,6 @@ async function doPublish(): Promise<void> {
         </div>
       </fieldset>
 
-      <div class="grid gap-4 sm:grid-cols-2">
-        <fieldset class="fieldset">
-          <legend class="fieldset-legend text-xs">价格（元）</legend>
-          <input
-            id="goods-price"
-            v-model="price"
-            class="input w-full"
-            type="text"
-            inputmode="decimal"
-            placeholder="0.00 ~ 999999.99"
-            :disabled="submitting"
-          />
-          <p v-if="errors.price" class="mt-1 text-xs text-error">{{ errors.price }}</p>
-        </fieldset>
-
-        <fieldset class="fieldset">
-          <legend class="fieldset-legend text-xs">库存（件）</legend>
-          <input
-            id="goods-stock"
-            v-model.number="stock"
-            class="input w-full"
-            type="number"
-            min="1"
-            step="1"
-            :disabled="submitting"
-          />
-          <p v-if="errors.stock" class="mt-1 text-xs text-error">{{ errors.stock }}</p>
-        </fieldset>
-      </div>
-
       <fieldset class="fieldset">
         <legend class="fieldset-legend text-xs">所属类别</legend>
         <CategoryCascadeSelect
@@ -240,6 +269,67 @@ async function doPublish(): Promise<void> {
           :disabled="submitting"
         />
         <p v-if="errors.category" class="mt-1 text-xs text-error">{{ errors.category }}</p>
+      </fieldset>
+
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend text-xs">规格与变体</legend>
+        <SkuMatrixEditor v-model="skuRows" :disabled="submitting" :max-skus="MAX_SKUS_PER_GOODS" />
+        <p v-if="skuError" class="mt-1 text-xs text-error" data-testid="publish-sku-error">
+          {{ skuError }}
+        </p>
+      </fieldset>
+
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend text-xs">商品属性（可选）</legend>
+        <div class="flex flex-col gap-2">
+          <div
+            v-for="(attribute, index) in attributeRows"
+            :key="index"
+            class="flex flex-wrap items-center gap-2"
+            data-testid="attr-row"
+          >
+            <input
+              v-model="attribute.key"
+              class="input input-sm w-32"
+              type="text"
+              placeholder="如 材质"
+              :maxlength="ATTRIBUTE_KEY_MAX_CHARS"
+              :disabled="submitting"
+              data-testid="attr-key"
+            />
+            <input
+              v-model="attribute.value"
+              class="input input-sm w-56"
+              type="text"
+              placeholder="如 316 不锈钢"
+              :maxlength="ATTRIBUTE_VALUE_MAX_CHARS"
+              :disabled="submitting"
+              data-testid="attr-value"
+            />
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost text-error"
+              :disabled="submitting"
+              data-testid="attr-remove"
+              @click="removeAttribute(index)"
+            >
+              删除
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline self-start"
+            :disabled="submitting || attributeRows.length >= MAX_ATTRIBUTES"
+            data-testid="attr-add"
+            @click="addAttribute"
+          >
+            添加属性
+          </button>
+        </div>
+        <p class="mt-1 text-xs text-base-content/60">
+          写材质、保温时长这类整款通用的信息，不填也能发布；最多 {{ MAX_ATTRIBUTES }} 项。
+        </p>
+        <p v-if="attrError" class="mt-1 text-xs text-error" data-testid="attr-error">{{ attrError }}</p>
       </fieldset>
 
       <ImageFilePicker
