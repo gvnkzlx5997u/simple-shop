@@ -158,7 +158,7 @@ class OrderStateMachineTest {
     private static Order orderIn(OrderStatus status) {
         Order order = Order.place("SO-TEST", "BUYER-1",
                 new ReceiverSnapshot("张三", "13800000000", "北京市朝阳区某路 1 号"),
-                List.of(new OrderLine("G1", "测试商品", new BigDecimal("1.00"), 1)));
+                List.of(new OrderLine("G1", "测试商品", "", new BigDecimal("1.00"), 1)));
         switch (status) {
             case PENDING_PAYMENT -> {
             }

@@ -17,7 +17,7 @@ import com.simpleshop.aftersale.enums.AftersaleStatus;
 import com.simpleshop.aftersale.service.BuyerAftersaleService;
 import com.simpleshop.aftersale.service.SellerAftersaleService;
 import com.simpleshop.common.api.BusinessException;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.testing.ConcurrencyTestBase;
 
@@ -39,7 +39,7 @@ class AftersaleConcurrencyTest extends ConcurrencyTestBase {
     @DisplayName("同一订单项两笔售后同时完成退款：只有一笔成功，退款金额只落一次")
     void concurrentRefundsOnSameItemSucceedOnce() throws Exception {
         BuyerAccount buyer = createBuyer();
-        Goods goods = publishedGoods(5);
+        GoodsSpu goods = publishedGoods(5);
         Order order = completedOrder(buyer, goods);
         String itemId = orderItems.findByOrder_IdOrderByGoodsNameAscIdAsc(order.getId())
                 .get(0)
@@ -59,7 +59,7 @@ class AftersaleConcurrencyTest extends ConcurrencyTestBase {
                 .isEqualTo(1);
     }
 
-    private Order completedOrder(BuyerAccount buyer, Goods goods) {
+    private Order completedOrder(BuyerAccount buyer, GoodsSpu goods) {
         Order shipped = shippedOrder(buyer, goods, 1);
         buyerOrders.confirmReceipt(buyer.getId(), shipped.getId());
         return orders.findById(shipped.getId()).orElseThrow();

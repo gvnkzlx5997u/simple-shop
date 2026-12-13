@@ -19,6 +19,9 @@ class SellerCustomerApiTest extends ApiTestBase {
     @Test
     @DisplayName("客户列表分页返回交易所需字段")
     void listsCustomersWithRequiredFields() throws Exception {
+        // 总数按「基线 + 本次创建」断言，不假设 V7 种子账号在不在：共享测试库里的种子可能
+        // 已被别的用例清掉，绝对数字会让结果取决于执行顺序。种子的存在性由 MigrationTest 在全新库上断言。
+        long baseline = buyerAccounts.count();
         createBuyer();
         BuyerAccount located = buyerAccounts.saveAndFlush(BuyerAccount.register(
                 unique("buyer-"), PasswordHasher.hash("Other@1234"), "13911112222"));
@@ -34,15 +37,14 @@ class SellerCustomerApiTest extends ApiTestBase {
                 .andReturn();
 
         JsonNode data = dataOf(firstPage);
-        // 只数本用例创建的 3 个买家：测试库的清理会清空买家表，V7 种子账号可能已被删掉。
-        // 种子存在性由 MigrationTest 在全新库上断言，这里不依赖它。
-        assertThat(data.path("total").asLong()).isEqualTo(3);
+        assertThat(data.path("total").asLong()).isEqualTo(baseline + 3);
         assertThat(data.path("items")).hasSize(2);
-        JsonNode item = data.path("items").get(0);
-        assertThat(item.has("id")).isTrue();
-        assertThat(item.path("username").asText()).startsWith("buyer-");
-        assertThat(item.path("phone").asText()).isNotEmpty();
-        assertThat(item.path("create_at").asText()).endsWith("Z");
+        data.path("items").forEach(item -> {
+            assertThat(item.has("id")).isTrue();
+            assertThat(item.path("username").asText()).isNotEmpty();
+            assertThat(item.path("phone").asText()).isNotEmpty();
+            assertThat(item.path("create_at").asText()).endsWith("Z");
+        });
 
         MvcResult secondPage = mockMvc.perform(get("/api/seller/customers")
                         .header("Authorization", token)
@@ -50,6 +52,7 @@ class SellerCustomerApiTest extends ApiTestBase {
                         .queryParam("page_size", "2"))
                 .andExpect(status().isOk())
                 .andReturn();
+        // 不假设新买家一定落在第一页：种子账号与用例买家的创建时间可能同秒，排序只保证稳定。
         String usernames = data.path("items").toString()
                 + dataOf(secondPage).path("items").toString();
         assertThat(usernames)
@@ -60,6 +63,7 @@ class SellerCustomerApiTest extends ApiTestBase {
     @Test
     @DisplayName("客户列表不提供搜索或筛选参数")
     void ignoresUnsupportedFilters() throws Exception {
+        long baseline = buyerAccounts.count();
         createBuyer();
 
         MvcResult result = mockMvc.perform(get("/api/seller/customers")
@@ -68,8 +72,8 @@ class SellerCustomerApiTest extends ApiTestBase {
                 .andExpect(status().isOk())
                 .andReturn();
 
-        // 1 = 本用例创建的买家；筛选参数不生效，只验证总数。同上，不依赖 V7 种子账号。
-        assertThat(dataOf(result).path("total").asLong()).isEqualTo(1);
+        // 筛选参数不生效：总数只比基线多 1。同理，不对种子账号做存在性假设。
+        assertThat(dataOf(result).path("total").asLong()).isEqualTo(baseline + 1);
     }
 
     @Test

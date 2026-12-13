@@ -19,7 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.simpleshop.category.entity.CategoryL2;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.entity.GoodsImage;
 import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.testing.ApiTestBase;
@@ -36,12 +36,12 @@ class CartApiTest extends ApiTestBase {
     @DisplayName("游客与卖家令牌都不能访问购物车")
     void rejectsGuestAndSeller() throws Exception {
         CategoryL2 category = createCategory();
-        Goods goods = createGoods(category);
+        GoodsSpu goods = createGoods(category);
 
         assertApiStatusAndCode(
                 mockMvc.perform(post("/api/buyer/cart")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_id", goods.getId())))).andReturn(),
+                        .content(json(Map.of("sku_id", goods.getId())))).andReturn(),
                 401, 10002);
         assertApiStatusAndCode(
                 mockMvc.perform(get("/api/buyer/cart")).andReturn(), 401, 10002);
@@ -57,14 +57,14 @@ class CartApiTest extends ApiTestBase {
     @DisplayName("加购在售商品后列表返回完整展示字段")
     void addsOnSaleGoods() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         assertApiCode(addToCart(token, goods.getId()), 0);
 
         JsonNode items = cartItems(token);
         assertThat(items).hasSize(1);
         JsonNode item = items.get(0);
-        assertThat(item.path("goods_id").asText()).isEqualTo(goods.getId());
+        assertThat(item.path("sku_id").asText()).isEqualTo(goods.getId());
         assertThat(item.path("name").asText()).isEqualTo(goods.getName());
         assertThat(item.path("price").decimalValue()).isEqualByComparingTo("99.99");
         assertThat(item.path("stock").asInt()).isEqualTo(3);
@@ -79,7 +79,7 @@ class CartApiTest extends ApiTestBase {
     @DisplayName("在售但库存为 0：仍可加购，列表中仍可选中")
     void onSaleButOutOfStockIsStillSelectable() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         setStock(goods, 0);
         flushAndClear();
 
@@ -96,7 +96,7 @@ class CartApiTest extends ApiTestBase {
     @DisplayName("重复加购只有一行，不新增也不改加购时间")
     void repeatedAddIsIdempotent() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         assertApiCode(addToCart(token, goods.getId()), 0);
         String firstAddedAt = cartItems(token).get(0).path("added_at").asText();
@@ -111,7 +111,7 @@ class CartApiTest extends ApiTestBase {
     @DisplayName("加购已下架商品返回 70001，加购不存在的商品返回 404")
     void rejectsOffShelfAndMissingGoods() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         offShelf(goods, OffShelfReason.MANUAL);
 
         assertApiCode(addToCart(token, goods.getId()), 70001);
@@ -120,9 +120,9 @@ class CartApiTest extends ApiTestBase {
                 mockMvc.perform(post("/api/buyer/cart")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_id", "  "))))
+                        .content(json(Map.of("sku_id", "  "))))
                         .andReturn(),
-                "goods_id");
+                "sku_id");
     }
 
     @Test
@@ -135,20 +135,20 @@ class CartApiTest extends ApiTestBase {
     @DisplayName("商品下架后行保留但不可选中，复售后自动恢复可选")
     void offShelfRowStaysAndSelectableFollowsStatus() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addToCart(token, goods.getId()), 0);
 
         offShelf(goods, OffShelfReason.STOCK_ZERO);
         flushAndClear();
 
         JsonNode item = cartItems(token).get(0);
-        assertThat(item.path("goods_id").asText()).isEqualTo(goods.getId());
+        assertThat(item.path("sku_id").asText()).isEqualTo(goods.getId());
         assertThat(item.path("status").asText()).isEqualTo("OFF_SHELF");
         assertThat(item.path("off_shelf_reason").asText()).isEqualTo("STOCK_ZERO");
         assertThat(item.path("selectable").asBoolean()).isFalse();
 
         goods.backOnSale();
-        goodsRepository.saveAndFlush(goods);
+        goodsSpus.saveAndFlush(goods);
         flushAndClear();
 
         assertThat(cartItems(token).get(0).path("selectable").asBoolean()).isTrue();
@@ -159,29 +159,29 @@ class CartApiTest extends ApiTestBase {
     void listsNewestFirst() throws Exception {
         String token = buyerToken();
         CategoryL2 category = createCategory();
-        Goods first = createGoods(category);
-        Goods second = createGoods(category);
+        GoodsSpu first = createGoods(category);
+        GoodsSpu second = createGoods(category);
 
         assertApiCode(addToCart(token, first.getId()), 0);
         assertApiCode(addToCart(token, second.getId()), 0);
         // 同一秒内两次插入的 create_at 相同，排序会退化到随机 id 上；把先加购的显式推到两分钟前，
         // 才能稳定测出「按加购时间倒序」而不是碰运气。
         jdbcTemplate.update(
-                "update simpleshop_cart_item set create_at = ? where fk_goods_id = ?",
+                "update simpleshop_cart_item set create_at = ? where fk_sku_id = ?",
                 LocalDateTime.now(ZoneOffset.UTC).minusMinutes(2).truncatedTo(ChronoUnit.SECONDS),
                 first.getId());
 
         JsonNode items = cartItems(token);
         assertThat(items).hasSize(2);
-        assertThat(items.get(0).path("goods_id").asText()).isEqualTo(second.getId());
-        assertThat(items.get(1).path("goods_id").asText()).isEqualTo(first.getId());
+        assertThat(items.get(0).path("sku_id").asText()).isEqualTo(second.getId());
+        assertThat(items.get(1).path("sku_id").asText()).isEqualTo(first.getId());
     }
 
     @Test
     @DisplayName("移除后行消失，重复移除仍返回成功")
     void removeIsIdempotent() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addToCart(token, goods.getId()), 0);
 
         assertApiCode(removeFromCart(token, goods.getId()), 0);
@@ -194,7 +194,7 @@ class CartApiTest extends ApiTestBase {
     void cartIsIsolatedPerBuyer() throws Exception {
         String first = buyerToken();
         String second = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         assertApiCode(addToCart(first, goods.getId()), 0);
 
@@ -206,10 +206,10 @@ class CartApiTest extends ApiTestBase {
     @DisplayName("列表返回主图与当前库存，没有主图时为 null")
     void showsMainImageAndCurrentStock() throws Exception {
         String token = buyerToken();
-        Goods withImage = createGoods(createCategory());
+        GoodsSpu withImage = createGoods(createCategory());
         goodsImages.saveAndFlush(GoodsImage.add(withImage, "/media/goods/main.jpg", true, 1));
         goodsImages.saveAndFlush(GoodsImage.add(withImage, "/media/goods/gallery.jpg", false, 2));
-        Goods withoutImage = createGoods(createCategory());
+        GoodsSpu withoutImage = createGoods(createCategory());
         setStock(withImage, 7);
 
         assertApiCode(addToCart(token, withImage.getId()), 0);
@@ -217,7 +217,7 @@ class CartApiTest extends ApiTestBase {
 
         Map<String, JsonNode> byGoods = new HashMap<>();
         for (JsonNode item : cartItems(token)) {
-            byGoods.put(item.path("goods_id").asText(), item);
+            byGoods.put(item.path("sku_id").asText(), item);
         }
         assertThat(byGoods.get(withImage.getId()).path("main_image_url").asText())
                 .isEqualTo("/media/goods/main.jpg");
@@ -230,7 +230,7 @@ class CartApiTest extends ApiTestBase {
     void otherBuyerCannotRemoveMyRow() throws Exception {
         String mine = buyerToken();
         String other = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addToCart(mine, goods.getId()), 0);
 
         assertApiCode(removeFromCart(other, goods.getId()), 0);
@@ -248,7 +248,7 @@ class CartApiTest extends ApiTestBase {
         return mockMvc.perform(post("/api/buyer/cart")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_id", goodsId))))
+                        .content(json(Map.of("sku_id", goodsId))))
                 .andReturn();
     }
 

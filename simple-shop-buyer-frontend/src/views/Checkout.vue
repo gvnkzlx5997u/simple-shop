@@ -142,8 +142,11 @@ onMounted(loadAll)
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in lines" :key="row.goods_id">
-                <td class="text-left">{{ row.name }}</td>
+              <tr v-for="row in lines" :key="row.sku_id">
+                <td class="text-left">
+                  {{ row.name }}
+                  <span v-if="row.spec_text" class="muted text-xs">{{ row.spec_text }}</span>
+                </td>
                 <td class="text-right whitespace-nowrap">¥{{ formatMoney(row.price) }}</td>
                 <td class="text-right">{{ row.quantity }}</td>
                 <td class="text-right whitespace-nowrap">¥{{ formatMoney(row.price * row.quantity) }}</td>

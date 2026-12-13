@@ -70,7 +70,7 @@ test.describe.serial('12 卖家售后', () => {
     const buyer = buyerFixture('sa');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goods.id, quantity },
+      { sku_id: goods.skuId, quantity },
     ]);
     const item = (await sellerOrderItems(ctx, sellerToken, order.order_id)).items[0]!;
     const aftersale = await applyAftersale(ctx, token, {
@@ -194,7 +194,7 @@ test.describe.serial('12 卖家售后', () => {
     const buyer = buyerFixture('sa04');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const item = (await sellerOrderItems(ctx, sellerToken, order.order_id)).items[0]!;
     const imageUrl = await uploadAftersaleImage(ctx, token, pngFile('sa04.png'));
@@ -331,7 +331,7 @@ test.describe.serial('12 卖家售后', () => {
     const buyer = buyerFixture('sa09');
     const token = await newBuyer(ctx, buyer);
     const order = await completedOrderViaApi(ctx, sellerToken, token, [
-      { goods_id: goodsA.id, quantity: 1 },
+      { sku_id: goodsA.skuId, quantity: 1 },
     ]);
     const item = (await sellerOrderItems(ctx, sellerToken, order.order_id)).items[0]!;
 

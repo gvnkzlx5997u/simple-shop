@@ -37,7 +37,7 @@ public class BuyerOrderQueryServiceImpl implements BuyerOrderQueryService {
             String buyerId, String status, Integer page, Integer pageSize) {
         PageQuery pageQuery = support.pageQuery(page, pageSize);
         Page<Order> result =
-                orders.search(support.status(status), buyerId, null, pageQuery.pageable());
+                orders.search(support.status(status), buyerId, pageQuery.pageable());
         return support.pageResponse(result, pageQuery);
     }
 

@@ -14,10 +14,10 @@ import org.hibernate.type.SqlTypes;
 import com.simpleshop.common.time.DatabaseTimeProvider;
 
 /**
- * 购物车行：只存「买家 + 商品 + 加购时间」。
+ * 购物车行：只存「买家 + SKU + 加购时间」。
  *
  * <p>数量与勾选由前端 localStorage 维护，不落库；行没有状态，是否可选中由商品状态在读取时派生。
- * 「买家 + 商品」唯一由数据库唯一键保证，重复加购不新增行。
+ * 「买家 + SKU」唯一由数据库唯一键保证，重复加购不新增行；同款不同规格是两行。
  */
 @Entity
 @Table(name = "simpleshop_cart_item")
@@ -30,8 +30,8 @@ public class CartItem {
     @Column(name = "fk_buyer_id", nullable = false, length = 50)
     private String buyerId;
 
-    @Column(name = "fk_goods_id", nullable = false, length = 50)
-    private String goodsId;
+    @Column(name = "fk_sku_id", nullable = false, length = 50)
+    private String skuId;
 
     @Column(name = "create_at", nullable = false)
     @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
@@ -61,8 +61,8 @@ public class CartItem {
         return buyerId;
     }
 
-    public String getGoodsId() {
-        return goodsId;
+    public String getSkuId() {
+        return skuId;
     }
 
     public LocalDateTime getCreateAt() {

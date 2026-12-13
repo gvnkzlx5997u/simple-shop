@@ -167,7 +167,7 @@ class AddressApiTest extends ApiTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "address_id", "AD-NOT-EXISTS",
-                                "items", List.of(Map.of("goods_id", goodsId, "quantity", 1))))))
+                                "items", List.of(Map.of("sku_id", goodsId, "quantity", 1))))))
                 .andReturn();
 
         assertApiCode(result, 80004);

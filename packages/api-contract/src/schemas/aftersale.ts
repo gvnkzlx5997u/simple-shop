@@ -9,6 +9,8 @@ export const aftersaleData = z.object({
   order_no: z.string(),
   order_item_id: z.string(),
   goods_name: z.string(),
+  /** 下单时的规格快照，取自订单项；历史售后单为 null。 */
+  spec_text: z.string().nullable(),
   title: z.string(),
   status: aftersaleStatus,
   result: aftersaleResult.nullable(),

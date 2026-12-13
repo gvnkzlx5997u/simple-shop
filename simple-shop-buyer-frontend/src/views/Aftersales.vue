@@ -108,7 +108,7 @@ onMounted(() => {
           </div>
           <p class="text-sm">{{ item.title }}</p>
           <p class="muted mt-0.5 text-xs">
-            {{ item.goods_name }} · 订单 {{ item.order_no }} · 申请于 {{ formatTime(item.create_at) }}
+            {{ item.goods_name }}<template v-if="item.spec_text"> · {{ item.spec_text }}</template> · 订单 {{ item.order_no }} · 申请于 {{ formatTime(item.create_at) }}
           </p>
         </RouterLink>
       </div>

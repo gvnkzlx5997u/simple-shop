@@ -1,0 +1,90 @@
+# v1.8.0 起的持续集成：PR、main 推送与版本 tag 都跑后端与 Web 两条检查。
+# E2E 要重建数据库并起三端，保持手动执行：
+#   pnpm --filter simple-shop-test-e2e test
+# 本地等价命令：后端 mvn -Plocal-mysql clean verify；
+# Web 依次跑 typecheck、test:contract、test:unit、build。
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: '123456'
+          # 测试从宿主（runner）连映射出来的 3306，必须允许 root 远程登录。
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: simple_shop_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h127.0.0.1 -uroot -p123456"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: simple-shop-backend/pom.xml
+      - name: Verify
+        working-directory: simple-shop-backend
+        env:
+          TEST_DB_URL: "jdbc:mysql://127.0.0.1:3306/simple_shop_test?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&connectionTimeZone=UTC&rewriteBatchedStatements=true&createDatabaseIfNotExist=true"
+          TEST_DB_USERNAME: root
+          TEST_DB_PASSWORD: '123456'
+        run: mvn -B -ntp -Plocal-mysql clean verify
+      - name: Upload surefire reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: simple-shop-backend/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 7
+
+  web:
+    name: web typecheck, contract, unit, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # 与根 package.json 的 packageManager 保持同步。
+          version: 12.26.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Contract tests
+        run: pnpm run test:contract
+      - name: Unit tests
+        run: pnpm run test:unit
+      - name: Build
+        run: pnpm run build

@@ -68,11 +68,14 @@ public class SellerGoodsController {
         return ApiResponse.ok(queryService.detail(id));
     }
 
-    @PutMapping("/{id}/stock")
-    @Operation(summary = "修改库存；在售改 0 触发库存耗尽下架，库存耗尽下架改大于 0 自动上架；手动下架后库存只读")
+    @PutMapping("/{id}/skus/{skuId}/stock")
+    @Operation(summary = "按变体改库存；某变体改 0 只让其不可售，全部为 0 才触发款下架；"
+            + "库存耗尽下架的款任一变体补货即自动上架；手动下架后库存只读")
     public ApiResponse<GoodsDetailData> updateStock(
-            @PathVariable String id, @Valid @RequestBody GoodsStockRequest request) {
-        return ApiResponse.ok(goodsService.updateStock(id, request.stock()));
+            @PathVariable String id,
+            @PathVariable String skuId,
+            @Valid @RequestBody GoodsStockRequest request) {
+        return ApiResponse.ok(goodsService.updateStock(id, skuId, request.stock()));
     }
 
     @PostMapping("/{id}/off-shelf")

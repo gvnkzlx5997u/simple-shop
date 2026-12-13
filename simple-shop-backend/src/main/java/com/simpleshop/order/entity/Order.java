@@ -182,9 +182,9 @@ public class Order {
         Set<String> seen = new HashSet<>();
         for (OrderLine line : lines) {
             OrderItem item = OrderItem.snapshot(order, line);
-            if (!seen.add(item.getGoodsId())) {
+            if (!seen.add(item.getSkuId())) {
                 throw new IllegalArgumentException(
-                        "duplicate goods in one order: " + item.getGoodsId());
+                        "duplicate sku in one order: " + item.getSkuId());
             }
             order.items.add(item);
             order.totalAmount = order.totalAmount.add(

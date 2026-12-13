@@ -1,5 +1,6 @@
 package com.simpleshop.goods.service;
 
+import java.util.List;
 import java.util.Locale;
 
 import org.springframework.stereotype.Component;
@@ -45,12 +46,23 @@ public class GoodsQuerySupport {
         }
     }
 
-    public String keyword(String raw) {
+    /**
+     * 关键字：整体长度沿用 50 字上限，切词后最多 8 个词，每个词按归一化后的形态匹配。
+     * 规则错误（词太长/词太多）按参数错误拒绝，不静默截断——静默截断会让用户以为搜过了。
+     */
+    public List<String> terms(String raw) {
         String value = TextRules.trimToNull(raw);
-        if (value != null && TextRules.charCount(value) > MAX_KEYWORD_LENGTH) {
+        if (value == null) {
+            return List.of();
+        }
+        if (TextRules.charCount(value) > MAX_KEYWORD_LENGTH) {
             throw new BusinessException(ErrorCode.PARAM_INVALID);
         }
-        return value;
+        try {
+            return SearchTextNormalizer.terms(value);
+        } catch (IllegalArgumentException invalid) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID);
+        }
     }
 
     /**

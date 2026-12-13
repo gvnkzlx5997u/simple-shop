@@ -49,6 +49,10 @@ public enum ErrorCode {
     GOODS_NOT_ON_SALE(20019, "goods is not on sale", HttpStatus.OK),
     /** 20020 原为「有未完成订单禁止下架/改 0」，阶段四删除该规则后停用，码位不复用。 */
     GOODS_STATUS_MISMATCH(20023, "goods status does not allow this operation", HttpStatus.OK),
+    /** 20024 空缺：视频/媒体类错误占用 20025–20027，新增商品码从 20028 起，不复用停用码位。 */
+    GOODS_ATTRIBUTES_INVALID(20028, "goods attributes are invalid", HttpStatus.OK),
+    GOODS_SKUS_INVALID(20029, "goods variants are invalid", HttpStatus.OK),
+    GOODS_SKU_NOT_FOUND(20030, "goods variant not found", HttpStatus.NOT_FOUND),
     VIDEO_INVALID(20025, "video is invalid or too large", HttpStatus.OK),
     MEDIA_INVALID(20026, "media is invalid or too large", HttpStatus.OK),
     MEDIA_TYPE_NOT_ALLOWED(20027, "media type is not allowed for this purpose", HttpStatus.OK),

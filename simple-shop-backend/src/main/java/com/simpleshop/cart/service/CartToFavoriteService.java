@@ -3,7 +3,7 @@ package com.simpleshop.cart.service;
 import java.util.Collection;
 
 /**
- * 购物车 → 收藏的整批搬运。
+ * 购物车 → 收藏的整批搬运。购物车与收藏同粒度（SKU），一一对应搬运。
  */
 public interface CartToFavoriteService {
 
@@ -12,5 +12,5 @@ public interface CartToFavoriteService {
      *
      * @return 实际从购物车删除的行数
      */
-    int moveToFavorites(String buyerId, Collection<String> goodsIds);
+    int moveToFavorites(String buyerId, Collection<String> skuIds);
 }

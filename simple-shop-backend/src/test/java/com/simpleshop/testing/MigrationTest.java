@@ -26,16 +26,17 @@ import com.simpleshop.cart.entity.CartItem;
 import com.simpleshop.category.entity.CategoryL1;
 import com.simpleshop.category.entity.CategoryL2;
 import com.simpleshop.favorite.entity.Favorite;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSku;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.entity.GoodsContentBlock;
 import com.simpleshop.goods.entity.GoodsImage;
-import com.simpleshop.inventory.entity.GoodsStock;
+import com.simpleshop.inventory.entity.SkuStock;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.entity.OrderItem;
 import com.simpleshop.payment.entity.PaymentRefund;
 
 /**
- * 空库迁移验证：在一次性 MySQL 里跑 V1→V6，再用 Hibernate 的 validate 校验实体与表结构。
+ * 空库迁移验证：在一次性 MySQL 里跑 V1→V8，再用 Hibernate 的 validate 校验实体与表结构。
  *
  * <p>默认在 Testcontainers 容器里执行；{@code -Plocal-mysql} 时在本机 MySQL 上创建
  * 一个随机命名的临时库，验证完立即删除，不碰 {@code simple_shop} / {@code simple_shop_test}。
@@ -44,8 +45,8 @@ class MigrationTest {
 
     private static final List<Class<?>> ENTITIES = List.of(
             CategoryL1.class, CategoryL2.class,
-            Goods.class, GoodsImage.class, GoodsContentBlock.class,
-            GoodsStock.class,
+            GoodsSpu.class, GoodsSku.class, GoodsImage.class, GoodsContentBlock.class,
+            SkuStock.class,
             SellerAccount.class, BuyerAccount.class,
             Order.class, OrderItem.class,
             CartItem.class, Favorite.class,
@@ -108,7 +109,7 @@ class MigrationTest {
                 .load();
         flyway.migrate();
 
-        assertThat(flyway.info().applied()).hasSize(7);
+        assertThat(flyway.info().applied()).hasSize(8);
         assertSchema(url, user, password);
         validateWithHibernate(url, user, password);
     }
@@ -119,7 +120,7 @@ class MigrationTest {
             assertThat(count(statement,
                     "select count(*) from information_schema.tables "
                             + "where table_schema = database() and table_name like 'simpleshop_%'"))
-                    .isEqualTo(23);
+                    .isEqualTo(24);
             assertThat(count(statement,
                     "select count(*) from information_schema.tables "
                             + "where table_schema = database() and table_name in ("
@@ -140,9 +141,9 @@ class MigrationTest {
                     .isEqualTo(4);
             assertThat(count(statement,
                     "select count(*) from information_schema.columns "
-                            + "where table_schema = database() and table_name = 'simpleshop_goods' "
-                            + "and column_name in ('off_shelf_reason', 'off_shelf_at')"))
-                    .isEqualTo(2);
+                            + "where table_schema = database() and table_name = 'simpleshop_goods_spu' "
+                            + "and column_name in ('off_shelf_reason', 'off_shelf_at', 'description_text', 'attributes', 'search_text')"))
+                    .isEqualTo(5);
             assertThat(count(statement,
                     "select count(*) from information_schema.columns "
                             + "where table_schema = database() and table_name = 'simpleshop_order' "
@@ -213,7 +214,42 @@ class MigrationTest {
                     .isEqualTo(1);
             assertThat(count(statement,
                     "select count(*) from flyway_schema_history where success = 1"))
-                    .isEqualTo(7);
+                    .isEqualTo(8);
+            // V8：商品两级化。款表、变体表、SKU 价格与规格、订单项规格快照。
+            assertThat(count(statement,
+                    "select count(*) from information_schema.tables "
+                            + "where table_schema = database() and table_name in ("
+                            + "'simpleshop_goods_spu', 'simpleshop_goods_sku')"))
+                    .isEqualTo(2);
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() and table_name = 'simpleshop_goods_sku' "
+                            + "and column_name in ('price', 'specs', 'spec_text', 'sku_code', 'image_url', 'sort_no')"))
+                    .isEqualTo(6);
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() and table_name = 'simpleshop_goods_spu' "
+                            + "and column_name = 'price'"))
+                    .isZero();
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() and table_name = 'simpleshop_order_item' "
+                            + "and column_name in ('fk_sku_id', 'sku_spec')"))
+                    .isEqualTo(2);
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() and table_name in ("
+                            + "'simpleshop_goods_stock', 'simpleshop_cart_item', "
+                            + "'simpleshop_favorite', 'simpleshop_agent_cart_item', "
+                            + "'simpleshop_checkout_session_item') "
+                            + "and column_name = 'fk_sku_id'"))
+                    .isEqualTo(5);
+            assertThat(count(statement,
+                    "select count(*) from information_schema.columns "
+                            + "where table_schema = database() and table_name in ("
+                            + "'simpleshop_goods_image', 'simpleshop_goods_content_block') "
+                            + "and column_name = 'fk_spu_id'"))
+                    .isEqualTo(2);
         }
     }
 

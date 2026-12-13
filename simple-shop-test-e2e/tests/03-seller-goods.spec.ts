@@ -19,6 +19,9 @@ import { buyerFixture, goodsFixture, uniqueName } from '../helpers/data';
 import { SELLER_URL } from '../helpers/config';
 import {
   confirmDialog,
+  editFirstSkuStock,
+  fillFirstSkuRow,
+  fillGoodsDescription,
   openSellerGoods,
   sellerGoodsCard,
   sellerLoginUi,
@@ -36,7 +39,8 @@ import {
  *  - 库存耗尽 / 已售下架的商品，库存改回 >0 保存即自动上架；
  *  - 阶段四起：有未完成订单也能手动下架、也能把库存清零（20020 已停用）。
  *
- * 阶段二的三条已删除：T03-04「重新上架」、T03-10「缺 confirm → 20028」（接口与码位都已下线），
+ * 阶段二的三条已删除：T03-04「重新上架」、T03-10「缺 confirm → 20028」（当时那个校验接口已删；
+ * 20028 在 v1.8.0 另作「款级属性不合法」，见 14-sku 的 SKU-13），
  * 以及「下架后不进历史」（历史页已删除，改由「已下架 + 原因」筛选承担）。
  */
 test.describe('03 卖家商品与库存', () => {
@@ -68,8 +72,9 @@ test.describe('03 卖家商品与库存', () => {
 
     // 卖家端表单是 fieldset/legend 结构，legend 不给 input 起名，用 id 定位
     await page.locator('#goods-name').fill(name);
-    await page.locator('#goods-price').fill('123.45');
-    await page.locator('#goods-stock').fill('4');
+    // 1.8 起价格与库存挂在变体上：不填规格时表格只有一行「默认规格」
+    await fillFirstSkuRow(page, '123.45', '4');
+    await fillGoodsDescription(page, 'E2E 自动创建的商品描述');
 
     // 类别树是异步拉的：先等选项出现再选，否则 selectOption 会抢跑
     const l1Select = page.getByLabel('请选择一级类别');
@@ -94,16 +99,12 @@ test.describe('03 卖家商品与库存', () => {
     await openSellerGoods(page, name);
 
     // 改 0 → 已下架 + 库存耗尽
-    await page.getByRole('button', { name: '修改库存' }).click();
-    await page.locator('.goods__stock-input').fill('0');
-    await page.getByRole('button', { name: '保存' }).click();
+    await editFirstSkuStock(page, '0');
     await expect(statusTags(page).filter({ hasText: '已下架' })).toBeVisible();
     await expect(statusTags(page).filter({ hasText: '库存耗尽' })).toBeVisible();
 
     // 改回 5 → 在售，且原因清空
-    await page.getByRole('button', { name: '修改库存' }).click();
-    await page.locator('.goods__stock-input').fill('5');
-    await page.getByRole('button', { name: '保存' }).click();
+    await editFirstSkuStock(page, '5');
     await expect(statusTags(page).filter({ hasText: '在售' })).toBeVisible();
     await expect(statusTags(page).filter({ hasText: '库存耗尽' })).toHaveCount(0);
 
@@ -127,7 +128,7 @@ test.describe('03 卖家商品与库存', () => {
     await expect(statusTags(page).filter({ hasText: '已下架' })).toBeVisible();
     await expect(statusTags(page).filter({ hasText: '手动下架' })).toBeVisible();
     // 终态：库存不可改，但没有重新上架入口，类别仍可改挂
-    await expect(page.getByRole('button', { name: '修改库存' })).toHaveCount(0);
+    await expect(page.getByTestId('sku-stock-edit')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '重新上架' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '改挂类别' })).toBeVisible();
     await expect(page.getByText('手动下架为终态：库存不可再修改，类别仍可改挂')).toBeVisible();
@@ -149,7 +150,7 @@ test.describe('03 卖家商品与库存', () => {
     const goods = await publishGoods(ctx, sellerToken, goodsFixture(name, l2Id, { stock: 5 }));
     const buyerToken = await newBuyer(ctx, buyerFixture('t0314'));
     // 待支付也是「未完成订单」：阶段四起不再阻断下架
-    await placeOrder(ctx, buyerToken, [{ goods_id: goods.id, quantity: 1 }]);
+    await placeOrder(ctx, buyerToken, [{ sku_id: goods.skuId, quantity: 1 }]);
 
     await sellerLoginUi(page);
     await sellerSearchGoods(page, name);
@@ -171,15 +172,13 @@ test.describe('03 卖家商品与库存', () => {
     const name = uniqueName('有单清零');
     const goods = await publishGoods(ctx, sellerToken, goodsFixture(name, l2Id, { stock: 5 }));
     const buyerToken = await newBuyer(ctx, buyerFixture('t0315'));
-    await placeOrder(ctx, buyerToken, [{ goods_id: goods.id, quantity: 2 }]);
+    await placeOrder(ctx, buyerToken, [{ sku_id: goods.skuId, quantity: 2 }]);
 
     await sellerLoginUi(page);
     await sellerSearchGoods(page, name);
     await openSellerGoods(page, name);
 
-    await page.getByRole('button', { name: '修改库存' }).click();
-    await page.locator('.goods__stock-input').fill('0');
-    await page.getByRole('button', { name: '保存' }).click();
+    await editFirstSkuStock(page, '0');
 
     await expect(statusTags(page).filter({ hasText: '已下架' })).toBeVisible();
     await expect(statusTags(page).filter({ hasText: '库存耗尽' })).toBeVisible();
@@ -204,7 +203,7 @@ test.describe('03 卖家商品与库存', () => {
       sellerToken,
       goodsFixture(uniqueName('负数'), l2Id, { stock: 2 }),
     );
-    const result = await call(ctx, 'PUT', `/api/seller/goods/${goods.id}/stock`, { stock: -1 }, {
+    const result = await call(ctx, 'PUT', `/api/seller/goods/${goods.id}/skus/${goods.skuId}/stock`, { stock: -1 }, {
       token: sellerToken,
     });
     // 负数在 DTO 的 @Min(0) 就被拦下，走的是参数错误而不是业务码
@@ -217,7 +216,7 @@ test.describe('03 卖家商品与库存', () => {
     const zeroName = uniqueName('筛缺货');
     await publishGoods(ctx, sellerToken, goodsFixture(saleName, l2Id, { stock: 3 }));
     const zero = await publishGoods(ctx, sellerToken, goodsFixture(zeroName, l2Id, { stock: 3 }));
-    await updateStock(ctx, sellerToken, zero.id, 0);
+    await updateStock(ctx, sellerToken, zero, 0);
 
     await sellerLoginUi(page);
     // 状态与原因是同一个下拉（拆开容易选出后端会拒的组合）
@@ -282,7 +281,7 @@ test.describe('03 卖家商品与库存', () => {
     await offShelf(ctx, sellerToken, goods.id);
 
     // 终态商品库存只读：界面上没有入口，绕过前端直接调也会被拒
-    const stockResult = await call(ctx, 'PUT', `/api/seller/goods/${goods.id}/stock`, { stock: 5 }, {
+    const stockResult = await call(ctx, 'PUT', `/api/seller/goods/${goods.id}/skus/${goods.skuId}/stock`, { stock: 5 }, {
       token: sellerToken,
     });
     expect(stockResult.body.code, '手动下架后不能改库存').toBe(20023);
@@ -299,7 +298,7 @@ test.describe('03 卖家商品与库存', () => {
   test('T03-13 状态+原因筛选项写进 URL，刷新后仍是同一个视图', async ({ page }) => {
     const zeroName = uniqueName('筛URL');
     const zero = await publishGoods(ctx, sellerToken, goodsFixture(zeroName, l2Id, { stock: 2 }));
-    await updateStock(ctx, sellerToken, zero.id, 0);
+    await updateStock(ctx, sellerToken, zero, 0);
 
     await sellerLoginUi(page);
     await page.goto(`${SELLER_URL}/`);

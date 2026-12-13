@@ -107,7 +107,7 @@ export async function buyerOpenGoods(page: Page, name: string) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-/** 买家端搜索（placeholder 里写着「名称或描述」，但后端只匹配名称）。 */
+/** 买家端搜索：关键词匹配款级检索列（名称、描述、属性、变体规格）。 */
 export async function buyerSearch(page: Page, keyword: string) {
   await page.getByPlaceholder('搜索商品名称或描述').fill(keyword);
   await page.getByRole('button', { name: '搜索' }).click();
@@ -249,4 +249,32 @@ export async function buyerPayOnPage(page: Page, channelLabel: string) {
 export async function buyerConfirmReceiptOnPage(page: Page) {
   await page.getByRole('button', { name: '确认收货', exact: true }).click();
   await page.getByTestId('order-confirm-receipt').click();
+}
+
+/**
+ * 发布页填首个变体的价格与初始库存。
+ *
+ * 1.8 起价格与库存挂在变体上：不填规格时表格里只有一行「默认规格」，填它就等于发布单变体商品。
+ */
+export async function fillFirstSkuRow(page: Page, price: string, stock: string) {
+  await page.getByTestId('sku-row-price').first().fill(price);
+  await page.getByTestId('sku-row-stock').first().fill(stock);
+}
+
+/** 发布页填一段商品描述（后端要求至少一个文本块）。 */
+export async function fillGoodsDescription(page: Page, text: string) {
+  await page.locator('.desc-editor__text').fill(text);
+}
+
+/** 商品详情里改首个变体的库存并保存；等保存请求回来再返回，后面查接口才不会读到旧值。 */
+export async function editFirstSkuStock(page: Page, value: string) {
+  await page.getByTestId('sku-stock-edit').first().click();
+  await page.getByTestId('sku-stock-input').fill(value);
+  const [resp] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().includes('/skus/') && r.url().endsWith('/stock') && r.request().method() === 'PUT',
+    ),
+    page.getByTestId('sku-stock-save').first().click(),
+  ]);
+  expect(resp.ok()).toBeTruthy();
 }

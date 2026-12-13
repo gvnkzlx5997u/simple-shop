@@ -1,7 +1,7 @@
 /**
  * 购物车本地状态：数量与勾选。
  *
- * 为什么在前端：后端购物车表只有「买家 + 商品 + 加购时间」，没有数量列（阶段三契约），
+ * 为什么在前端：后端购物车表只有「买家 + 变体 + 加购时间」，没有数量列，
  * 所以数量与勾选只能存在浏览器里，并且**按买家隔离**——
  * 换账号不能串数据，退出登录要清掉。
  *
@@ -15,7 +15,12 @@ export interface CartLocalEntry {
   checked: boolean
 }
 
-/** 键为 goods_id。 */
+/**
+ * 键为 sku_id。
+ *
+ * 老键（迁移前的商品 id）不用迁移：旧商品拆出的单变体 SKU 继承了原商品 id，
+ * 所以浏览器里已有的记录恰好就是新键本身。
+ */
 export type CartLocalState = Record<string, CartLocalEntry>
 
 const PREFIX = 'simple-shop.buyer.cart.'
@@ -33,11 +38,11 @@ export function loadCartLocal(username: string): CartLocalState {
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return {}
     const out: CartLocalState = {}
-    for (const [goodsId, entry] of Object.entries(parsed as Record<string, unknown>)) {
+    for (const [skuId, entry] of Object.entries(parsed as Record<string, unknown>)) {
       const e = entry as Partial<CartLocalEntry> | null
       if (!e || typeof e !== 'object') continue
       const quantity = Number(e.quantity)
-      out[goodsId] = {
+      out[skuId] = {
         // 数量下限 1，上限交给页面按库存再夹一次（本地状态不知道库存）。
         quantity: Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 1,
         checked: e.checked !== false,

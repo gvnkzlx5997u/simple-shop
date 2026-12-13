@@ -60,14 +60,14 @@ test.describe.serial('02b 买家购物车与收藏', () => {
   async function clearCart(): Promise<void> {
     const cart = await listCart(ctx, buyerToken);
     for (const row of cart.items) {
-      await removeFromCart(ctx, buyerToken, row.goods_id);
+      await removeFromCart(ctx, buyerToken, row.sku_id);
     }
   }
 
   async function clearFavorites(): Promise<void> {
     const favorites = await listFavorites(ctx, buyerToken);
     for (const row of favorites.items) {
-      await removeFavorite(ctx, buyerToken, row.goods_id);
+      await removeFavorite(ctx, buyerToken, row.sku_id);
     }
   }
 
@@ -136,8 +136,8 @@ test.describe.serial('02b 买家购物车与收藏', () => {
 
   test('T02b-03 改数量：小计与合计跟着变，超库存夹到上限', async ({ page }) => {
     await clearCart();
-    await addToCart(ctx, buyerToken, main.id);
-    await addToCart(ctx, buyerToken, second.id);
+    await addToCart(ctx, buyerToken, main.skuId);
+    await addToCart(ctx, buyerToken, second.skuId);
     // 下单必须带地址；helper 会给该买家建一条默认地址并缓存
     await ensureAddress(ctx, buyerToken);
 
@@ -177,7 +177,7 @@ test.describe.serial('02b 买家购物车与收藏', () => {
     await expect(buyerCartTotal(page)).toHaveText('¥25.00');
 
     const cart = await listCart(ctx, buyerToken);
-    expect(cart.items.map((row) => row.goods_id)).toEqual([main.id]);
+    expect(cart.items.map((row) => row.sku_id)).toEqual([main.skuId]);
   });
 
   test('T02b-05 数量与勾选不落库：换一个浏览器上下文登录同账号 → 回默认', async ({
@@ -211,7 +211,7 @@ test.describe.serial('02b 买家购物车与收藏', () => {
 
   test('T02b-06 已下架商品：留在购物车但置灰、不可勾选、不能结算', async ({ page }) => {
     await clearCart();
-    await addToCart(ctx, buyerToken, cartInvalid.id);
+    await addToCart(ctx, buyerToken, cartInvalid.skuId);
 
     // 卖家下架后再打开发购物车
     await offShelf(ctx, sellerToken, cartInvalid.id);
@@ -222,14 +222,14 @@ test.describe.serial('02b 买家购物车与收藏', () => {
     await expect(row, '行仍在，但带 disabled 类').toHaveClass(/disabled/);
     await expect(row.getByTestId('cart-check')).toBeDisabled();
     await expect(row).toContainText('已下架');
-    await expect(page.getByTestId('warn-bar')).toContainText('已下架或缺货');
+    await expect(page.getByTestId('warn-bar')).toContainText('已下架，已取消勾选');
     await expect(page.getByRole('button', { name: '去结算' })).toBeDisabled();
   });
 
   test('T02b-07 勾选两件去结算：生成 1 笔订单，明细 2 行，回购物车见空态', async ({ page }) => {
     await clearCart();
-    await addToCart(ctx, buyerToken, main.id);
-    await addToCart(ctx, buyerToken, second.id);
+    await addToCart(ctx, buyerToken, main.skuId);
+    await addToCart(ctx, buyerToken, second.skuId);
     // 下单必须带地址；helper 会给该买家建一条默认地址并缓存
     await ensureAddress(ctx, buyerToken);
 
@@ -284,7 +284,7 @@ test.describe.serial('02b 买家购物车与收藏', () => {
   });
 
   test('T02b-09 收藏里的已下架商品：标注「已下架」且点不进详情', async ({ page }) => {
-    await addFavorite(ctx, buyerToken, favInvalid.id);
+    await addFavorite(ctx, buyerToken, favInvalid.skuId);
     await offShelf(ctx, sellerToken, favInvalid.id);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
@@ -302,8 +302,8 @@ test.describe.serial('02b 买家购物车与收藏', () => {
   test('T02b-10 购物车勾选两件转收藏：购物车少两行、收藏多两件', async ({ page }) => {
     await clearCart();
     await clearFavorites();
-    await addToCart(ctx, buyerToken, main.id);
-    await addToCart(ctx, buyerToken, second.id);
+    await addToCart(ctx, buyerToken, main.skuId);
+    await addToCart(ctx, buyerToken, second.skuId);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await buyerOpenCart(page);
@@ -314,7 +314,7 @@ test.describe.serial('02b 买家购物车与收藏', () => {
     await expect(page.getByTestId('cart-row')).toHaveCount(0);
 
     const favorites = await listFavorites(ctx, buyerToken);
-    expect(favorites.items.map((row) => row.goods_id).sort()).toEqual([main.id, second.id].sort());
+    expect(favorites.items.map((row) => row.sku_id).sort()).toEqual([main.skuId, second.skuId].sort());
 
     await buyerOpenFavorites(page);
     await expect(buyerFavoriteCard(page, main.name)).toHaveCount(1);
@@ -344,8 +344,8 @@ test.describe.serial('02b 买家购物车与收藏', () => {
 
   test('T02b-13 取消勾选 / 勾回 / 全选：合计与已选件数联动', async ({ page }) => {
     await clearCart();
-    await addToCart(ctx, buyerToken, main.id);
-    await addToCart(ctx, buyerToken, second.id);
+    await addToCart(ctx, buyerToken, main.skuId);
+    await addToCart(ctx, buyerToken, second.skuId);
     // 下单必须带地址；helper 会给该买家建一条默认地址并缓存
     await ensureAddress(ctx, buyerToken);
 
@@ -366,8 +366,8 @@ test.describe.serial('02b 买家购物车与收藏', () => {
 
   test('T02b-14 刷新后数量与勾选保持（localStorage 持久化）', async ({ page }) => {
     await clearCart();
-    await addToCart(ctx, buyerToken, main.id);
-    await addToCart(ctx, buyerToken, second.id);
+    await addToCart(ctx, buyerToken, main.skuId);
+    await addToCart(ctx, buyerToken, second.skuId);
     // 下单必须带地址；helper 会给该买家建一条默认地址并缓存
     await ensureAddress(ctx, buyerToken);
 
@@ -391,8 +391,8 @@ test.describe.serial('02b 买家购物车与收藏', () => {
       goodsFixture(uniqueName('下单瞬间下架'), l2Id, { stock: 3, price: '8.00' }),
     );
     await clearCart();
-    await addToCart(ctx, buyerToken, main.id);
-    await addToCart(ctx, buyerToken, stale.id);
+    await addToCart(ctx, buyerToken, main.skuId);
+    await addToCart(ctx, buyerToken, stale.skuId);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await buyerOpenCart(page);
@@ -424,7 +424,7 @@ test.describe.serial('02b 买家购物车与收藏', () => {
       goodsFixture(uniqueName('下单瞬间缺货'), l2Id, { stock: 5, price: '9.00' }),
     );
     await clearCart();
-    await addToCart(ctx, buyerToken, short.id);
+    await addToCart(ctx, buyerToken, short.skuId);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await buyerOpenCart(page);
@@ -435,7 +435,7 @@ test.describe.serial('02b 买家购物车与收藏', () => {
     // 停在结算页时卖家把库存改到 1 → 提交 3 件被 20015 拒
     await page.getByRole('button', { name: '去结算' }).click();
     await expect(page).toHaveURL(/\/checkout$/);
-    await updateStock(ctx, sellerToken, short.id, 1);
+    await updateStock(ctx, sellerToken, short, 1);
     await page.getByTestId('checkout-submit').click();
     await expect(page.getByText('库存不足，请回购物车调整数量')).toBeVisible();
 

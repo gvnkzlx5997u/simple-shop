@@ -13,10 +13,10 @@ import jakarta.persistence.Table;
 import com.simpleshop.common.id.Ids;
 
 /**
- * 订单项。只承载商品引用、下单快照与数量，没有状态：
+ * 订单项。只承载 SKU 引用、下单快照与数量，没有状态：
  * 明细的有效性由整单状态派生，本期没有部分发货、部分取消或部分完成。
  *
- * <p>商品名与单价是下单时快照，商品后续改名、改价、下架都不回写这里。
+ * <p>款名、规格与单价是下单时快照，商品后续改名、改价、下架都不回写这里。
  */
 @Entity
 @Table(name = "simpleshop_order_item")
@@ -30,12 +30,16 @@ public class OrderItem {
     @JoinColumn(name = "fk_order_id", nullable = false)
     private Order order;
 
-    /** 商品 ID。商品行永不物理删除，引用长期有效，因此不引入级联删除。 */
-    @Column(name = "fk_goods_id", nullable = false, length = 50)
-    private String goodsId;
+    /** SKU ID。变体行永不物理删除，引用长期有效，因此不引入级联删除。 */
+    @Column(name = "fk_sku_id", nullable = false, length = 50)
+    private String skuId;
 
     @Column(name = "goods_name", nullable = false, length = 50)
     private String goodsName;
+
+    /** 规格快照；迁移前的历史订单为空。 */
+    @Column(name = "sku_spec", length = 255)
+    private String skuSpec;
 
     @Column(name = "unit_price", nullable = false, precision = 8, scale = 2)
     private BigDecimal unitPrice;
@@ -50,7 +54,7 @@ public class OrderItem {
         if (line == null) {
             throw new IllegalArgumentException("order line is required");
         }
-        String goodsId = requireText(line.goodsId(), "goods id");
+        String skuId = requireText(line.skuId(), "sku id");
         String goodsName = requireText(line.goodsName(), "goods name");
         BigDecimal unitPrice = requirePrice(line.unitPrice());
         if (line.quantity() < 1) {
@@ -60,8 +64,11 @@ public class OrderItem {
         OrderItem item = new OrderItem();
         item.id = Ids.next("OI");
         item.order = order;
-        item.goodsId = goodsId;
+        item.skuId = skuId;
         item.goodsName = goodsName;
+        item.skuSpec = line.specText() == null || line.specText().isBlank()
+                ? null
+                : line.specText();
         item.unitPrice = unitPrice;
         item.quantity = line.quantity();
         return item;
@@ -94,12 +101,16 @@ public class OrderItem {
         return order;
     }
 
-    public String getGoodsId() {
-        return goodsId;
+    public String getSkuId() {
+        return skuId;
     }
 
     public String getGoodsName() {
         return goodsName;
+    }
+
+    public String getSkuSpec() {
+        return skuSpec;
     }
 
     public BigDecimal getUnitPrice() {

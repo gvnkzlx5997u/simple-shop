@@ -166,6 +166,11 @@
                     <!-- -Duser.timezone=UTC 与应用入口钉定的时区一致，兜底未来漏标注
                          @JdbcTypeCode 的新字段；值级与结构级门禁见 StorageTimeZoneTest。 -->
                     <argLine>-javaagent:${net.bytebuddy:byte-buddy-agent:jar} -Duser.timezone=UTC</argLine>
+                    <!-- 每个测试类的 stdout / 日志写进 target/surefire-reports/*-output.txt，
+                         控制台只留结果与失败摘要；排查时再打开对应文件。 -->
+                    <redirectTestOutputToFile>true</redirectTestOutputToFile>
+                    <!-- 失败堆栈只留测试框架相关的帧，去掉 JDK 反射与启动器噪声。 -->
+                    <trimStackTrace>true</trimStackTrace>
                     <systemPropertyVariables>
                         <simple-shop.test.database>${simple-shop.test.database}</simple-shop.test.database>
                     </systemPropertyVariables>

@@ -5,10 +5,10 @@ import { formatMoney, formatTime } from '../../utils/format'
 defineProps<{ row: CartRow }>()
 
 const emit = defineEmits<{
-  quantity: [goodsId: string, value: number]
-  step: [goodsId: string, delta: number]
-  toggle: [goodsId: string, checked: boolean]
-  remove: [goodsId: string]
+  quantity: [skuId: string, value: number]
+  step: [skuId: string, delta: number]
+  toggle: [skuId: string, checked: boolean]
+  remove: [skuId: string]
 }>()
 
 function stockText(row: CartRow): string {
@@ -19,7 +19,7 @@ function stockText(row: CartRow): string {
 
 /** 数量输入用 change 而不是 input：避免每敲一个数字就夹一次，还没输完就被改掉。 */
 function onQuantity(row: CartRow, event: Event): void {
-  emit('quantity', row.goods_id, Number((event.target as HTMLInputElement).value))
+  emit('quantity', row.sku_id, Number((event.target as HTMLInputElement).value))
 }
 </script>
 
@@ -34,7 +34,7 @@ function onQuantity(row: CartRow, event: Event): void {
       type="checkbox"
       :checked="row.checked"
       :disabled="!row.checkable"
-      @change="emit('toggle', row.goods_id, ($event.target as HTMLInputElement).checked)"
+      @change="emit('toggle', row.sku_id, ($event.target as HTMLInputElement).checked)"
     />
 
     <img
@@ -51,9 +51,10 @@ function onQuantity(row: CartRow, event: Event): void {
     </div>
 
     <div class="info min-w-0">
+      <!-- 链接回到款详情，不是变体：详情页只认 SPU id，规格由买家重新选。 -->
       <RouterLink
         v-if="row.selectable"
-        :to="'/goods/' + row.goods_id"
+        :to="'/goods/' + row.spu_id"
         :class="['name block truncate', row.checkable ? 'text-base-content' : 'text-base-content/60']"
       >
         {{ row.name }}
@@ -64,6 +65,10 @@ function onQuantity(row: CartRow, event: Event): void {
       >
         {{ row.name }}
       </span>
+
+      <div v-if="row.spec_text" class="spec mt-0.5 truncate text-xs text-base-content/60">
+        {{ row.spec_text }}
+      </div>
 
       <div class="mt-0.5 flex items-center gap-2.5">
         <span :class="['font-semibold', row.checkable ? 'text-error' : 'text-base-content/60']">
@@ -82,7 +87,7 @@ function onQuantity(row: CartRow, event: Event): void {
       <button
         class="btn btn-outline btn-xs btn-square"
         :disabled="!row.checkable || row.quantity <= 1"
-        @click="emit('step', row.goods_id, -1)"
+        @click="emit('step', row.sku_id, -1)"
       >
         −
       </button>
@@ -99,7 +104,7 @@ function onQuantity(row: CartRow, event: Event): void {
       <button
         class="btn btn-outline btn-xs btn-square"
         :disabled="!row.checkable || row.quantity >= (row.stock > 0 ? row.stock : 1)"
-        @click="emit('step', row.goods_id, 1)"
+        @click="emit('step', row.sku_id, 1)"
       >
         +
       </button>
@@ -109,7 +114,7 @@ function onQuantity(row: CartRow, event: Event): void {
       ¥{{ formatMoney(row.price * row.quantity) }}
     </div>
 
-    <button class="remove btn btn-ghost btn-xs" data-testid="cart-remove" @click="emit('remove', row.goods_id)">
+    <button class="remove btn btn-ghost btn-xs" data-testid="cart-remove" @click="emit('remove', row.sku_id)">
       移除
     </button>
   </div>

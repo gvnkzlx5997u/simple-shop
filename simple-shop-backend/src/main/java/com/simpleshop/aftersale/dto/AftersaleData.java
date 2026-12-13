@@ -19,6 +19,7 @@ public record AftersaleData(
         @JsonProperty("order_no") String orderNo,
         @JsonProperty("order_item_id") String orderItemId,
         @JsonProperty("goods_name") String goodsName,
+        @JsonProperty("spec_text") String specText,
         @JsonProperty("title") String title,
         @JsonProperty("status") AftersaleStatus status,
         @JsonProperty("result") AftersaleResult result,

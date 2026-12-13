@@ -5,7 +5,7 @@ import { ApiCode, ENDPOINTS, ERROR_HTTP_STATUS } from '../src'
 describe('endpoints', () => {
   it('50 条路径互不重复且都是根路径', () => {
     const paths = Object.values(ENDPOINTS).map((value) =>
-      typeof value === 'function' ? value('ID') : value,
+      typeof value === 'function' ? value('ID', 'SKU') : value,
     )
     expect(paths).toHaveLength(50)
     expect(new Set(paths).size).toBe(50)
@@ -16,15 +16,17 @@ describe('endpoints', () => {
 
   it('带参构造器会编码参数', () => {
     expect(ENDPOINTS.buyerOrder('A 1')).toBe('/api/buyer/orders/A%201')
-    expect(ENDPOINTS.sellerGoodsStock('G/1')).toBe('/api/seller/goods/G%2F1/stock')
+    expect(ENDPOINTS.sellerGoodsSkuStock('G/1', 'S/1')).toBe(
+      '/api/seller/goods/G%2F1/skus/S%2F1/stock',
+    )
   })
 })
 
 describe('codes', () => {
-  it('58 个码位唯一，且每个都有 HTTP 状态', () => {
+  it('61 个码位唯一，且每个都有 HTTP 状态', () => {
     const values = Object.values(ApiCode)
-    expect(values).toHaveLength(58)
-    expect(new Set(values).size).toBe(58)
+    expect(values).toHaveLength(61)
+    expect(new Set(values).size).toBe(61)
     for (const value of values) {
       expect(ERROR_HTTP_STATUS[value]).toBeTypeOf('number')
     }

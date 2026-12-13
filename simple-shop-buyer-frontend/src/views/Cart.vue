@@ -15,28 +15,29 @@ const movingFav = ref(false)
 const notice = ref('')
 const actionError = ref('')
 
-/** 可结算的行数与件数分开算：3 件商品各 2 个，是 3 行、6 件。 */
+/** 可结算的行数与件数分开算：3 行各 2 个，是 3 行、6 件。 */
 const checkedLineCount = computed(() => cart.checkedRows.length)
 
-function onQuantity(goodsId: string, value: number): void {
-  cart.setQuantity(goodsId, value)
+function onQuantity(skuId: string, value: number): void {
+  cart.setQuantity(skuId, value)
 }
 
-function onStep(goodsId: string, delta: number): void {
-  const row = cart.rows.find((r) => r.goods_id === goodsId)
-  if (row) cart.setQuantity(goodsId, row.quantity + delta)
+function onStep(skuId: string, delta: number): void {
+  const row = cart.rows.find((r) => r.sku_id === skuId)
+  if (row) cart.setQuantity(skuId, row.quantity + delta)
 }
 
-function onToggle(goodsId: string, checked: boolean): void {
-  cart.toggleChecked(goodsId, checked)
+function onToggle(skuId: string, checked: boolean): void {
+  cart.toggleChecked(skuId, checked)
 }
 
-async function onRemove(goodsId: string): Promise<void> {
-  const name = cart.rows.find((r) => r.goods_id === goodsId)?.name ?? ''
+async function onRemove(skuId: string): Promise<void> {
+  const row = cart.rows.find((r) => r.sku_id === skuId)
+  const name = row ? row.name + (row.spec_text ? `（${row.spec_text}）` : '') : ''
   actionError.value = ''
   notice.value = ''
   try {
-    await cart.remove(goodsId)
+    await cart.remove(skuId)
     notice.value = '已从购物车移除《' + name + '》'
   } catch (err) {
     actionError.value = describeError(err)
@@ -99,7 +100,7 @@ onMounted(() => {
 
     <template v-else>
       <p v-if="cart.invalidRows.length" class="warn-bar alert alert-warning alert-soft" data-testid="warn-bar">
-        有 {{ cart.invalidRows.length }} 件商品已下架或缺货，已取消勾选，无法下单。可以移除或稍后再看。
+        有 {{ cart.invalidRows.length }} 项商品已下架，已取消勾选，无法下单。可以移除或稍后再看。
       </p>
 
       <div class="panel overflow-hidden p-0">
@@ -113,12 +114,12 @@ onMounted(() => {
             />
             <span>全选</span>
           </label>
-          <span class="muted text-xs">共 {{ cart.rows.length }} 件商品</span>
+          <span class="muted text-xs">共 {{ cart.rows.length }} 项</span>
         </div>
 
         <CartRow
           v-for="row in cart.rows"
-          :key="row.goods_id"
+          :key="row.sku_id"
           :row="row"
           @quantity="onQuantity"
           @step="onStep"

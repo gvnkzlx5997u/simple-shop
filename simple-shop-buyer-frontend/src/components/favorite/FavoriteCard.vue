@@ -22,7 +22,8 @@ const emit = defineEmits<{
     ]"
     data-testid="fav-card"
   >
-    <RouterLink v-if="item.detail_available" :to="'/goods/' + item.goods_id">
+    <!-- 收藏的是变体，详情页却只认款 id：用 spu_id 跳过去，规格由买家在详情页重新选。 -->
+    <RouterLink v-if="item.detail_available" :to="'/goods/' + item.spu_id">
       <img
         v-if="item.main_image_url"
         :src="item.main_image_url"
@@ -54,7 +55,7 @@ const emit = defineEmits<{
     <div class="flex flex-col gap-1 p-3">
       <RouterLink
         v-if="item.detail_available"
-        :to="'/goods/' + item.goods_id"
+        :to="'/goods/' + item.spu_id"
         class="name truncate text-base-content"
       >
         {{ item.name }}
@@ -67,6 +68,10 @@ const emit = defineEmits<{
       >
         {{ item.name }}
       </span>
+
+      <div v-if="item.spec_text" class="spec truncate text-xs text-base-content/60">
+        {{ item.spec_text }}
+      </div>
 
       <div class="flex items-center gap-2">
         <span class="font-semibold text-error">¥{{ formatMoney(item.price) }}</span>

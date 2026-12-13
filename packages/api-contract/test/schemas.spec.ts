@@ -43,8 +43,10 @@ describe('web schemas', () => {
     const goods = {
       id: 'G1',
       name: '商品',
-      price: 10,
+      price_min: 10,
+      price_max: 12,
       stock: 1,
+      sku_count: 2,
       status: 'ON_SALE',
       off_shelf_reason: null,
       off_shelf_at: null,
@@ -56,8 +58,10 @@ describe('web schemas', () => {
     expect(goodsSummaryData.safeParse(goods).success).toBe(true)
     expect(
       cartItemData.safeParse({
-        goods_id: 'G1',
+        sku_id: 'S1',
+        spu_id: 'G1',
         name: '商品',
+        spec_text: '黑 / 500ml',
         price: 10,
         stock: 1,
         status: 'ON_SALE',

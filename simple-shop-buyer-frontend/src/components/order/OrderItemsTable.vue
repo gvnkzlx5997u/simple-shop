@@ -28,7 +28,13 @@ const emit = defineEmits<{ apply: [orderItemId: string] }>()
       </thead>
       <tbody>
         <tr v-for="item in items" :key="item.order_item_id">
-          <td class="text-left">{{ item.goods_name }}</td>
+          <td class="text-left">
+            {{ item.goods_name }}
+            <!-- 同款不同规格是两行，只显示款名会让两行看起来一模一样。 -->
+            <span v-if="item.spec_text" class="spec ml-1 text-xs text-base-content/60">
+              {{ item.spec_text }}
+            </span>
+          </td>
           <td class="text-right whitespace-nowrap">¥{{ formatMoney(item.unit_price) }}</td>
           <td class="text-right">{{ item.quantity }}</td>
           <td class="text-right whitespace-nowrap">¥{{ formatMoney(item.amount) }}</td>

@@ -15,7 +15,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.util.ContentCachingRequestWrapper;
 import org.springframework.web.util.ContentCachingResponseWrapper;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,13 +22,15 @@ import com.simpleshop.agent.api.AgentException;
 import com.simpleshop.common.protocol.AgentErrorCodes;
 import com.simpleshop.common.protocol.ApiError;
 import com.simpleshop.common.auth.AgentPaths;
+import com.simpleshop.common.web.CachedBodyRequestWrapper;
 
 /**
  * 幂等过滤器：只作用于智能体的 POST。
  *
  * <p>为什么是过滤器而不是拦截器/切面：要在控制器读请求体之前把 body 缓存下来算指纹，
  * 又要在响应写出前截住 body 存快照。拦截器拿到的请求对象已经无法替换，切面只能包方法、
- * 包不住 404 与序列化。ContentCaching 的两个 Wrapper 是标准做法。
+ * 包不住 404 与序列化。请求体用 {@link CachedBodyRequestWrapper} 缓存副本，响应体用
+ * {@code ContentCachingResponseWrapper} 回收。
  *
  * <p>顺序：鉴权（Security 链）→ 版本头（Security 链内）→ 本过滤器。所以「没身份」先 401、
  * 「没版本头」先 400，都不会走到这里。
@@ -76,10 +77,13 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             return;
         }
 
-        ContentCachingRequestWrapper requestWrapper =
-                new ContentCachingRequestWrapper(request, 64 * 1024);
+        // 不用 ContentCachingRequestWrapper：它缓存的是「下游读到的内容」，而指纹必须在
+        // 下层业务读之前算，先读一遍就会占掉真实容器里唯一一次读取。这里自己缓存字节，
+        // 下游读的是缓存副本。
+        byte[] body = request.getInputStream().readAllBytes();
+        CachedBodyRequestWrapper requestWrapper = new CachedBodyRequestWrapper(request, body);
         String endpoint = request.getMethod() + " " + request.getRequestURI();
-        String fingerprint = fingerprint(request, requestWrapper);
+        String fingerprint = fingerprint(request, body);
 
         IdempotencyService.Claim claim;
         try {
@@ -118,12 +122,11 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
     }
 
-    private static String fingerprint(
-            HttpServletRequest request, ContentCachingRequestWrapper wrapper) throws IOException {
+    private static String fingerprint(HttpServletRequest request, byte[] body) {
         MessageDigest digest = sha256();
         digest.update((request.getMethod() + "\n").getBytes(StandardCharsets.UTF_8));
         digest.update((request.getRequestURI() + "\n").getBytes(StandardCharsets.UTF_8));
-        digest.update(wrapper.getInputStream().readAllBytes());
+        digest.update(body);
         return HexFormat.of().formatHex(digest.digest());
     }
 

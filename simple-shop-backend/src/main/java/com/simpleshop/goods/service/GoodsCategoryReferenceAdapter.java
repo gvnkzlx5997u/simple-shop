@@ -3,7 +3,7 @@ package com.simpleshop.goods.service;
 import org.springframework.stereotype.Component;
 
 import com.simpleshop.category.api.CategoryGoodsReferencePort;
-import com.simpleshop.goods.repository.GoodsRepository;
+import com.simpleshop.goods.repository.GoodsSpuRepository;
 
 /**
  * 类别删除前的商品引用检查，由 goods 功能实现。
@@ -11,9 +11,9 @@ import com.simpleshop.goods.repository.GoodsRepository;
 @Component
 public class GoodsCategoryReferenceAdapter implements CategoryGoodsReferencePort {
 
-    private final GoodsRepository goods;
+    private final GoodsSpuRepository goods;
 
-    public GoodsCategoryReferenceAdapter(GoodsRepository goods) {
+    public GoodsCategoryReferenceAdapter(GoodsSpuRepository goods) {
         this.goods = goods;
     }
 

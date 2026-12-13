@@ -13,141 +13,174 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import com.simpleshop.category.entity.CategoryL2;
-import com.simpleshop.goods.entity.Goods;
-import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.testing.ApiTestBase;
 
+/**
+ * 卖家商品接口：一次发布「一款 + N 个变体」、按变体改库存、按款下架与检索。
+ */
 class SellerGoodsApiTest extends ApiTestBase {
 
     private static final String SELLER_PASSWORD = "Abcd@1234";
 
     @Test
-    @DisplayName("卖家可以发布带主图、图集和图文视频描述的商品")
-    void publishesGoodsWithImagesAndDescription() throws Exception {
+    @DisplayName("多规格发布：价格区间、总库存、属性、规格与描述纯文本都返回")
+    void publishesMultiSkuProduct() throws Exception {
         String token = loginSeller(SELLER_PASSWORD);
         CategoryL2 category = createCategory();
-        String name = unique("商品-");
+        String name = unique("保温杯-");
+        Map<String, Object> body = multiSkuBody(name, category.getId());
         String mainImage = upload(token, "GOODS_IMAGE", jpeg());
-        String galleryImage = upload(token, "GOODS_IMAGE", jpeg());
-        String descriptionImage = upload(token, "DESCRIPTION_MEDIA", jpeg());
-        String descriptionVideo = upload(token, "DESCRIPTION_MEDIA", mp4());
-
-        Map<String, Object> body = goodsBody(name, "99.99", 3, category.getId());
         body.put("main_image", mainImage);
-        body.put("gallery_images", List.of(galleryImage));
-        body.put("description", List.of(
-                Map.of("type", "TEXT", "text", "第一段"),
-                Map.of("type", "IMAGE", "url", descriptionImage),
-                Map.of("type", "VIDEO", "url", descriptionVideo),
-                Map.of("type", "TEXT", "text", "第二段")));
 
         MvcResult published = publish(token, body);
         assertApiCode(published, 0);
         JsonNode data = data(published);
-        String id = data.path("id").asText();
+        String spuId = data.path("id").asText();
 
-        assertThat(id).startsWith("G");
         assertThat(data.path("name").asText()).isEqualTo(name);
-        assertThat(data.path("price").decimalValue()).isEqualByComparingTo("99.99");
-        assertThat(data.path("stock").asInt()).isEqualTo(3);
-        assertThat(data.path("status").asText()).isEqualTo("ON_SALE");
-        assertThat(data.path("off_shelf_reason").isNull()).isTrue();
-        assertThat(data.path("off_shelf_at").isNull()).isTrue();
-        assertThat(data.path("category").path("l1_id").asText())
-                .isEqualTo(category.getL1().getId());
-        assertThat(data.path("category").path("l2_id").asText()).isEqualTo(category.getId());
-        assertThat(data.path("main_image_url").asText()).isEqualTo(mainImage);
+        assertThat(data.path("price_min").decimalValue()).isEqualByComparingTo("89.00");
+        assertThat(data.path("price_max").decimalValue()).isEqualByComparingTo("109.00");
+        assertThat(data.path("stock").asInt()).isEqualTo(5);
+        assertThat(data.path("sku_count").asInt()).isEqualTo(2);
         assertThat(data.path("purchasable").asBoolean()).isTrue();
+        assertThat(data.path("attributes").path("材质").asText()).isEqualTo("316不锈钢");
+        assertThat(data.path("description_text").asText()).contains("316 不锈钢");
+        assertThat(data.path("main_image_url").asText()).isEqualTo(mainImage);
+        assertThat(data.path("status").asText()).isEqualTo("ON_SALE");
         assertThat(data.path("create_at").isNull()).isFalse();
         assertThat(data.path("update_at").isNull()).isFalse();
 
-        assertThat(data.path("images").size()).isEqualTo(2);
-        assertThat(data.path("images").get(0).path("is_main").asBoolean()).isTrue();
-        assertThat(data.path("images").get(0).path("sort_no").asInt()).isEqualTo(1);
-        assertThat(data.path("images").get(1).path("sort_no").asInt()).isEqualTo(2);
+        JsonNode first = data.path("skus").get(0);
+        assertThat(first.path("specs").path("颜色").asText()).isEqualTo("黑");
+        assertThat(first.path("specs").path("容量").asText()).isEqualTo("500ml");
+        assertThat(first.path("spec_text").asText()).isEqualTo("黑 / 500ml");
+        assertThat(first.path("price").decimalValue()).isEqualByComparingTo("89.00");
+        assertThat(first.path("stock").asInt()).isEqualTo(3);
+        assertThat(first.path("purchasable").asBoolean()).isTrue();
+        assertThat(data.path("skus").get(1).path("spec_text").asText()).isEqualTo("白 / 500ml");
 
-        assertThat(data.path("description").size()).isEqualTo(4);
-        assertThat(data.path("description").get(0).path("type").asText()).isEqualTo("TEXT");
-        assertThat(data.path("description").get(0).path("text").asText()).isEqualTo("第一段");
-        assertThat(data.path("description").get(1).path("url").asText()).isEqualTo(descriptionImage);
-        assertThat(data.path("description").get(2).path("type").asText()).isEqualTo("VIDEO");
-        assertThat(data.path("description").get(3).path("text").asText()).isEqualTo("第二段");
-
-        MvcResult sellerDetail = mockMvc.perform(get("/api/seller/goods/{id}", id)
-                        .header("Authorization", bearer(token)))
-                .andReturn();
-        assertApiCode(sellerDetail, 0);
-        assertThat(data(sellerDetail).path("id").asText()).isEqualTo(id);
-
-        MvcResult publicDetail = mockMvc.perform(get("/api/public/goods/{id}", id)).andReturn();
+        MvcResult publicDetail = mockMvc.perform(get("/api/public/goods/{id}", spuId)).andReturn();
         assertApiCode(publicDetail, 0);
-        assertThat(data(publicDetail).path("main_image_url").asText()).isEqualTo(mainImage);
+        assertThat(data(publicDetail).path("skus").size()).isEqualTo(2);
+        assertThat(data(publicDetail).path("price_min").decimalValue())
+                .isEqualByComparingTo("89.00");
 
-        MvcResult publicList = mockMvc.perform(get("/api/public/goods").param("keyword", name))
+        MvcResult byKeyword = mockMvc.perform(get("/api/public/goods").param("keyword", name))
                 .andReturn();
-        assertApiCode(publicList, 0);
-        assertThat(data(publicList).path("total").asLong()).isEqualTo(1);
-        assertThat(data(publicList).path("items").get(0).path("id").asText()).isEqualTo(id);
-        assertThat(data(publicList).path("items").get(0).path("main_image_url").asText())
-                .isEqualTo(mainImage);
+        assertApiCode(byKeyword, 0);
+        assertThat(data(byKeyword).path("total").asLong()).isEqualTo(1);
+        assertThat(data(byKeyword).path("items").get(0).path("id").asText()).isEqualTo(spuId);
+        assertThat(data(byKeyword).path("items").get(0).path("sku_count").asInt()).isEqualTo(2);
     }
 
     @Test
-    @DisplayName("发布商品时校验名称、价格、库存与类别")
+    @DisplayName("检索命中名称、描述、属性、规格与编码，支持单位与颜色词归一化")
+    void searchHitsNameDescriptionAttributesSpecsAndCodes() throws Exception {
+        String token = loginSeller(SELLER_PASSWORD);
+        CategoryL2 category = createCategory();
+        Map<String, Object> body = multiSkuBody(unique("户外水具-"), category.getId());
+        body.put("description", List.of(Map.of(
+                "type", "TEXT", "text", "316 不锈钢内胆，12 小时保温，适合办公与户外。")));
+        publish(token, body);
+
+        assertThat(searchTotal("不锈钢")).isEqualTo(1);
+        assertThat(searchTotal("黑色")).isEqualTo(1);
+        assertThat(searchTotal("500毫升")).isEqualTo(1);
+        assertThat(searchTotal("316 不锈钢")).isEqualTo(1);
+        assertThat(searchTotal("12小时 户外")).isEqualTo(1);
+        assertThat(searchTotal("CUP-500-BK")).isEqualTo(1);
+        assertThat(searchTotal("陶瓷")).isZero();
+    }
+
+    @Test
+    @DisplayName("发布校验：名称、变体价格、库存、类别与必需描述")
     void rejectsInvalidPublishFields() throws Exception {
         String token = loginSeller(SELLER_PASSWORD);
         CategoryL2 category = createCategory();
 
-        Map<String, Object> blankName = goodsBody("  ", "99.99", 1, category.getId());
-        assertApiFieldError(publish(token, blankName), "name");
+        assertApiFieldError(publish(token, singleSkuBody("  ", "99.99", 1, category.getId())),
+                "name");
 
-        Map<String, Object> zeroPrice = goodsBody(unique("商品-"), "0", 1, category.getId());
-        assertApiFieldError(publish(token, zeroPrice), "price");
+        MvcResult zeroPrice = publish(token, singleSkuBody(
+                unique("商品-"), "0", 1, category.getId()));
+        assertApiStatusAndCode(zeroPrice, 400, 50002);
+        assertThat(errorsOf(zeroPrice)).contains("skus[0].price");
 
-        Map<String, Object> zeroStock = goodsBody(unique("商品-"), "99.99", 0, category.getId());
-        assertApiFieldError(publish(token, zeroStock), "stock");
+        MvcResult zeroStock = publish(token, singleSkuBody(
+                unique("商品-"), "99.99", 0, category.getId()));
+        assertApiStatusAndCode(zeroStock, 400, 50002);
+        assertThat(errorsOf(zeroStock)).contains("skus[0].stock");
 
-        Map<String, Object> l1Category = goodsBody(
-                unique("商品-"), "99.99", 1, category.getL1().getId());
-        assertApiCode(publish(token, l1Category), 20002);
+        assertApiCode(publish(token, singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getL1().getId())), 20002);
+        assertApiStatusAndCode(publish(token, singleSkuBody(
+                unique("商品-"), "99.99", 1, "C2-not-exist")), 404, 20001);
 
-        Map<String, Object> unknownCategory = goodsBody(
-                unique("商品-"), "99.99", 1, "C2-not-exist");
-        assertApiStatusAndCode(publish(token, unknownCategory), 404, 20001);
+        Map<String, Object> noDescription = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
+        noDescription.put("description", List.of());
+        assertApiCode(publish(token, noDescription), 20013);
+
+        Map<String, Object> noSkus = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
+        noSkus.remove("skus");
+        assertApiStatusAndCode(publish(token, noSkus), 400, 50002);
+        assertThat(errorsOf(publish(token, noSkus))).contains("skus");
     }
 
     @Test
-    @DisplayName("请求体校验一次列出全部字段错误，嵌套描述块带路径")
-    void reportsAllFieldErrors() throws Exception {
+    @DisplayName("属性与规格校验：重复 key、规格不一致、组合重复、编码重复")
+    void validatesAttributesAndSpecs() throws Exception {
         String token = loginSeller(SELLER_PASSWORD);
-        Map<String, Object> body = new HashMap<>();
-        body.put("name", " ");
-        body.put("price", null);
-        body.put("stock", 0);
-        body.put("category_id", "");
-        body.put("description", List.of(Map.of("type", " ", "text", "x")));
-
-        MvcResult invalid = publish(token, body);
-        assertApiStatusAndCode(invalid, 400, 50002);
-        JsonNode errors = objectMapper.readTree(
-                invalid.getResponse().getContentAsString()).path("errors");
-        assertThat(errors.findValuesAsText("field")).contains(
-                "name", "price", "stock", "category_id", "description[0].type");
-
         CategoryL2 category = createCategory();
-        MvcResult valid = publish(token, goodsBody(unique("校验-"), "10", 1, category.getId()));
-        assertApiCode(valid, 0);
-        assertThat(objectMapper.readTree(valid.getResponse().getContentAsString()).has("errors"))
-                .isFalse();
+
+        Map<String, Object> duplicateAttr = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
+        duplicateAttr.put("attributes", List.of(
+                Map.of("key", "材质", "value", "不锈钢"),
+                Map.of("key", "材质", "value", "陶瓷")));
+        assertApiCode(publish(token, duplicateAttr), 20028);
+
+        Map<String, Object> multiWithoutSpecs = multiSkuBody(
+                unique("商品-"), category.getId());
+        multiWithoutSpecs.put("skus", List.of(
+                sku("89", 1, "CUP-A", List.of()),
+                sku("89", 1, "CUP-B", List.of())));
+        assertApiCode(publish(token, multiWithoutSpecs), 20029);
+
+        Map<String, Object> inconsistentKeys = multiSkuBody(
+                unique("商品-"), category.getId());
+        inconsistentKeys.put("skus", List.of(
+                sku("89", 1, "CUP-A", List.of(Map.of("key", "颜色", "value", "黑"))),
+                sku("89", 1, "CUP-B", List.of(Map.of("key", "容量", "value", "500ml")))));
+        assertApiCode(publish(token, inconsistentKeys), 20029);
+
+        Map<String, Object> duplicateCombination = multiSkuBody(
+                unique("商品-"), category.getId());
+        duplicateCombination.put("skus", List.of(
+                sku("89", 1, "CUP-A", List.of(Map.of("key", "颜色", "value", "黑"))),
+                sku("89", 1, "CUP-B", List.of(Map.of("key", "颜色", "value", "黑")))));
+        assertApiCode(publish(token, duplicateCombination), 20029);
+
+        Map<String, Object> duplicateCode = multiSkuBody(
+                unique("商品-"), category.getId());
+        duplicateCode.put("skus", List.of(
+                sku("89", 1, "SAME", List.of(Map.of("key", "颜色", "value", "黑"))),
+                sku("89", 1, "SAME", List.of(Map.of("key", "颜色", "value", "白")))));
+        assertApiCode(publish(token, duplicateCode), 20029);
+
+        // 单变体允许没有规格
+        assertApiCode(publish(token, singleSkuBody(
+                unique("单规格-"), "10", 1, category.getId())), 0);
     }
 
     @Test
@@ -157,22 +190,25 @@ class SellerGoodsApiTest extends ApiTestBase {
         CategoryL2 category = createCategory();
 
         String galleryOnly = upload(token, "GOODS_IMAGE", jpeg());
-        Map<String, Object> noMain = goodsBody(unique("商品-"), "99.99", 1, category.getId());
+        Map<String, Object> noMain = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
         noMain.put("gallery_images", List.of(galleryOnly));
         assertApiCode(publish(token, noMain), 20018);
 
         String main = upload(token, "GOODS_IMAGE", jpeg());
-        Map<String, Object> duplicate = goodsBody(unique("商品-"), "99.99", 1, category.getId());
+        Map<String, Object> duplicate = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
         duplicate.put("main_image", main);
         duplicate.put("gallery_images", List.of(main));
         assertApiCode(publish(token, duplicate), 20016);
 
-        Map<String, Object> external = goodsBody(unique("商品-"), "99.99", 1, category.getId());
+        Map<String, Object> external = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
         external.put("main_image", "https://example.com/goods.jpg");
         assertApiCode(publish(token, external), 20016);
 
         String descriptionImage = upload(token, "DESCRIPTION_MEDIA", jpeg());
-        Map<String, Object> wrongPurpose = goodsBody(
+        Map<String, Object> wrongPurpose = singleSkuBody(
                 unique("商品-"), "99.99", 1, category.getId());
         wrongPurpose.put("main_image", descriptionImage);
         assertApiCode(publish(token, wrongPurpose), 20016);
@@ -181,7 +217,8 @@ class SellerGoodsApiTest extends ApiTestBase {
         for (int index = 0; index < 9; index++) {
             nineGallery.add(upload(token, "GOODS_IMAGE", jpeg()));
         }
-        Map<String, Object> tooMany = goodsBody(unique("商品-"), "99.99", 1, category.getId());
+        Map<String, Object> tooMany = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
         tooMany.put("main_image", main);
         tooMany.put("gallery_images", nineGallery);
         assertApiCode(publish(token, tooMany), 20017);
@@ -193,55 +230,141 @@ class SellerGoodsApiTest extends ApiTestBase {
         String token = loginSeller(SELLER_PASSWORD);
         CategoryL2 category = createCategory();
 
-        Map<String, Object> tooLong = goodsBody(unique("商品-"), "99.99", 1, category.getId());
+        Map<String, Object> tooLong = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
         tooLong.put("description", List.of(Map.of("type", "TEXT", "text", "字".repeat(1001))));
         assertApiCode(publish(token, tooLong), 20013);
 
-        Map<String, Object> totalTooLong = goodsBody(
+        Map<String, Object> totalTooLong = singleSkuBody(
                 unique("商品-"), "99.99", 1, category.getId());
         totalTooLong.put("description", List.of(
                 Map.of("type", "TEXT", "text", "字".repeat(501)),
                 Map.of("type", "TEXT", "text", "字".repeat(500))));
         assertApiCode(publish(token, totalTooLong), 20013);
 
-        Map<String, Object> exactlyOneThousand = goodsBody(
+        Map<String, Object> exactlyOneThousand = singleSkuBody(
                 unique("商品-"), "99.99", 1, category.getId());
         exactlyOneThousand.put("description", List.of(
                 Map.of("type", "TEXT", "text", "字".repeat(500)),
                 Map.of("type", "TEXT", "text", "字".repeat(500))));
         assertApiCode(publish(token, exactlyOneThousand), 0);
 
-        Map<String, Object> blankText = goodsBody(unique("商品-"), "99.99", 1, category.getId());
+        Map<String, Object> blankText = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
         blankText.put("description", List.of(Map.of("type", "TEXT", "text", "  ")));
         assertApiCode(publish(token, blankText), 20013);
 
-        Map<String, Object> missingMedia = goodsBody(unique("商品-"), "99.99", 1, category.getId());
+        Map<String, Object> missingMedia = singleSkuBody(
+                unique("商品-"), "99.99", 1, category.getId());
         missingMedia.put("description", List.of(
                 Map.of("type", "IMAGE", "url", "/media/description/2026/10/not-found.jpg")));
         assertApiCode(publish(token, missingMedia), 20026);
 
         String video = upload(token, "DESCRIPTION_MEDIA", mp4());
-        Map<String, Object> videoAsImage = goodsBody(
+        Map<String, Object> videoAsImage = singleSkuBody(
                 unique("商品-"), "99.99", 1, category.getId());
         videoAsImage.put("description", List.of(Map.of("type", "IMAGE", "url", video)));
         assertApiCode(publish(token, videoAsImage), 20013);
     }
 
     @Test
-    @DisplayName("无图片、无描述的商品可以发布")
-    void publishesGoodsWithoutMedia() throws Exception {
+    @DisplayName("变体库存：改 0 只让该变体不可售，全部为 0 才整款下架，补货自动上架")
+    void updatesStockPerVariant() throws Exception {
         String token = loginSeller(SELLER_PASSWORD);
         CategoryL2 category = createCategory();
-        String name = unique("素商品-");
+        JsonNode published = data(publish(
+                token, multiSkuBody(unique("库存-"), category.getId())));
+        String spuId = published.path("id").asText();
+        String firstSku = published.path("skus").get(0).path("id").asText();
+        String secondSku = published.path("skus").get(1).path("id").asText();
 
-        MvcResult result = publish(token, goodsBody(name, "10", 1, category.getId()));
+        MvcResult firstZero = updateStock(token, spuId, firstSku, 0);
+        assertApiCode(firstZero, 0);
+        assertThat(data(firstZero).path("status").asText()).isEqualTo("ON_SALE");
+        assertThat(skuOf(data(firstZero), firstSku).path("purchasable").asBoolean()).isFalse();
+        assertThat(skuOf(data(firstZero), secondSku).path("purchasable").asBoolean()).isTrue();
 
-        assertApiCode(result, 0);
-        JsonNode data = data(result);
-        assertThat(data.path("images").size()).isZero();
-        assertThat(data.path("description").size()).isZero();
-        assertThat(data.path("main_image_url").isNull()).isTrue();
-        assertThat(data.path("purchasable").asBoolean()).isTrue();
+        MvcResult allZero = updateStock(token, spuId, secondSku, 0);
+        assertApiCode(allZero, 0);
+        assertThat(data(allZero).path("status").asText()).isEqualTo("OFF_SHELF");
+        assertThat(data(allZero).path("off_shelf_reason").asText()).isEqualTo("STOCK_ZERO");
+        assertThat(data(allZero).path("purchasable").asBoolean()).isFalse();
+        assertApiStatusAndCode(
+                mockMvc.perform(get("/api/public/goods/{id}", spuId)).andReturn(), 404, 20011);
+
+        MvcResult restocked = updateStock(token, spuId, firstSku, 2);
+        assertApiCode(restocked, 0);
+        assertThat(data(restocked).path("status").asText()).isEqualTo("ON_SALE");
+        assertThat(data(restocked).path("off_shelf_reason").isNull()).isTrue();
+        assertThat(skuOf(data(restocked), firstSku).path("stock").asInt()).isEqualTo(2);
+
+        assertApiFieldError(updateStock(token, spuId, firstSku, -1), "stock");
+        assertApiStatusAndCode(
+                updateStock(token, spuId, "SKU-not-exist", 1), 404, 20030);
+    }
+
+    @Test
+    @DisplayName("手动下架是终态：整款下架、库存只读、没有重新上架接口")
+    void manualOffShelfIsTerminal() throws Exception {
+        String token = loginSeller(SELLER_PASSWORD);
+        CategoryL2 category = createCategory();
+        JsonNode published = data(publish(
+                token, multiSkuBody(unique("下架-"), category.getId())));
+        String spuId = published.path("id").asText();
+        String firstSku = published.path("skus").get(0).path("id").asText();
+
+        MvcResult offShelf = postWithoutBody(
+                "/api/seller/goods/" + spuId + "/off-shelf", token);
+        assertApiCode(offShelf, 0);
+        assertThat(data(offShelf).path("status").asText()).isEqualTo("OFF_SHELF");
+        assertThat(data(offShelf).path("off_shelf_reason").asText()).isEqualTo("MANUAL");
+        assertThat(data(offShelf).path("stock").asInt()).isEqualTo(5);
+
+        assertApiStatusAndCode(
+                mockMvc.perform(get("/api/public/goods/{id}", spuId)).andReturn(), 404, 20011);
+        assertApiCode(postWithoutBody(
+                "/api/seller/goods/" + spuId + "/off-shelf", token), 20019);
+        assertApiCode(updateStock(token, spuId, firstSku, 3), 20023);
+
+        MvcResult reList = mockMvc.perform(post("/api/seller/goods/{id}/re-list", spuId)
+                        .header("Authorization", bearer(token)))
+                .andReturn();
+        assertThat(reList.getResponse().getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("商品在所有状态下都能改挂类别，手动下架也不例外")
+    void changesCategoryInEveryStatus() throws Exception {
+        String token = loginSeller(SELLER_PASSWORD);
+        CategoryL2 first = createCategory();
+        CategoryL2 second = createCategory();
+        JsonNode published = data(publish(
+                token, multiSkuBody(unique("改挂-"), first.getId())));
+        String spuId = published.path("id").asText();
+        String firstSku = published.path("skus").get(0).path("id").asText();
+        String secondSku = published.path("skus").get(1).path("id").asText();
+
+        MvcResult changed = changeCategory(token, spuId, second.getId());
+        assertApiCode(changed, 0);
+        assertThat(data(changed).path("category").path("l2_id").asText())
+                .isEqualTo(second.getId());
+
+        assertApiCode(updateStock(token, spuId, firstSku, 0), 0);
+        assertApiCode(updateStock(token, spuId, secondSku, 0), 0);
+        MvcResult fromStockZero = changeCategory(token, spuId, first.getId());
+        assertApiCode(fromStockZero, 0);
+        assertThat(data(fromStockZero).path("category").path("l2_id").asText())
+                .isEqualTo(first.getId());
+
+        assertApiCode(updateStock(token, spuId, firstSku, 1), 0);
+        assertApiCode(postWithoutBody("/api/seller/goods/" + spuId + "/off-shelf", token), 0);
+        MvcResult fromManual = changeCategory(token, spuId, second.getId());
+        assertApiCode(fromManual, 0);
+        assertThat(data(fromManual).path("category").path("l2_id").asText())
+                .isEqualTo(second.getId());
+
+        assertApiStatusAndCode(changeCategory(token, spuId, "C2-not-exist"), 404, 20001);
+        assertApiCode(changeCategory(token, spuId, first.getL1().getId()), 20002);
     }
 
     @Test
@@ -251,15 +374,18 @@ class SellerGoodsApiTest extends ApiTestBase {
         CategoryL2 categoryA = createCategory();
         CategoryL2 categoryB = createCategory();
 
-        String a1 = data(publish(token, goodsBody(unique("A1-"), "10", 1, categoryA.getId())))
-                .path("id").asText();
-        String a2 = data(publish(token, goodsBody(unique("A2-"), "10", 2, categoryA.getId())))
-                .path("id").asText();
-        String b1 = data(publish(token, goodsBody(unique("B1-"), "10", 1, categoryB.getId())))
-                .path("id").asText();
+        String a1 = data(publish(token, singleSkuBody(
+                unique("A1-"), "10", 1, categoryA.getId()))).path("id").asText();
+        JsonNode a2Published = data(publish(token, singleSkuBody(
+                unique("A2-"), "10", 2, categoryA.getId())));
+        String a2 = a2Published.path("id").asText();
+        JsonNode b1Published = data(publish(token, singleSkuBody(
+                unique("B1-"), "10", 1, categoryB.getId())));
+        String b1 = b1Published.path("id").asText();
 
         assertApiCode(postWithoutBody("/api/seller/goods/" + a2 + "/off-shelf", token), 0);
-        goodsOffShelf(b1, OffShelfReason.STOCK_ZERO);
+        String b1Sku = b1Published.path("skus").get(0).path("id").asText();
+        assertApiCode(updateStock(token, b1, b1Sku, 0), 0);
 
         MvcResult onSaleUnderL1 = mockMvc.perform(get("/api/seller/goods")
                         .param("status", "ON_SALE")
@@ -319,126 +445,35 @@ class SellerGoodsApiTest extends ApiTestBase {
     }
 
     @Test
-    @DisplayName("库存调整：在售改 0 触发库存耗尽下架，补货自动上架并清空原因")
-    void updatesStockAndTriggersOffShelfTransitions() throws Exception {
-        String token = loginSeller(SELLER_PASSWORD);
-        CategoryL2 category = createCategory();
-        String id = data(publish(token, goodsBody(unique("库存-"), "10", 3, category.getId())))
-                .path("id").asText();
-
-        MvcResult toOne = updateStock(token, id, 1);
-        assertApiCode(toOne, 0);
-        assertThat(data(toOne).path("status").asText()).isEqualTo("ON_SALE");
-        assertThat(data(toOne).path("stock").asInt()).isEqualTo(1);
-
-        MvcResult toZero = updateStock(token, id, 0);
-        assertApiCode(toZero, 0);
-        assertThat(data(toZero).path("status").asText()).isEqualTo("OFF_SHELF");
-        assertThat(data(toZero).path("off_shelf_reason").asText()).isEqualTo("STOCK_ZERO");
-        assertThat(data(toZero).path("off_shelf_at").isNull()).isFalse();
-        assertThat(data(toZero).path("stock").asInt()).isZero();
-        assertThat(data(toZero).path("purchasable").asBoolean()).isFalse();
-        assertApiCode(updateStock(token, id, 0), 20015);
-
-        MvcResult publicAfterZero = mockMvc.perform(get("/api/public/goods/{id}", id)).andReturn();
-        assertApiStatusAndCode(publicAfterZero, 404, 20011);
-
-        MvcResult restocked = updateStock(token, id, 2);
-        assertApiCode(restocked, 0);
-        assertThat(data(restocked).path("status").asText()).isEqualTo("ON_SALE");
-        assertThat(data(restocked).path("off_shelf_reason").isNull()).isTrue();
-        assertThat(data(restocked).path("off_shelf_at").isNull()).isTrue();
-        assertThat(data(restocked).path("stock").asInt()).isEqualTo(2);
-
-        MvcResult negative = updateStock(token, id, -1);
-        assertApiFieldError(negative, "stock");
-    }
-
-    @Test
-    @DisplayName("手动下架是终态：库存只读、没有重新上架接口")
-    void manualOffShelfIsTerminal() throws Exception {
-        String token = loginSeller(SELLER_PASSWORD);
-        CategoryL2 category = createCategory();
-        String id = data(publish(token, goodsBody(unique("下架-"), "10", 2, category.getId())))
-                .path("id").asText();
-
-        MvcResult offShelf = postWithoutBody("/api/seller/goods/" + id + "/off-shelf", token);
-        assertApiCode(offShelf, 0);
-        assertThat(data(offShelf).path("status").asText()).isEqualTo("OFF_SHELF");
-        assertThat(data(offShelf).path("off_shelf_reason").asText()).isEqualTo("MANUAL");
-        assertThat(data(offShelf).path("stock").asInt()).isEqualTo(2);
-
-        assertApiStatusAndCode(
-                mockMvc.perform(get("/api/public/goods/{id}", id)).andReturn(), 404, 20011);
-        assertApiCode(postWithoutBody("/api/seller/goods/" + id + "/off-shelf", token), 20019);
-        assertApiCode(updateStock(token, id, 3), 20023);
-
-        MvcResult reList = mockMvc.perform(post("/api/seller/goods/{id}/re-list", id)
-                        .header("Authorization", bearer(token)))
-                .andReturn();
-        assertThat(reList.getResponse().getStatus()).isEqualTo(404);
-    }
-
-    @Test
-    @DisplayName("商品在所有状态下都能改挂类别，手动下架也不例外")
-    void changesCategoryInEveryStatus() throws Exception {
-        String token = loginSeller(SELLER_PASSWORD);
-        CategoryL2 first = createCategory();
-        CategoryL2 second = createCategory();
-        String id = data(publish(token, goodsBody(unique("改挂-"), "10", 1, first.getId())))
-                .path("id").asText();
-
-        MvcResult changed = changeCategory(token, id, second.getId());
-        assertApiCode(changed, 0);
-        assertThat(data(changed).path("category").path("l2_id").asText())
-                .isEqualTo(second.getId());
-
-        assertApiCode(updateStock(token, id, 0), 0);
-        MvcResult fromStockZero = changeCategory(token, id, first.getId());
-        assertApiCode(fromStockZero, 0);
-        assertThat(data(fromStockZero).path("category").path("l2_id").asText())
-                .isEqualTo(first.getId());
-
-        assertApiCode(updateStock(token, id, 1), 0);
-        assertApiCode(postWithoutBody("/api/seller/goods/" + id + "/off-shelf", token), 0);
-        MvcResult fromManual = changeCategory(token, id, second.getId());
-        assertApiCode(fromManual, 0);
-        assertThat(data(fromManual).path("category").path("l2_id").asText())
-                .isEqualTo(second.getId());
-
-        assertApiStatusAndCode(changeCategory(token, id, "C2-not-exist"), 404, 20001);
-        assertApiCode(changeCategory(token, id, first.getL1().getId()), 20002);
-    }
-
-    @Test
     @DisplayName("公共列表与详情只放行在售商品，已下架对买家不可见")
     void enforcesPublicVisibilityMatrix() throws Exception {
         String token = loginSeller(SELLER_PASSWORD);
         CategoryL2 category = createCategory();
-        String id = data(publish(token, goodsBody(unique("可见性-"), "10", 1, category.getId())))
-                .path("id").asText();
+        JsonNode published = data(publish(token, singleSkuBody(
+                unique("可见性-"), "10", 1, category.getId())));
+        String spuId = published.path("id").asText();
+        String skuId = published.path("skus").get(0).path("id").asText();
 
         MvcResult listOnSale = mockMvc.perform(get("/api/public/goods").param("page_size", "100"))
                 .andReturn();
         assertApiCode(listOnSale, 0);
-        assertThat(containsGoods(data(listOnSale), id)).isTrue();
+        assertThat(containsGoods(data(listOnSale), spuId)).isTrue();
 
-        goodsOffShelf(id, OffShelfReason.SOLD_OUT);
-
-        MvcResult listOffShelf = mockMvc.perform(get("/api/public/goods").param("page_size", "100"))
-                .andReturn();
+        // 把唯一的变体库存改成 0：整款自动 STOCK_ZERO 下架，公共侧不可见
+        assertApiCode(updateStock(token, spuId, skuId, 0), 0);
+        assertApiStatusAndCode(
+                mockMvc.perform(get("/api/public/goods/{id}", spuId)).andReturn(), 404, 20011);
+        MvcResult listOffShelf = mockMvc.perform(
+                get("/api/public/goods").param("page_size", "100")).andReturn();
         assertApiCode(listOffShelf, 0);
-        assertThat(containsGoods(data(listOffShelf), id)).isFalse();
+        assertThat(containsGoods(data(listOffShelf), spuId)).isFalse();
 
-        MvcResult offShelfDetail = mockMvc.perform(get("/api/public/goods/{id}", id)).andReturn();
-        assertApiStatusAndCode(offShelfDetail, 404, 20011);
-
-        MvcResult sellerDetail = mockMvc.perform(get("/api/seller/goods/{id}", id)
+        MvcResult sellerDetail = mockMvc.perform(get("/api/seller/goods/{id}", spuId)
                         .header("Authorization", bearer(token)))
                 .andReturn();
         assertApiCode(sellerDetail, 0);
         assertThat(data(sellerDetail).path("status").asText()).isEqualTo("OFF_SHELF");
-        assertThat(data(sellerDetail).path("off_shelf_reason").asText()).isEqualTo("SOLD_OUT");
+        assertThat(data(sellerDetail).path("off_shelf_reason").asText()).isEqualTo("STOCK_ZERO");
         assertThat(data(sellerDetail).path("purchasable").asBoolean()).isFalse();
     }
 
@@ -450,10 +485,10 @@ class SellerGoodsApiTest extends ApiTestBase {
         CategoryL2 second = categoryL2s.saveAndFlush(
                 CategoryL2.create(first.getL1(), unique("二级-")));
         String keyword = unique("搜索-");
-        String one = data(publish(token, goodsBody(keyword + "-1", "10", 1, first.getId())))
-                .path("id").asText();
-        data(publish(token, goodsBody(keyword + "-2", "10", 1, first.getId())));
-        data(publish(token, goodsBody(keyword + "-3", "10", 1, second.getId())));
+        String one = data(publish(token, singleSkuBody(
+                keyword + "-1", "10", 1, first.getId()))).path("id").asText();
+        data(publish(token, singleSkuBody(keyword + "-2", "10", 1, first.getId())));
+        data(publish(token, singleSkuBody(keyword + "-3", "10", 1, second.getId())));
 
         MvcResult pageOne = mockMvc.perform(get("/api/public/goods")
                         .param("keyword", keyword)
@@ -520,14 +555,14 @@ class SellerGoodsApiTest extends ApiTestBase {
         assertApiCode(mockMvc.perform(get("/api/public/goods")).andReturn(), 0);
 
         assertApiStatusAndCode(
-                mockMvc.perform(get("/api/seller/goods/{id}", "G-not-exist")).andReturn(),
+                mockMvc.perform(get("/api/seller/goods/{id}", "SPU-not-exist")).andReturn(),
                 401, 10002);
         assertApiStatusAndCode(
-                mockMvc.perform(get("/api/seller/goods/{id}", "G-not-exist")
+                mockMvc.perform(get("/api/seller/goods/{id}", "SPU-not-exist")
                         .header("Authorization", bearer(sellerToken))).andReturn(),
                 404, 20011);
         assertApiStatusAndCode(
-                mockMvc.perform(get("/api/public/goods/{id}", "G-not-exist")).andReturn(),
+                mockMvc.perform(get("/api/public/goods/{id}", "SPU-not-exist")).andReturn(),
                 404, 20011);
         assertApiStatusAndCode(
                 mockMvc.perform(get("/api/seller/goods")
@@ -545,14 +580,65 @@ class SellerGoodsApiTest extends ApiTestBase {
                 400, 50002);
     }
 
-    private Map<String, Object> goodsBody(
+    // ------------------------------------------------------------------ helpers
+
+    private int searchTotal(String keyword) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/public/goods")
+                        .param("keyword", keyword)
+                        .param("page_size", "100"))
+                .andReturn();
+        assertApiCode(result, 0);
+        return data(result).path("total").asInt();
+    }
+
+    private JsonNode skuOf(JsonNode detail, String skuId) {
+        for (JsonNode sku : detail.path("skus")) {
+            if (skuId.equals(sku.path("id").asText())) {
+                return sku;
+            }
+        }
+        throw new IllegalStateException("sku not found: " + skuId);
+    }
+
+    private static Map<String, Object> sku(
+            String price, int stock, String code, List<Map<String, Object>> specs) {
+        Map<String, Object> value = new HashMap<>();
+        value.put("price", new BigDecimal(price));
+        value.put("stock", stock);
+        value.put("sku_code", code);
+        value.put("specs", specs);
+        return value;
+    }
+
+    private Map<String, Object> singleSkuBody(
             String name, String price, int stock, String categoryId) {
         Map<String, Object> body = new HashMap<>();
         body.put("name", name);
-        body.put("price", new BigDecimal(price));
-        body.put("stock", stock);
         body.put("category_id", categoryId);
-        body.put("description", List.of());
+        body.put("description", List.of(Map.of("type", "TEXT", "text", "测试商品描述")));
+        body.put("attributes", List.of());
+        body.put("skus", List.of(sku(price, stock, null, List.of())));
+        body.put("main_image", null);
+        body.put("gallery_images", List.of());
+        return body;
+    }
+
+    private Map<String, Object> multiSkuBody(String name, String categoryId) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("category_id", categoryId);
+        body.put("description", List.of(Map.of(
+                "type", "TEXT", "text", "316 不锈钢内胆，12 小时保温，适合办公与户外。")));
+        body.put("attributes", List.of(
+                Map.of("key", "材质", "value", "316不锈钢"),
+                Map.of("key", "保温时长", "value", "12小时")));
+        body.put("skus", List.of(
+                sku("89", 3, "CUP-500-BK", List.of(
+                        Map.of("key", "颜色", "value", "黑"),
+                        Map.of("key", "容量", "value", "500ml"))),
+                sku("109", 2, "CUP-750-BK", List.of(
+                        Map.of("key", "颜色", "value", "白"),
+                        Map.of("key", "容量", "value", "500ml")))));
         body.put("main_image", null);
         body.put("gallery_images", List.of());
         return body;
@@ -566,16 +652,18 @@ class SellerGoodsApiTest extends ApiTestBase {
                 .andReturn();
     }
 
-    private MvcResult updateStock(String token, String id, int stock) throws Exception {
-        return mockMvc.perform(put("/api/seller/goods/{id}/stock", id)
+    private MvcResult updateStock(String token, String spuId, String skuId, int stock)
+            throws Exception {
+        return mockMvc.perform(put("/api/seller/goods/{id}/skus/{skuId}/stock", spuId, skuId)
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("stock", stock))))
                 .andReturn();
     }
 
-    private MvcResult changeCategory(String token, String id, String categoryId) throws Exception {
-        return mockMvc.perform(put("/api/seller/goods/{id}/category", id)
+    private MvcResult changeCategory(String token, String spuId, String categoryId)
+            throws Exception {
+        return mockMvc.perform(put("/api/seller/goods/{id}/category", spuId)
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("category_id", categoryId))))
@@ -596,14 +684,13 @@ class SellerGoodsApiTest extends ApiTestBase {
         return data(result).path("url").asText();
     }
 
-    /** 直接通过实体改状态，模拟由交易完成触发的自动下架；库存耗尽类原因同时把库存置 0。 */
-    private void goodsOffShelf(String goodsId, OffShelfReason reason) {
-        Goods goods = goodsRepository.findById(goodsId).orElseThrow();
-        if (reason != OffShelfReason.MANUAL) {
-            setStock(goods, 0);
+    private List<String> errorsOf(MvcResult result) throws Exception {
+        List<String> fields = new ArrayList<>();
+        for (JsonNode error : objectMapper.readTree(
+                result.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("errors")) {
+            fields.add(error.path("field").asText());
         }
-        goods.offShelf(reason);
-        goodsRepository.saveAndFlush(goods);
+        return fields;
     }
 
     private JsonNode data(MvcResult result) throws Exception {
@@ -611,9 +698,9 @@ class SellerGoodsApiTest extends ApiTestBase {
                 result.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
     }
 
-    private boolean containsGoods(JsonNode page, String goodsId) {
+    private boolean containsGoods(JsonNode page, String spuId) {
         for (JsonNode item : page.path("items")) {
-            if (goodsId.equals(item.path("id").asText())) {
+            if (spuId.equals(item.path("id").asText())) {
                 return true;
             }
         }

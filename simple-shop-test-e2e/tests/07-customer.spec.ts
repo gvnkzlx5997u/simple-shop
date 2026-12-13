@@ -53,7 +53,7 @@ test.describe.serial('07 客户管理', () => {
     const winnerToken = await newBuyer(ctx, winner);
     await newBuyer(ctx, loser);
 
-    const placed = await placeOrder(ctx, winnerToken, [{ goods_id: goods.id, quantity: 1 }]);
+    const placed = await placeOrder(ctx, winnerToken, [{ sku_id: goods.skuId, quantity: 1 }]);
     orderNo = placed.order_no;
 
     const page = await customers(ctx, sellerToken);

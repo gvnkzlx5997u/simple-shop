@@ -175,7 +175,7 @@ async function loadAftersales(): Promise<void> {
   }
 }
 
-/** 售后按订单项申请，入口带 order_item_id，不用 goods_id。 */
+/** 售后按订单项申请，入口带 order_item_id，不用 sku_id。 */
 function onApply(orderItemId: string): void {
   void router.push({
     name: 'aftersale-apply',
@@ -424,6 +424,7 @@ onBeforeUnmount(() => {
               :tone="AFTERSALE_STATUS_TONES[entry.status]"
             />
             <span class="muted text-sm">{{ entry.goods_name }}</span>
+            <span v-if="entry.spec_text" class="muted text-sm">{{ entry.spec_text }}</span>
             <span v-if="entry.result" class="muted text-sm">
               {{ aftersaleResultText(entry.result) }}
             </span>

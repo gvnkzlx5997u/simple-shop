@@ -2,8 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { getGoods, takeGoodsOffShelf, updateGoodsCategory, updateGoodsStock } from '../api/goods'
-import type { GoodsDetailData } from '../api/types'
+import { getGoods, takeGoodsOffShelf, updateGoodsCategory, updateSkuStock } from '../api/goods'
+import type { GoodsDetailData, GoodsSkuData } from '../api/types'
 import placeholderImage from '../assets/product.svg'
 import AppIcon from '../components/common/AppIcon.vue'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
@@ -91,6 +91,9 @@ const statusBadges = computed(() => {
 /** 手动下架是终态，库存只读；在售与可补货的已下架都能改。 */
 const stockEditable = computed(() => isOnSale.value || canRestock.value)
 
+/** 款级属性（材质、保温时长……）：发布时确定，之后不可改，这里只做展示。 */
+const attrEntries = computed(() => Object.entries(goods.value?.attributes ?? {}))
+
 // ---- 商品操作：手动下架（终态，没有重新上架） ----
 
 const offShelfPending = ref(false)
@@ -137,23 +140,30 @@ async function onConfirmOffShelf(): Promise<void> {
   }
 }
 
-// ---- 库存行内编辑（库存耗尽下架的商品改成 >0 保存即自动上架） ----
+// ---- 库存行内编辑（按变体；全部变体为 0 才会整款下架） ----
 
-const stockEditing = ref(false)
-const stockInput = ref<number | ''>(0)
+/** 正在改库存的变体 id；一次只开一行，避免多点几次分不清哪个在保存。 */
+const editingSkuId = ref<string | null>(null)
+const skuStockInput = ref<number | ''>(0)
 
-/** 在售商品把库存改成 0 保存后会立刻下架，保存前先说清后果。 */
-const willOffShelf = computed(
-  () => stockEditing.value && isOnSale.value && Number(stockInput.value) === 0,
-)
+/** 价格是款内区间的展示串；只有一个价时不摆「~」。 */
+const priceRange = computed(() => {
+  const current = goods.value
+  if (!current) {
+    return '—'
+  }
+  return current.price_min === current.price_max
+    ? formatPrice(current.price_min)
+    : `${formatPrice(current.price_min)} ~ ${formatPrice(current.price_max)}`
+})
 
-function startStockEdit(): void {
-  stockInput.value = goods.value?.stock ?? 0
-  stockEditing.value = true
+function startSkuStockEdit(sku: GoodsSkuData): void {
+  editingSkuId.value = sku.id
+  skuStockInput.value = sku.stock
 }
 
-async function saveStock(): Promise<void> {
-  const result = validateAdjustStock(stockInput.value)
+async function saveSkuStock(skuId: string): Promise<void> {
+  const result = validateAdjustStock(skuStockInput.value)
   if (!result.ok) {
     // 同一业务码 20015 在发布(≥1)与调整(≥0)语境文案不同,这里按调整口径直接取文案。
     toast.error(M10.adjustStockInvalid)
@@ -161,9 +171,9 @@ async function saveStock(): Promise<void> {
   }
   busy.value = true
   try {
-    await updateGoodsStock(goodsId.value, result.value)
+    await updateSkuStock(goodsId.value, skuId, result.value)
     toast.success(M10.stockUpdated)
-    stockEditing.value = false
+    editingSkuId.value = null
     await loadGoods()
   } catch (caught) {
     toast.error(errorMessage(caught))
@@ -271,54 +281,16 @@ async function saveCategory(): Promise<void> {
             <div class="flex flex-wrap items-center gap-3">
               <dt class="w-20 shrink-0 text-xs text-base-content/60">价格</dt>
               <dd class="m-0 flex flex-wrap items-center gap-2 font-semibold text-error">
-                {{ formatPrice(goods.price) }}
+                {{ priceRange }}
               </dd>
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
               <dt class="w-20 shrink-0 text-xs text-base-content/60">库存</dt>
               <dd class="m-0 flex flex-wrap items-center gap-2">
-                <template v-if="!stockEditing">
-                  <span>{{ goods.stock }} 件</span>
-                  <button
-                    v-if="stockEditable"
-                    type="button"
-                    class="btn btn-sm btn-outline"
-                    :disabled="busy"
-                    @click="startStockEdit"
-                  >
-                    <AppIcon name="edit" />
-                    修改库存
-                  </button>
-                </template>
-                <template v-else>
-                  <input
-                    v-model.number="stockInput"
-                    class="input input-sm goods__stock-input w-24"
-                    type="number"
-                    min="0"
-                    step="1"
-                    :disabled="busy"
-                  />
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-primary"
-                    :disabled="busy"
-                    @click="saveStock"
-                  >
-                    保存
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-ghost"
-                    :disabled="busy"
-                    @click="stockEditing = false"
-                  >
-                    取消
-                  </button>
-                </template>
-                <span v-if="willOffShelf" class="text-xs text-warning">
-                  {{ M10.stockZeroHint }}
+                <span>{{ goods.stock }} 件</span>
+                <span class="text-xs text-base-content/60">
+                  共 {{ goods.skus.length }} 个变体，在下方「变体与库存」里逐行修改
                 </span>
               </dd>
             </div>
@@ -380,6 +352,88 @@ async function saveCategory(): Promise<void> {
             </div>
           </dl>
 
+          <!-- 库存按变体维护：一个变体卖光只影响它自己，全部为 0 才整款下架。 -->
+          <div class="mt-4">
+            <h3 class="mb-2 text-sm font-semibold">变体与库存</h3>
+            <div class="overflow-x-auto">
+              <table class="table table-sm">
+                <thead>
+                  <tr>
+                    <th class="text-left">规格</th>
+                    <th class="text-right">价格</th>
+                    <th class="text-right">库存</th>
+                    <th class="text-left">商家编码</th>
+                    <th class="text-left">状态</th>
+                    <th class="text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="sku in goods.skus" :key="sku.id" data-testid="sku-stock-row">
+                    <td class="text-left whitespace-nowrap">
+                      {{ sku.spec_text || '默认规格' }}
+                    </td>
+                    <td class="text-right whitespace-nowrap">{{ formatPrice(sku.price) }}</td>
+                    <td class="text-right">
+                      <span v-if="editingSkuId !== sku.id">{{ sku.stock }}</span>
+                      <input
+                        v-else
+                        v-model.number="skuStockInput"
+                        class="input input-sm w-20"
+                        type="number"
+                        min="0"
+                        step="1"
+                        :disabled="busy"
+                        data-testid="sku-stock-input"
+                      />
+                    </td>
+                    <td class="text-left text-xs text-base-content/60">
+                      {{ sku.sku_code || '—' }}
+                    </td>
+                    <td class="text-left">
+                      <StatusTag
+                        :label="sku.purchasable ? '可售' : '缺货'"
+                        :tone="sku.purchasable ? 'success' : 'warning'"
+                      />
+                    </td>
+                    <td class="text-right whitespace-nowrap">
+                      <template v-if="editingSkuId !== sku.id">
+                        <button
+                          v-if="stockEditable"
+                          type="button"
+                          class="btn btn-xs btn-outline"
+                          :disabled="busy"
+                          data-testid="sku-stock-edit"
+                          @click="startSkuStockEdit(sku)"
+                        >
+                          改库存
+                        </button>
+                      </template>
+                      <template v-else>
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-primary"
+                          :disabled="busy"
+                          data-testid="sku-stock-save"
+                          @click="saveSkuStock(sku.id)"
+                        >
+                          保存
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-ghost"
+                          :disabled="busy"
+                          @click="editingSkuId = null"
+                        >
+                          取消
+                        </button>
+                      </template>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <p v-if="canRestock" class="text-xs text-warning">{{ M10.restockHint }}</p>
           <p v-if="!stockEditable" class="text-xs text-base-content/60">
             {{ M10.manualOffShelfHint }}
@@ -399,6 +453,16 @@ async function saveCategory(): Promise<void> {
           </div>
         </div>
       </div>
+
+      <section v-if="attrEntries.length" class="panel">
+        <h2 class="mb-3 text-base font-semibold">商品属性</h2>
+        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+          <template v-for="[key, value] in attrEntries" :key="key">
+            <dt class="text-base-content/60">{{ key }}</dt>
+            <dd class="m-0">{{ value }}</dd>
+          </template>
+        </dl>
+      </section>
 
       <section class="panel">
         <h2 class="mb-3 text-base font-semibold">商品描述</h2>

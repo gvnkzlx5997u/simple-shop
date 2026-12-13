@@ -16,10 +16,10 @@ public interface CartItemRepository extends JpaRepository<CartItem, String> {
     /** 购物车列表：最新加购的在前，与索引 idx_cart_item_buyer_create 一致。 */
     List<CartItem> findByBuyerIdOrderByCreateAtDescIdDesc(String buyerId);
 
-    List<CartItem> findByBuyerIdAndGoodsIdIn(String buyerId, Collection<String> goodsIds);
+    List<CartItem> findByBuyerIdAndSkuIdIn(String buyerId, Collection<String> skuIds);
 
     /**
-     * 按「买家 + 商品」删除，返回删除行数。
+     * 按「买家 + SKU」删除，返回删除行数。
      *
      * <p>用一条批量 delete 而不是派生删除：派生删除会先 select 出实体再逐条 remove，
      * 两个请求同时删同一行时，后一个在 flush 阶段发现行已被删掉，Hibernate 会抛
@@ -27,15 +27,15 @@ public interface CartItemRepository extends JpaRepository<CartItem, String> {
      * 一条 delete 直接返回影响行数，删不到就是 0，才是真的幂等。
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from CartItem c where c.buyerId = :buyerId and c.goodsId = :goodsId")
-    int deleteByBuyerIdAndGoodsId(
-            @Param("buyerId") String buyerId, @Param("goodsId") String goodsId);
+    @Query("delete from CartItem c where c.buyerId = :buyerId and c.skuId = :skuId")
+    int deleteByBuyerIdAndSkuId(
+            @Param("buyerId") String buyerId, @Param("skuId") String skuId);
 
     /** 批量版，语义同上。 */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from CartItem c where c.buyerId = :buyerId and c.goodsId in :goodsIds")
-    int deleteByBuyerIdAndGoodsIdIn(
-            @Param("buyerId") String buyerId, @Param("goodsIds") Collection<String> goodsIds);
+    @Query("delete from CartItem c where c.buyerId = :buyerId and c.skuId in :skuIds")
+    int deleteByBuyerIdAndSkuIdIn(
+            @Param("buyerId") String buyerId, @Param("skuIds") Collection<String> skuIds);
 
     /**
      * 幂等加购：唯一键冲突时原地不动，不加行也不改加购时间。
@@ -45,18 +45,18 @@ public interface CartItemRepository extends JpaRepository<CartItem, String> {
      *
      * <p>返回值的行数<b>不能</b>用来判断是否新增：MySQL Connector/J 默认
      * {@code useAffectedRows=false}，冲突时返回的是「找到的行数」(1) 而不是「影响的行数」(0)。
-     * 也正因为区分不出「新增 / 重复点击」，加购不写审计——重复点击不该被记成多笔业务动作。
+     * 也正因为区分不出「新增 / 重复点击」，加购不写审计。
      */
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            insert into simpleshop_cart_item (id, fk_buyer_id, fk_goods_id, create_at)
-            values (:id, :buyerId, :goodsId, :createAt)
-            on duplicate key update fk_goods_id = fk_goods_id
+            insert into simpleshop_cart_item (id, fk_buyer_id, fk_sku_id, create_at)
+            values (:id, :buyerId, :skuId, :createAt)
+            on duplicate key update fk_sku_id = fk_sku_id
             """,
             nativeQuery = true)
     int insertIfAbsent(
             @Param("id") String id,
             @Param("buyerId") String buyerId,
-            @Param("goodsId") String goodsId,
+            @Param("skuId") String skuId,
             @Param("createAt") LocalDateTime createAt);
 }

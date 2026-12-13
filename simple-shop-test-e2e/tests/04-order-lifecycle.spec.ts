@@ -68,7 +68,7 @@ test.describe.serial('04 订单生命周期', () => {
     const placed = await placeOrder(
       ctx,
       token,
-      items.map((item) => ({ goods_id: item.goods.id, quantity: item.quantity })),
+      items.map((item) => ({ sku_id: item.goods.skuId, quantity: item.quantity })),
     );
     const detail = await sellerOrderDetail(ctx, sellerToken, placed.order_id);
     return { orderId: placed.order_id, orderNo: placed.order_no, buyerId: detail.buyer.id, token };
@@ -282,7 +282,7 @@ test.describe.serial('04 订单生命周期', () => {
     const goods = await newGoods(3);
     const order = await newOrder([{ goods, quantity: 2 }]);
     await drive(order, 'SHIPPED');
-    await updateStock(ctx, sellerToken, goods.id, 1);
+    await updateStock(ctx, sellerToken, goods, 1);
 
     const rejected = await call(
       ctx,
@@ -300,7 +300,7 @@ test.describe.serial('04 订单生命周期', () => {
     expect(afterFirst.stock, '被拒不扣库存').toBe(1);
 
     // 补货到 2 后买家重试 → 成交，库存 1→0 并自动下架
-    await updateStock(ctx, sellerToken, goods.id, 2);
+    await updateStock(ctx, sellerToken, goods, 2);
     await confirmReceipt(ctx, order.token, order.orderId);
     await page.reload();
     await expect(statusTags(page).filter({ hasText: '交易完成' })).toBeVisible();

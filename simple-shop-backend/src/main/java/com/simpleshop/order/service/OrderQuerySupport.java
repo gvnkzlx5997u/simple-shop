@@ -15,12 +15,14 @@ import com.simpleshop.common.api.ErrorCode;
 import com.simpleshop.common.api.PageQuery;
 import com.simpleshop.common.api.PageResponse;
 import com.simpleshop.common.config.AppProperties;
+import com.simpleshop.goods.api.SkuQueryPort;
 import com.simpleshop.order.api.OrderAftersalePort;
 import com.simpleshop.order.api.OrderAftersaleSummary;
 import com.simpleshop.payment.api.PaymentPort;
 import com.simpleshop.order.dto.OrderData;
 import com.simpleshop.order.dto.OrderItemData;
 import com.simpleshop.order.entity.Order;
+import com.simpleshop.order.entity.OrderItem;
 import com.simpleshop.order.enums.OrderStatus;
 import com.simpleshop.order.repository.OrderItemRepository;
 
@@ -38,6 +40,7 @@ public class OrderQuerySupport {
     private final AppProperties properties;
     private final PaymentPort payments;
     private final OrderAftersalePort aftersales;
+    private final SkuQueryPort skuQuery;
 
     public OrderQuerySupport(
             BuyerDirectoryPort buyers,
@@ -45,13 +48,15 @@ public class OrderQuerySupport {
             OrderAssembler assembler,
             AppProperties properties,
             PaymentPort payments,
-            OrderAftersalePort aftersales) {
+            OrderAftersalePort aftersales,
+            SkuQueryPort skuQuery) {
         this.buyers = buyers;
         this.orderItems = orderItems;
         this.assembler = assembler;
         this.properties = properties;
         this.payments = payments;
         this.aftersales = aftersales;
+        this.skuQuery = skuQuery;
     }
 
     public PageQuery pageQuery(Integer page, Integer pageSize) {
@@ -112,8 +117,14 @@ public class OrderQuerySupport {
     }
 
     public List<OrderItemData> items(String orderId) {
-        return orderItems.findByOrder_IdOrderByGoodsNameAscIdAsc(orderId).stream()
-                .map(assembler::item)
+        List<OrderItem> rows = orderItems.findByOrder_IdOrderByGoodsNameAscIdAsc(orderId);
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<String, String> spuIds = skuQuery.spuIdsOf(
+                rows.stream().map(OrderItem::getSkuId).toList());
+        return rows.stream()
+                .map(item -> assembler.item(item, spuIds.get(item.getSkuId())))
                 .toList();
     }
 

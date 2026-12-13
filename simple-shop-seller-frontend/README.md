@@ -2,13 +2,13 @@
 
 simple-shop 的**卖家后台**，前后端分离的 Vue 单页应用。本工程只包含卖家端，买家端是独立的 `simple-shop-buyer-frontend` 工程，两端不互相依赖。
 
-> **当前阶段：阶段五前置任务（v1.7.x）。** v1.7.2 起本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片，登录/类别/商品/物流校验改用包内共享原语，并修复了切换筛选时旧列表行短暂残留的问题；页面功能与接口契约保持阶段四原样。
+> **当前阶段：v1.8.0 商品 SKU 化（已发布）。** 发布页改为「款信息 + 规格矩阵」，详情页按变体改库存；本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片，校验与错误码文案已补 20028–20030。
 
 ## 先看哪里
 
 | 要找什么 | 去哪 |
 | --- | --- |
-| 接口清单、字段、错误码 | [openapi.json](../simple-shop-doc/阶段四/openapi.json) + 本工程 `src/api/types.ts`（与契约逐字对应） |
+| 接口清单、字段、错误码 | [openapi.json](../simple-shop-doc/阶段五/openapi.json)（v1.8.0 快照） + 本工程 `src/api/types.ts`（与 `@simple-shop/api-contract` 逐字对应） |
 | 页面与登录要求 | `src/router/index.ts` |
 | 业务码 → 界面文案 | `src/constants/messages.ts`（唯一来源） |
 | 订单动作矩阵 | `src/components/order/orderActions.ts` |
@@ -107,11 +107,15 @@ test/            Vitest 单元测试（按模块镜像 validation / composables 
 
 **message 不用于展示**：它是给日志与排查用的 ASCII 英文；界面文案统一由 `constants/messages.ts` 映射，界面从不直接显示后端 message。
 
-### 2. 商品两态 + 下架原因
+### 2. 款两级状态 + 变体库存
 
-状态只有 `ON_SALE` / `OFF_SHELF`；下架原因 `MANUAL` / `STOCK_ZERO` / `SOLD_OUT` 与状态成对展示。**MANUAL 是终态**：库存只读、没有重新上架入口，类别仍可改挂；`STOCK_ZERO` / `SOLD_OUT` 把库存改回大于 0 保存即**自动上架**。
+商品分款（SPU）与变体（SKU）：款只有 `ON_SALE` / `OFF_SHELF` 两态，下架原因 `MANUAL` / `STOCK_ZERO` / `SOLD_OUT` 与状态成对展示；价格、规格与库存都在变体上——价格与规格发布后不可改，库存可逐个变体调整，停售某个变体把它的库存置 0。
 
-阶段四起不再有「有未完成订单不许下架 / 不许清零」的限制：库存不预占、成交才扣减，卖家随时可下架或调库存；成交扣减到 0 仍自动下架（`SOLD_OUT`）。商品是否可购买以后端 `purchasable` 为准，前端不自行推断。
+**MANUAL 是终态**：库存只读、没有重新上架入口，类别仍可改挂；`STOCK_ZERO` / `SOLD_OUT` 下把任一变体库存改回大于 0 保存即**自动上架**。在售时把某个变体改 0 只是该变体不可售，**全部变体为 0 才整款自动下架**；成交扣减同理（全部为 0 才 `SOLD_OUT`）。
+
+阶段四起不再有「有未完成订单不许下架 / 不许清零」的限制：库存不预占、成交才扣减，卖家随时可下架或调库存。商品是否可购买以后端 `purchasable` 为准（款 = 任一变体可售），前端不自行推断。
+
+发布页是「款信息 + 规格矩阵」：规格维度逐行定义，矩阵按组合生成，可删组合与「恢复全部」（已填价格不丢）；款级属性与变体规格分两区，规格值可就地改名并带动整列。矩阵与价格合并逻辑在 `components/goods/skuMatrix.ts`（纯函数，有单元测试）。
 
 ### 3. 订单七态：动作表驱动，成交由买家推进
 
@@ -160,7 +164,8 @@ test/            Vitest 单元测试（按模块镜像 validation / composables 
 ### 8. 状态与金额的契约口径
 
 - 状态枚举一律**大写**：`ON_SALE/OFF_SHELF`、`MANUAL/STOCK_ZERO/SOLD_OUT`、订单七态、售后三态与三种结果。
-- **price 是 JSON 数字**（后端 BigDecimal 直接序列化）；展示统一走 `formatPrice`，发布请求传 Number。
+- **price 是 JSON 数字**（后端 BigDecimal 直接序列化）；展示统一走 `formatPrice`，发布请求按变体传 Number。
+- 列表/详情只给价格区间 `price_min` / `price_max`；发布请求里每个 `skus[]` 各自带 `price` 与 `stock`，订单项按 SKU 展示 `spec_text`。
 - DTO 字段保持 **snake_case**，与后端 JSON 逐字一致，不做驼峰转换。
 - 订单主键字段是 `order_id`（不是 id）；列表与详情只回订单头，明细按订单 ID 单独查。
 - 支付与物流字段只读：`payment_channel` 与 `paid_at` 同生同灭，未支付时都不显示；`carrier` / `tracking_no` 可能含换行。
@@ -173,7 +178,7 @@ test/            Vitest 单元测试（按模块镜像 validation / composables 
 
 ### 10. 前后端双重校验
 
-`validation/` 按域拆分（login/goods/category/logistics），规则与后端一致：名称/类别名 ≤50 码点拒尖括号与换行、价格按 BigDecimal 口径（0<p≤999999.99 两位小数，支持科学计数法）、发布库存 ≥1 调整库存 ≥0、描述文本**各块合计** ≤1000 码点、图集 ≤8 张连主图 ≤9 张、媒体类型与大小本地预检（图 ≤5MB、视频 ≤20MB）、承运商 ≤50 字且单行、运单号 ≤500 字（允许换行）。发布表单基础字段由 `validatePublishForm` 一次校验返回逐字段文案与归一化值。服务端始终是唯一权威。
+`validation/` 按域拆分（login/goods/category/logistics），规则与后端一致：名称/类别名 ≤50 码点拒尖括号与换行、价格按变体逐行校验（0<p≤999999.99 两位小数，支持科学计数法）、发布库存每个变体 ≥1、调整库存 ≥0、款级属性 ≤20 项（key 1–20 字、value 1–50 字、key 不重名）、每个变体规格 ≤5 项（value ≤30 字）、多变体必须 key 集合一致且组合唯一、`sku_code` ≤64 字且不重复、描述文本**各块合计** ≤1000 码点、图集 ≤8 张连主图 ≤9 张、媒体类型与大小本地预检（图 ≤5MB、视频 ≤20MB）、承运商 ≤50 字且单行、运单号 ≤500 字（允许换行）。发布表单（款信息 + 规格矩阵）由 `validatePublishForm` 一次校验返回逐字段文案与归一化值。服务端始终是唯一权威。
 
 ### 11. 列表加载与共享状态
 
@@ -263,7 +268,7 @@ pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/ --name=卖�
 
 | 项             | 说明                                                                       |
 | -------------- | -------------------------------------------------------------------------- |
-| 商品内容不可改 | 发布后名称/价格/描述/图片不可修改,仅库存与类别可调（需求既定）              |
+| 商品内容不可改 | 发布后名称/描述/图片与变体价格、规格不可修改；仅按变体库存、类别与下架可操作（价格按变体，需求既定）              |
 | 孤立媒体文件   | 上传成功但发布失败/放弃时产生,系统不做清理                                 |
 | 描述编辑器     | 媒体行拖拽排序、媒体预览、粘贴/拖入文件均不做（已接受的取舍）               |
 | 类别瀑布流     | CSS 多列布局为列优先顺序;编辑增高时列会重新平衡,相邻卡片可能轻微移位        |

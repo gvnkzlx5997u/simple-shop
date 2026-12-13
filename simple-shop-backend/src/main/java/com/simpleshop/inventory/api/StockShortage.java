@@ -1,11 +1,8 @@
 package com.simpleshop.inventory.api;
 
 /**
- * 一笔扣减里某个商品的库存缺口。{@code required} 是本单需要的数量，
- * {@code available} 是加锁后读到的可用库存；两者之差就是缺口。
+ * 一条库存缺口：某 SKU 需要多少、当前可用多少。下单/成交时整单拒绝，
+ * 调用方把它拼进错误消息，前端据此提示缺货。
  */
-public record StockShortage(
-        String goodsId,
-        int required,
-        int available) {
+public record StockShortage(String skuId, int required, int available) {
 }

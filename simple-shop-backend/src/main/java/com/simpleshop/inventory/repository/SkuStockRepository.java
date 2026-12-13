@@ -11,13 +11,13 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.simpleshop.inventory.entity.GoodsStock;
+import com.simpleshop.inventory.entity.SkuStock;
 
-public interface GoodsStockRepository extends JpaRepository<GoodsStock, String> {
+public interface SkuStockRepository extends JpaRepository<SkuStock, String> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select s from GoodsStock s where s.goodsId = :goodsId")
-    Optional<GoodsStock> findWithLockByGoodsId(@Param("goodsId") String goodsId);
+    @Query("select s from SkuStock s where s.skuId = :skuId")
+    Optional<SkuStock> findWithLockBySkuId(@Param("skuId") String skuId);
 
-    List<GoodsStock> findByGoodsIdIn(Collection<String> goodsIds);
+    List<SkuStock> findBySkuIdIn(Collection<String> skuIds);
 }

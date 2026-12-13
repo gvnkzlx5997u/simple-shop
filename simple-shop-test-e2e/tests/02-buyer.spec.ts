@@ -49,7 +49,7 @@ test.describe('02 买家端浏览与搜索', () => {
     otherL2Id = l2b.id;
 
     keyword = uniqueName('kw');
-    // A：名称含搜索词；B：名称不含，但描述含 —— 用来验证「只匹配名称」
+    // A：名称含搜索词；B：名称不含、描述含 —— 用来验证检索列覆盖描述
     const a = await publishGoods(
       ctx,
       sellerToken,
@@ -78,13 +78,13 @@ test.describe('02 买家端浏览与搜索', () => {
     await expect(buyerGoodsCard(page, goodsA.name)).toHaveCount(1);
   });
 
-  test('T02-02 搜索不匹配描述（只匹配名称）', async ({ page }) => {
+  test('T02-02 搜索同时命中名称与描述（款级检索列含描述）', async ({ page }) => {
     await page.goto(`${BUYER_URL}/goods`);
     await buyerSearch(page, keyword);
     await expect(buyerGoodsCard(page, goodsA.name)).toHaveCount(1);
 
-    // B 的描述里有同一个词，但名称没有 —— 不应出现在结果里
-    await expect(buyerGoodsCard(page, goodsB.name)).toHaveCount(0);
+    // B 的名称没有这个词，但描述里有：1.8 起款级检索列包含描述，应当命中
+    await expect(buyerGoodsCard(page, goodsB.name)).toHaveCount(1);
   });
 
   test('T02-03 两级类别筛选只出该二级下的商品', async ({ page }) => {

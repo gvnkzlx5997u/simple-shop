@@ -18,7 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.simpleshop.category.entity.CategoryL2;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.testing.ApiTestBase;
 
@@ -32,11 +32,11 @@ class FavoriteApiTest extends ApiTestBase {
     @Test
     @DisplayName("游客与卖家令牌都不能收藏")
     void rejectsGuestAndSeller() throws Exception {
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiStatusAndCode(
                 mockMvc.perform(post("/api/buyer/favorites")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_id", goods.getId())))).andReturn(),
+                        .content(json(Map.of("sku_id", goods.getId())))).andReturn(),
                 401, 10002);
         assertApiStatusAndCode(
                 mockMvc.perform(get("/api/buyer/favorites")).andReturn(), 401, 10002);
@@ -52,14 +52,14 @@ class FavoriteApiTest extends ApiTestBase {
     @DisplayName("收藏在售商品后出现在我的收藏")
     void addsFavorite() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         assertApiCode(addFavorite(token, goods.getId()), 0);
 
         JsonNode items = favoriteItems(token);
         assertThat(items).hasSize(1);
         JsonNode item = items.get(0);
-        assertThat(item.path("goods_id").asText()).isEqualTo(goods.getId());
+        assertThat(item.path("sku_id").asText()).isEqualTo(goods.getId());
         assertThat(item.path("name").asText()).isEqualTo(goods.getName());
         assertThat(item.path("detail_available").asBoolean()).isTrue();
         assertThat(item.path("favorited_at").asText()).endsWith("Z");
@@ -69,7 +69,7 @@ class FavoriteApiTest extends ApiTestBase {
     @DisplayName("重复收藏只有一行")
     void repeatedAddIsIdempotent() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         assertApiCode(addFavorite(token, goods.getId()), 0);
         assertApiCode(addFavorite(token, goods.getId()), 0);
@@ -81,7 +81,7 @@ class FavoriteApiTest extends ApiTestBase {
     @DisplayName("收藏已下架商品返回 70002")
     void rejectsOffShelfGoods() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         offShelf(goods, OffShelfReason.MANUAL);
 
         assertApiCode(addFavorite(token, goods.getId()), 70002);
@@ -92,14 +92,14 @@ class FavoriteApiTest extends ApiTestBase {
     @DisplayName("已下架收藏保留展示但不可进详情")
     void offShelfFavoriteStaysButHasNoDetail() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addFavorite(token, goods.getId()), 0);
 
         offShelf(goods, OffShelfReason.MANUAL);
         flushAndClear();
 
         JsonNode item = favoriteItems(token).get(0);
-        assertThat(item.path("goods_id").asText()).isEqualTo(goods.getId());
+        assertThat(item.path("sku_id").asText()).isEqualTo(goods.getId());
         assertThat(item.path("status").asText()).isEqualTo("OFF_SHELF");
         assertThat(item.path("detail_available").asBoolean()).isFalse();
     }
@@ -108,7 +108,7 @@ class FavoriteApiTest extends ApiTestBase {
     @DisplayName("取消收藏后行消失，重复取消仍成功；已下架也能取消")
     void removeIsIdempotentAndAllowsOffShelf() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addFavorite(token, goods.getId()), 0);
 
         offShelf(goods, OffShelfReason.MANUAL);
@@ -124,22 +124,22 @@ class FavoriteApiTest extends ApiTestBase {
     void listsNewestFirst() throws Exception {
         String token = buyerToken();
         CategoryL2 category = createCategory();
-        Goods first = createGoods(category);
-        Goods second = createGoods(category);
+        GoodsSpu first = createGoods(category);
+        GoodsSpu second = createGoods(category);
 
         assertApiCode(addFavorite(token, first.getId()), 0);
         assertApiCode(addFavorite(token, second.getId()), 0);
         // 同一秒内两次插入的 create_at 相同，排序会退化到随机 id 上；把先收藏的显式推到两分钟前，
         // 才能稳定测出「按收藏时间倒序」而不是碰运气。
         jdbcTemplate.update(
-                "update simpleshop_favorite set create_at = ? where fk_goods_id = ?",
+                "update simpleshop_favorite set create_at = ? where fk_sku_id = ?",
                 LocalDateTime.now(ZoneOffset.UTC).minusMinutes(2).truncatedTo(ChronoUnit.SECONDS),
                 first.getId());
 
         JsonNode items = favoriteItems(token);
         assertThat(items).hasSize(2);
-        assertThat(items.get(0).path("goods_id").asText()).isEqualTo(second.getId());
-        assertThat(items.get(1).path("goods_id").asText()).isEqualTo(first.getId());
+        assertThat(items.get(0).path("sku_id").asText()).isEqualTo(second.getId());
+        assertThat(items.get(1).path("sku_id").asText()).isEqualTo(first.getId());
     }
 
     @Test
@@ -147,7 +147,7 @@ class FavoriteApiTest extends ApiTestBase {
     void favoritesAreIsolatedPerBuyer() throws Exception {
         String first = buyerToken();
         String second = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         assertApiCode(addFavorite(first, goods.getId()), 0);
 
@@ -159,7 +159,7 @@ class FavoriteApiTest extends ApiTestBase {
     @DisplayName("商品复售后收藏行自动恢复可进详情，无需同步")
     void restockRestoresDetailAvailable() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addFavorite(token, goods.getId()), 0);
 
         offShelf(goods, OffShelfReason.STOCK_ZERO);
@@ -167,7 +167,7 @@ class FavoriteApiTest extends ApiTestBase {
         assertThat(favoriteItems(token).get(0).path("detail_available").asBoolean()).isFalse();
 
         goods.backOnSale();
-        goodsRepository.saveAndFlush(goods);
+        goodsSpus.saveAndFlush(goods);
         flushAndClear();
         assertThat(favoriteItems(token).get(0).path("detail_available").asBoolean()).isTrue();
     }
@@ -183,7 +183,7 @@ class FavoriteApiTest extends ApiTestBase {
     @DisplayName("重复收藏不改变收藏时间")
     void repeatedAddKeepsFavoritedAt() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addFavorite(token, goods.getId()), 0);
         String firstFavoritedAt = favoriteItems(token).get(0).path("favorited_at").asText();
 
@@ -210,7 +210,7 @@ class FavoriteApiTest extends ApiTestBase {
     @DisplayName("详情页的收藏状态：未收藏 false，收藏后 true，取消后回 false")
     void reportsFavoriteStatus() throws Exception {
         String token = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
 
         assertThat(favoriteStatus(token, goods.getId())).isFalse();
         assertApiCode(addFavorite(token, goods.getId()), 0);
@@ -224,7 +224,7 @@ class FavoriteApiTest extends ApiTestBase {
     void favoriteStatusIsPerBuyerAndSurvivesOffShelf() throws Exception {
         String mine = buyerToken();
         String other = buyerToken();
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addFavorite(mine, goods.getId()), 0);
 
         assertThat(favoriteStatus(mine, goods.getId())).isTrue();
@@ -238,7 +238,7 @@ class FavoriteApiTest extends ApiTestBase {
     @Test
     @DisplayName("未登录查不了收藏状态")
     void favoriteStatusRequiresLogin() throws Exception {
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         assertApiStatusAndCode(
                 mockMvc.perform(get("/api/buyer/favorites/" + goods.getId())).andReturn(),
                 401, 10002);
@@ -262,7 +262,7 @@ class FavoriteApiTest extends ApiTestBase {
         return mockMvc.perform(post("/api/buyer/favorites")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("goods_id", goodsId))))
+                        .content(json(Map.of("sku_id", goodsId))))
                 .andReturn();
     }
 

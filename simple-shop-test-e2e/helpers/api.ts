@@ -203,11 +203,24 @@ export async function categoryTree(ctx: APIRequestContext) {
 
 // ---------- 商品 ----------
 
-export interface PublishInput {
-  name: string;
+/** 一个待发布的变体；价格与库存挂在变体上，单变体商品只给一个。 */
+export interface PublishSkuInput {
   price: string | number;
   stock: number;
+  sku_code?: string;
+  specs?: Array<{ key: string; value: string }>;
+}
+
+export interface PublishInput {
+  name: string;
   category_id: string;
+  /** 便利写法：单变体商品直接给价格与库存，内部组装成 skus。 */
+  price?: string | number;
+  stock?: number;
+  /** 显式写法：多规格时直接给变体列表（与 price/stock 二选一）。 */
+  skus?: PublishSkuInput[];
+  /** 款级属性（材质、保温时长……）：可选，进检索列。 */
+  attributes?: Array<{ key: string; value: string }>;
   description?: Array<{ type: 'TEXT' | 'IMAGE' | 'VIDEO'; text?: string; url?: string }>;
   main_image?: string;
   gallery_images?: string[];
@@ -216,24 +229,82 @@ export interface PublishInput {
 /** 断言只需要这几个字段，不必把整个详情 DTO 带进测试类型。 */
 export type GoodsView = Pick<
   GoodsDetailData,
-  'id' | 'name' | 'status' | 'stock' | 'off_shelf_reason' | 'off_shelf_at'
->;
+  | 'id'
+  | 'name'
+  | 'status'
+  | 'stock'
+  | 'price_min'
+  | 'price_max'
+  | 'sku_count'
+  | 'off_shelf_reason'
+  | 'off_shelf_at'
+> & {
+  /**
+   * 首个变体的 id。
+   *
+   * 商城加购、收藏、下单都以 SKU 为可下单单位，`id` 仍是款(SPU)的 id（详情路由、下架要用）。
+   */
+  skuId: string;
+  /** 全部变体 id，按发布顺序；多规格用例按位置取。 */
+  skuIds: string[];
+};
+
+/** 把详情响应补上变体 id；没有变体的商品不该存在，直接抛错。 */
+function asGoodsView(data: GoodsDetailData): GoodsView {
+  const first = data.skus[0];
+  if (!first) throw new Error(`商品没有变体：${data.id}`);
+  return { ...data, skuId: first.id, skuIds: data.skus.map((sku) => sku.id) };
+}
+
+/** 便利写法与显式写法统一组装成发布请求体。 */
+function toPublishBody(input: PublishInput) {
+  const { price, stock, skus, ...rest } = input;
+  const list = skus ?? (price !== undefined && stock !== undefined ? [{ price, stock }] : []);
+  if (list.length === 0) throw new Error('发布商品要给 skus，或同时给 price 与 stock');
+  return { ...rest, skus: list };
+}
 
 export async function publishGoods(ctx: APIRequestContext, token: string, input: PublishInput) {
-  return ok<GoodsView>(ctx, 'POST', ENDPOINTS.sellerGoods, input, { token });
+  const goods = await ok<GoodsDetailData>(ctx, 'POST', ENDPOINTS.sellerGoods, toPublishBody(input), {
+    token,
+  });
+  return asGoodsView(goods);
 }
 
 export async function getSellerGoods(ctx: APIRequestContext, token: string, id: string) {
-  return ok<GoodsView>(ctx, 'GET', ENDPOINTS.sellerGoodsItem(id), undefined, { token });
+  const goods = await ok<GoodsDetailData>(ctx, 'GET', ENDPOINTS.sellerGoodsItem(id), undefined, {
+    token,
+  });
+  return asGoodsView(goods);
 }
 
-export async function updateStock(ctx: APIRequestContext, token: string, id: string, stock: number) {
-  return ok<GoodsView>(ctx, 'PUT', `/api/seller/goods/${id}/stock`, { stock }, { token });
+/**
+ * 按变体改库存；在售变体改成 0 会让该变体不可售，全款都 0 时整款自动下架（库存耗尽），
+ * 补回正数自动重新上架。默认改首个变体，需要别的变体就传 `skuId`。
+ */
+export async function updateStock(
+  ctx: APIRequestContext,
+  token: string,
+  goods: GoodsView,
+  stock: number,
+  skuId = goods.skuId,
+) {
+  const data = await ok<GoodsDetailData>(
+    ctx,
+    'PUT',
+    ENDPOINTS.sellerGoodsSkuStock(goods.id, skuId),
+    { stock },
+    { token },
+  );
+  return asGoodsView(data);
 }
 
 /** 手动下架（终态：没有重新上架接口）。有未完成订单时返回 20020。 */
 export async function offShelf(ctx: APIRequestContext, token: string, id: string) {
-  return ok<GoodsView>(ctx, 'POST', `/api/seller/goods/${id}/off-shelf`, {}, { token });
+  const goods = await ok<GoodsDetailData>(ctx, 'POST', `/api/seller/goods/${id}/off-shelf`, {}, {
+    token,
+  });
+  return asGoodsView(goods);
 }
 
 /** 改挂二级类别；所有状态都能改（包括手动下架的终态商品）。 */
@@ -243,9 +314,14 @@ export async function changeGoodsCategory(
   id: string,
   categoryId: string,
 ) {
-  return ok<GoodsView>(ctx, 'PUT', `/api/seller/goods/${id}/category`, {
-    category_id: categoryId,
-  }, { token });
+  const goods = await ok<GoodsDetailData>(
+    ctx,
+    'PUT',
+    `/api/seller/goods/${id}/category`,
+    { category_id: categoryId },
+    { token },
+  );
+  return asGoodsView(goods);
 }
 
 /** 买家侧公共列表（匿名可访问）。 */
@@ -271,24 +347,24 @@ export type OrderRow = OrderData;
 export type OrderItemRow = OrderItemData;
 
 /** 加购；非在售商品返回 70001。接口只回成功/失败，不回明细。 */
-export async function addToCart(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
-  return ok(ctx, 'POST', ENDPOINTS.buyerCart, { goods_id: goodsId }, { token: buyerToken });
+export async function addToCart(ctx: APIRequestContext, buyerToken: string, skuId: string) {
+  return ok(ctx, 'POST', ENDPOINTS.buyerCart, { sku_id: skuId }, { token: buyerToken });
 }
 
 export async function listCart(ctx: APIRequestContext, buyerToken: string) {
   return ok<CartListData>(ctx, 'GET', ENDPOINTS.buyerCart, undefined, { token: buyerToken });
 }
 
-export async function removeFromCart(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
-  return ok(ctx, 'DELETE', ENDPOINTS.buyerCartItem(goodsId), undefined, { token: buyerToken });
+export async function removeFromCart(ctx: APIRequestContext, buyerToken: string, skuId: string) {
+  return ok(ctx, 'DELETE', ENDPOINTS.buyerCartItem(skuId), undefined, { token: buyerToken });
 }
 
-export async function addFavorite(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
-  return ok(ctx, 'POST', '/api/buyer/favorites', { goods_id: goodsId }, { token: buyerToken });
+export async function addFavorite(ctx: APIRequestContext, buyerToken: string, skuId: string) {
+  return ok(ctx, 'POST', '/api/buyer/favorites', { sku_id: skuId }, { token: buyerToken });
 }
 
-export async function removeFavorite(ctx: APIRequestContext, buyerToken: string, goodsId: string) {
-  return ok(ctx, 'DELETE', `/api/buyer/favorites/${goodsId}`, undefined, { token: buyerToken });
+export async function removeFavorite(ctx: APIRequestContext, buyerToken: string, skuId: string) {
+  return ok(ctx, 'DELETE', `/api/buyer/favorites/${skuId}`, undefined, { token: buyerToken });
 }
 
 export async function listFavorites(ctx: APIRequestContext, buyerToken: string) {

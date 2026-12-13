@@ -18,7 +18,7 @@ import org.springframework.http.MediaType;
 
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.address.entity.Address;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.testing.ApiTestBase;
 
 /**
@@ -36,8 +36,8 @@ class OrderQueryApiTest extends ApiTestBase {
     void buyerListShowsOwnOrdersNewestFirst() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods first = createGoods(createCategory());
-        Goods second = createGoods(createCategory());
+        GoodsSpu first = createGoods(createCategory());
+        GoodsSpu second = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
         String olderId = place(token, address.getId(), first.getId(), 1);
@@ -68,7 +68,7 @@ class OrderQueryApiTest extends ApiTestBase {
     void filtersByStatusAndRejectsUnknown() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
         String paidId = place(token, address.getId(), goods.getId(), 1);
@@ -104,7 +104,7 @@ class OrderQueryApiTest extends ApiTestBase {
     void buyerDetailExcludesItems() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         String orderId = place(token, address.getId(), goods.getId(), 1);
 
@@ -128,7 +128,7 @@ class OrderQueryApiTest extends ApiTestBase {
     void itemsReturnSnapshotWithAmount() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         String orderId = place(token, address.getId(), goods.getId(), 2);
 
@@ -156,8 +156,8 @@ class OrderQueryApiTest extends ApiTestBase {
     void sellerListFiltersByBuyerGoodsAndStatus() throws Exception {
         BuyerAccount firstBuyer = createBuyer();
         BuyerAccount secondBuyer = createBuyer();
-        Goods firstGoods = createGoods(createCategory());
-        Goods secondGoods = createGoods(createCategory());
+        GoodsSpu firstGoods = createGoods(createCategory());
+        GoodsSpu secondGoods = createGoods(createCategory());
         String firstToken = bearer(loginBuyer(firstBuyer.getUsername(), PASSWORD));
         String secondToken = bearer(loginBuyer(secondBuyer.getUsername(), PASSWORD));
 
@@ -185,7 +185,7 @@ class OrderQueryApiTest extends ApiTestBase {
     void sellerSeesAnyOrder() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String orderId = place(bearer(loginBuyer(buyer.getUsername(), PASSWORD)),
                 address.getId(), goods.getId(), 1);
         String seller = bearer(loginSeller("Abcd@1234"));
@@ -214,7 +214,7 @@ class OrderQueryApiTest extends ApiTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "address_id", addressId,
-                                "items", List.of(Map.of("goods_id", goodsId,
+                                "items", List.of(Map.of("sku_id", goodsId,
                                         "quantity", quantity))))))
                 .andExpect(status().isOk())
                 .andReturn();

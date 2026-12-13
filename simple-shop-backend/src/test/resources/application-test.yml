@@ -17,6 +17,9 @@ simple-shop:
     timeout-scan-interval-ms: 3600000
 
 logging:
+  # 测试不断言日志：启动、连接池、SQL 之类的 INFO 只增加噪声，
+  # 需要排查时把 root 临时调到 info，或看 surefire-reports/*-output.txt。
   level:
+    root: warn
     org.hibernate.SQL: warn
     org.hibernate.orm.jdbc.bind: warn

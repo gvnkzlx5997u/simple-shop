@@ -15,7 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.simpleshop.account.entity.BuyerAccount;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.enums.GoodsStatus;
 import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.order.entity.Order;
@@ -37,14 +37,14 @@ class BuyerReceiptApiTest extends ApiTestBase {
     void deductsStockAndMarksSoldOut() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = shippedOrder(buyer, 1);
-        Goods goods = goodsOf(order);
+        GoodsSpu goods = goodsOf(order);
         setStock(goods, 1);
 
         assertApiCode(confirmReceipt(buyer, order.getId()), 0);
 
         assertThat(reload(order).getStatus()).isEqualTo(OrderStatus.COMPLETED);
         assertThat(stockOf(goods)).isZero();
-        Goods after = reloadGoods(goods);
+        GoodsSpu after = reloadGoods(goods);
         assertThat(after.getStatus()).isEqualTo(GoodsStatus.OFF_SHELF);
         assertThat(after.getOffShelfReason()).isEqualTo(OffShelfReason.SOLD_OUT);
     }
@@ -54,7 +54,7 @@ class BuyerReceiptApiTest extends ApiTestBase {
     void offShelfGoodsCompletesWithoutDeduction() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = shippedOrder(buyer, 1);
-        Goods goods = goodsOf(order);
+        GoodsSpu goods = goodsOf(order);
         setStock(goods, 2);
         offShelf(goods, OffShelfReason.MANUAL);
 
@@ -62,7 +62,7 @@ class BuyerReceiptApiTest extends ApiTestBase {
 
         assertThat(reload(order).getStatus()).isEqualTo(OrderStatus.COMPLETED);
         assertThat(stockOf(goods)).isEqualTo(2);
-        Goods after = reloadGoods(goods);
+        GoodsSpu after = reloadGoods(goods);
         assertThat(after.getStatus()).isEqualTo(GoodsStatus.OFF_SHELF);
         assertThat(after.getOffShelfReason()).isEqualTo(OffShelfReason.MANUAL);
     }
@@ -72,7 +72,7 @@ class BuyerReceiptApiTest extends ApiTestBase {
     void rejectsShortageAndAllowsRetry() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = shippedOrder(buyer, 2);
-        Goods goods = goodsOf(order);
+        GoodsSpu goods = goodsOf(order);
         setStock(goods, 1);
 
         assertApiCode(confirmReceipt(buyer, order.getId()), 60004);
@@ -117,7 +117,7 @@ class BuyerReceiptApiTest extends ApiTestBase {
     void confirmsOnlyOnce() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = shippedOrder(buyer, 1);
-        Goods goods = goodsOf(order);
+        GoodsSpu goods = goodsOf(order);
         setStock(goods, 2);
 
         assertApiCode(confirmReceipt(buyer, order.getId()), 0);
@@ -155,14 +155,14 @@ class BuyerReceiptApiTest extends ApiTestBase {
 
     private Order placeOrder(BuyerAccount buyer, int quantity) throws Exception {
         var address = createAddress(buyer);
-        Goods goods = createGoods(createCategory());
+        GoodsSpu goods = createGoods(createCategory());
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         var result = mockMvc.perform(post("/api/buyer/orders")
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "address_id", address.getId(),
-                                "items", List.of(Map.of("goods_id", goods.getId(),
+                                "items", List.of(Map.of("sku_id", goods.getId(),
                                         "quantity", quantity))))))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -191,14 +191,14 @@ class BuyerReceiptApiTest extends ApiTestBase {
                 .andReturn();
     }
 
-    private Goods goodsOf(Order order) {
+    private GoodsSpu goodsOf(Order order) {
         String goodsId = orderItems.findByOrder_IdOrderByGoodsNameAscIdAsc(order.getId())
                 .get(0)
-                .getGoodsId();
-        return goodsRepository.findById(goodsId).orElseThrow();
+                .getSkuId();
+        return goodsSpus.findById(goodsId).orElseThrow();
     }
 
-    private int stockOf(Goods goods) {
+    private int stockOf(GoodsSpu goods) {
         return stockItems.findById(goods.getId()).orElseThrow().getAvailable();
     }
 
@@ -207,8 +207,8 @@ class BuyerReceiptApiTest extends ApiTestBase {
         return orders.findById(order.getId()).orElseThrow();
     }
 
-    private Goods reloadGoods(Goods goods) {
+    private GoodsSpu reloadGoods(GoodsSpu goods) {
         flushAndClear();
-        return goodsRepository.findById(goods.getId()).orElseThrow();
+        return goodsSpus.findById(goods.getId()).orElseThrow();
     }
 }

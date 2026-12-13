@@ -46,7 +46,7 @@ test.describe.serial('02c 买家订单列表与详情', () => {
     );
     buyerToken = await newBuyer(ctx, buyer);
     for (let i = 0; i < PREORDERS; i += 1) {
-      await placeOrder(ctx, buyerToken, [{ goods_id: goods.id, quantity: 1 }]);
+      await placeOrder(ctx, buyerToken, [{ sku_id: goods.skuId, quantity: 1 }]);
     }
   });
 
@@ -55,7 +55,7 @@ test.describe.serial('02c 买家订单列表与详情', () => {
   });
 
   test('T02c-01 单件经购物车下单 → 跳详情、待支付、金额正确', async ({ page }) => {
-    await addToCart(ctx, buyerToken, goods.id);
+    await addToCart(ctx, buyerToken, goods.skuId);
     await buyerLoginUi(page, buyer.username, buyer.password);
     await buyerOpenCart(page);
     await page.getByRole('button', { name: '去结算' }).click();

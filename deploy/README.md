@@ -97,7 +97,7 @@ cd deploy
 docker compose build --pull
 
 REG=registry.cn-hangzhou.aliyuncs.com/<命名空间>
-TAG=v1.7.2
+TAG=v1.8.0
 docker tag simple-shop-backend:latest  $REG/simple-shop-backend:$TAG
 docker tag simple-shop-frontend:latest $REG/simple-shop-frontend:$TAG
 docker push --platform linux/amd64 $REG/simple-shop-backend:$TAG
@@ -111,14 +111,14 @@ docker push --platform linux/amd64 $REG/simple-shop-frontend:$TAG
 ## 升级与回滚
 
 - **数据库按阶段重建**：旧数据卷不能跨阶段复用。先备份，再 `docker compose down -v`（或换项目名/卷名）后首次启动。**`down -v` 会删数据，执行前必须与人类确认。**
-- **v1.6.1 → v1.7.x 不需要重建库**：v1.7.0 的 V6 只新增 `simpleshop_session` 与 `simpleshop_agent_api_key` 两张表，Flyway 启动时自动追加；v1.7.1 与 v1.7.2 都没有新迁移。下面这条「按 V4 重建」只属于阶段四那一次升级。
+- **v1.6.1 → v1.8.0 不需要重建库**：V6 只新增 `simpleshop_session` 与 `simpleshop_agent_api_key` 两张表；V7 只新增表与可空列；V8 原地把 `goods` 改名 `goods_spu`、复制出 `goods_sku` 并改指引用。Flyway 启动时自动追加。下面这条「按 V4 重建」只属于阶段四那一次升级。
 - 阶段四要求按 V4 重建：V4 给订单加的是 `NOT NULL` 无默认值的收货快照列，**订单表必须为空**才能执行；旧库会启动失败，不要关 Flyway 校验硬绕。
 - 云端升级/回滚要**同时**改 `BACKEND_IMAGE` 与 `FRONTEND_IMAGE`，只换一个会出现前后端契约错版。
 
 ## 构建约定
 
 - 基础镜像统一用 Docker Hub 官方源；不要再引入 `IMAGE_PREFIX` / `REGISTRY` 前缀机制。构建网络受限时配置 Docker 代理，而不是改镜像名前缀。
-- **构建必须带 `--pull`**（`docker compose build --pull`）。JDK 用 `eclipse-temurin:21-jre`、nginx 用 `nginx:1.30-alpine`，都是分支滚动 tag；不加 `--pull` 会复用缓存层，继续跑带 CVE-2026-114938 的 21.0.13。发布前用 `docker run --rm --entrypoint java <镜像> -version` 复核（期望 ≥ 21.0.13.1+2），结果记进交付说明。版本现状、推送参数与升级口径见[阶段四 安装与部署手册](../simple-shop-doc/阶段四/阶段四-安装与部署手册.md) §3 与 §11；v1.7.2 只改前端构建链，推送与 CVE 复核口径不变。
+- **构建必须带 `--pull`**（`docker compose build --pull`）。JDK 用 `eclipse-temurin:21-jre`、nginx 用 `nginx:1.30-alpine`，都是分支滚动 tag；不加 `--pull` 会复用缓存层，继续跑带 CVE-2026-114938 的 21.0.13。发布前用 `docker run --rm --entrypoint java <镜像> -version` 复核（期望 ≥ 21.0.13.1+2），结果记进交付说明。版本现状、推送参数与升级口径见[阶段四 安装与部署手册](../simple-shop-doc/阶段四/阶段四-安装与部署手册.md) §3 与 §11；v1.8.0 只改业务与 V8 迁移，构建与推送口径不变。
 - 前端唯一锁文件是根 `pnpm-lock.yaml`，镜像用 `--frozen-lockfile` 安装；改了任何 `package.json` 后必须先在仓库根 `pnpm install` 并提交锁文件，否则镜像构建会在安装阶段失败。
 - 后端运行阶段的 apt 层是「基础镜像已带 curl 就跳过，缺失才安装」，不要改回无条件 `apt-get update`。
 - 前端镜像由 `deploy/frontend/Dockerfile` 用仓库根上下文构建，同时产出买家 `/` 与卖家 `/seller/` 两个产物；卖家工程只保留 `pnpm preview`，不再有独立 Dockerfile/nginx.conf。

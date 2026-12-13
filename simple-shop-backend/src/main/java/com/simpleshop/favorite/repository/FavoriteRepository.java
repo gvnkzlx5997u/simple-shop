@@ -16,18 +16,18 @@ public interface FavoriteRepository extends JpaRepository<Favorite, String> {
     /** 收藏列表：最近收藏的在前，与索引 idx_favorite_buyer_create 一致。 */
     Page<Favorite> findByBuyerIdOrderByCreateAtDescIdDesc(String buyerId, Pageable pageable);
 
-    boolean existsByBuyerIdAndGoodsId(String buyerId, String goodsId);
+    boolean existsByBuyerIdAndSkuId(String buyerId, String skuId);
 
     /**
-     * 按「买家 + 商品」删除，返回删除行数。
+     * 按「买家 + SKU」删除，返回删除行数。
      *
      * <p>与购物车同理用一条批量 delete：派生删除会先 select 再 remove，并发取消同一件时
      * 后一个会抛 {@code ObjectOptimisticLockingFailureException}，「取消幂等」在并发下就变成 500。
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from Favorite f where f.buyerId = :buyerId and f.goodsId = :goodsId")
-    int deleteByBuyerIdAndGoodsId(
-            @Param("buyerId") String buyerId, @Param("goodsId") String goodsId);
+    @Query("delete from Favorite f where f.buyerId = :buyerId and f.skuId = :skuId")
+    int deleteByBuyerIdAndSkuId(
+            @Param("buyerId") String buyerId, @Param("skuId") String skuId);
 
     /**
      * 幂等收藏：唯一键冲突时原地不动，不加行也不改收藏时间。
@@ -37,14 +37,14 @@ public interface FavoriteRepository extends JpaRepository<Favorite, String> {
      */
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            insert into simpleshop_favorite (id, fk_buyer_id, fk_goods_id, create_at)
-            values (:id, :buyerId, :goodsId, :createAt)
-            on duplicate key update fk_goods_id = fk_goods_id
+            insert into simpleshop_favorite (id, fk_buyer_id, fk_sku_id, create_at)
+            values (:id, :buyerId, :skuId, :createAt)
+            on duplicate key update fk_sku_id = fk_sku_id
             """,
             nativeQuery = true)
     int insertIfAbsent(
             @Param("id") String id,
             @Param("buyerId") String buyerId,
-            @Param("goodsId") String goodsId,
+            @Param("skuId") String skuId,
             @Param("createAt") LocalDateTime createAt);
 }

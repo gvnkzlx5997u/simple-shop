@@ -1,6 +1,7 @@
 package com.simpleshop.testing;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,17 +26,20 @@ import com.simpleshop.account.repository.BuyerAccountRepository;
 import com.simpleshop.account.repository.SellerAccountRepository;
 import com.simpleshop.common.auth.PasswordHasher;
 import com.simpleshop.common.auth.SessionStore;
+import com.simpleshop.common.time.DatabaseTimeProvider;
 import com.simpleshop.category.entity.CategoryL1;
 import com.simpleshop.category.entity.CategoryL2;
 import com.simpleshop.category.repository.CategoryL1Repository;
 import com.simpleshop.category.repository.CategoryL2Repository;
-import com.simpleshop.goods.entity.Goods;
+import com.simpleshop.goods.entity.GoodsSku;
+import com.simpleshop.goods.entity.GoodsSpu;
 import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.goods.repository.GoodsContentBlockRepository;
 import com.simpleshop.goods.repository.GoodsImageRepository;
-import com.simpleshop.goods.repository.GoodsRepository;
-import com.simpleshop.inventory.entity.GoodsStock;
-import com.simpleshop.inventory.repository.GoodsStockRepository;
+import com.simpleshop.goods.repository.GoodsSkuRepository;
+import com.simpleshop.goods.repository.GoodsSpuRepository;
+import com.simpleshop.inventory.entity.SkuStock;
+import com.simpleshop.inventory.repository.SkuStockRepository;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.entity.OrderLine;
 import com.simpleshop.order.entity.ReceiverSnapshot;
@@ -49,6 +53,9 @@ import com.simpleshop.order.support.OrderNoGenerator;
 @Transactional
 public abstract class DataLayerTestBase {
 
+    /** 夹具统一价：只在测试里用，价格规则本身由 GoodsDataTest 覆盖。 */
+    protected static final BigDecimal DEFAULT_PRICE = new BigDecimal("99.99");
+
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
         TestDatabase.register(registry);
@@ -59,10 +66,11 @@ public abstract class DataLayerTestBase {
     @Autowired protected AddressRepository addresses;
     @Autowired protected CategoryL1Repository categoryL1s;
     @Autowired protected CategoryL2Repository categoryL2s;
-    @Autowired protected GoodsRepository goodsRepository;
+    @Autowired protected GoodsSpuRepository goodsSpus;
+    @Autowired protected GoodsSkuRepository goodsSkus;
     @Autowired protected GoodsImageRepository goodsImages;
     @Autowired protected GoodsContentBlockRepository contentBlocks;
-    @Autowired protected GoodsStockRepository stockItems;
+    @Autowired protected SkuStockRepository stockItems;
     @Autowired protected OrderRepository orders;
     @Autowired protected OrderItemRepository orderItems;
     @Autowired protected OrderNoGenerator orderNoGenerator;
@@ -90,8 +98,7 @@ public abstract class DataLayerTestBase {
     /**
      * 下单要选地址：直接落一条，不走还没实现的地址接口。
      *
-     * <p>只有该买家的第一条才是默认——同一买家建两条默认会撞唯一索引，而测试里
-     * 「一个买家下多单」很常见。
+     * <p>只有该买家的第一条才是默认——同一买家建两条默认会撞唯一索引。
      */
     protected Address createAddress(BuyerAccount buyer) {
         boolean first = addresses.countByBuyerId(buyer.getId()) == 0;
@@ -99,24 +106,44 @@ public abstract class DataLayerTestBase {
                 buyer.getId(), "张三", "13800000000", "北京市朝阳区某路 1 号", first));
     }
 
-    protected Goods createGoods(CategoryL2 category) {
-        Goods goods = goodsRepository.saveAndFlush(
-                Goods.publish(unique("商品-"), new BigDecimal("99.99"), category));
-        stockItems.saveAndFlush(GoodsStock.initialize(goods.getId(), 3));
-        return goods;
+    /**
+     * 单变体商品夹具：款 + 一个变体，库存 3。
+     *
+     * <p>变体 id 复用款 id，测试里一个 id 既能当款查详情、又能当 SKU 加购/下单；
+     * 线上发布走 {@code SellerGoodsServiceImpl}，两条 id 由各自实体生成，不会重合。
+     */
+    protected GoodsSpu createGoods(CategoryL2 category) {
+        GoodsSpu spu = goodsSpus.saveAndFlush(
+                GoodsSpu.publish(unique("商品-"), category));
+        insertSku(spu.getId(), spu.getId(), DEFAULT_PRICE, 3);
+        return spu;
     }
 
-    protected void setStock(Goods goods, int available) {
-        GoodsStock stock = stockItems.findById(goods.getId())
+    /** 直接落一个变体：id 与款 id 相同，测试用同一个 id 直接访问 SKU。 */
+    protected GoodsSku insertSku(String spuId, String skuId, BigDecimal price, int stock) {
+        LocalDateTime now = DatabaseTimeProvider.utcNow();
+        jdbcTemplate.update("""
+                insert into simpleshop_goods_sku
+                    (id, fk_spu_id, sku_code, price, specs, spec_text, image_url,
+                     sort_no, create_at, update_at)
+                values (?, ?, null, ?, null, '', null, 1, ?, ?)
+                """, skuId, spuId, price, now, now);
+        stockItems.saveAndFlush(SkuStock.initialize(skuId, stock));
+        return goodsSkus.findById(skuId).orElseThrow();
+    }
+
+    protected void setStock(GoodsSpu goods, int available) {
+        SkuStock stock = stockItems.findById(goods.getId())
                 .orElseThrow(() -> new IllegalStateException("stock row missing"));
         stock.setAvailable(available);
         stockItems.saveAndFlush(stock);
     }
 
     /** 直接按领域方法改状态，用于准备「已下架」的夹具。 */
-    protected Goods offShelf(Goods goods, OffShelfReason reason) {
-        goods.offShelf(reason);
-        return goodsRepository.saveAndFlush(goods);
+    protected GoodsSpu offShelf(GoodsSpu goods, OffShelfReason reason) {
+        GoodsSpu managed = goodsSpus.findById(goods.getId()).orElseThrow();
+        managed.offShelf(reason);
+        return goodsSpus.saveAndFlush(managed);
     }
 
     protected void flushAndClear() {
@@ -124,13 +151,14 @@ public abstract class DataLayerTestBase {
         entityManager.clear();
     }
 
-    /** 建一笔待支付订单：单商品、指定数量，用于订单相关测试的夹具。 */
-    protected Order createOrder(BuyerAccount buyer, Goods goods, int quantity) {
+    /** 建一笔待支付订单：单 SKU、指定数量，用于订单相关测试的夹具。 */
+    protected Order createOrder(BuyerAccount buyer, GoodsSpu goods, int quantity) {
         Order order = Order.place(
                 orderNoGenerator.next(),
                 buyer.getId(),
                 receiver(),
-                List.of(new OrderLine(goods.getId(), goods.getName(), goods.getPrice(), quantity)));
+                List.of(new OrderLine(
+                        goods.getId(), goods.getName(), "", DEFAULT_PRICE, quantity)));
         return orders.saveAndFlush(order);
     }
 

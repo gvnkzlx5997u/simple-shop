@@ -1,7 +1,7 @@
 package com.simpleshop.goods.entity;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 
 import jakarta.persistence.Column;
@@ -24,16 +24,21 @@ import com.simpleshop.common.id.Ids;
 import com.simpleshop.common.time.DatabaseTimeProvider;
 import com.simpleshop.goods.enums.GoodsStatus;
 import com.simpleshop.goods.enums.OffShelfReason;
+import com.simpleshop.goods.support.SpecItem;
 
 /**
- * 商品。描述文本、图片和视频分别由子表保存，库存由独立的库存聚合持有。
+ * 商品款（SPU）：买家看到的「一款商品」，承载名称、类别、描述、媒体与上下架。
  *
- * <p>状态与下架原因必须成对变化，因此只暴露 {@link #offShelf(OffShelfReason)} 与
- * {@link #backOnSale()} 两个入口，不提供单独写入 status 或 offShelfReason 的方法。
+ * <p>价格、库存与规格在变体（{@link GoodsSku}）上：同一款可以有多个可下单规格。
+ * 上下架仍然只有款一个状态——手动下架是整款下架，库存耗尽售罄也是整款售罄；
+ * 单个变体停售用库存 0 表达，不引入第二套状态机。
+ *
+ * <p>描述同时存两份：{@code content_block} 给 Web 富文本渲染，
+ * {@code descriptionText} 是纯文本拼接，供 feed 与检索；两者在同一次发布里生成。
  */
 @Entity
-@Table(name = "simpleshop_goods")
-public class Goods {
+@Table(name = "simpleshop_goods_spu")
+public class GoodsSpu {
 
     @Id
     @Column(length = 50)
@@ -41,9 +46,6 @@ public class Goods {
 
     @Column(nullable = false, length = 50)
     private String name;
-
-    @Column(nullable = false, precision = 8, scale = 2)
-    private BigDecimal price;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "fk_category_id", nullable = false)
@@ -61,6 +63,19 @@ public class Goods {
     @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime offShelfAt;
 
+    /** TEXT 块按顺序拼接的纯文本；没有文本块时为空。 */
+    @Column(name = "description_text")
+    private String descriptionText;
+
+    /** 描述性属性（材质、保温时长……），全部变体共享；变体规格不放在这里。 */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "attributes")
+    private List<SpecItem> attributes;
+
+    /** 检索投影：名称 + 描述 + 属性 + 全部规格 + 编码，已归一化。 */
+    @Column(name = "search_text")
+    private String searchText;
+
     @Column(name = "create_at", nullable = false)
     @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime createAt;
@@ -69,21 +84,30 @@ public class Goods {
     @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime updateAt;
 
-    protected Goods() {
+    protected GoodsSpu() {
     }
 
-    public static Goods publish(String name, BigDecimal price, CategoryL2 category) {
-        Goods value = new Goods();
-        value.id = Ids.next("G");
+    public static GoodsSpu publish(String name, CategoryL2 category) {
+        GoodsSpu value = new GoodsSpu();
+        value.id = Ids.next("SPU");
         value.name = name;
-        value.price = price;
         value.category = category;
         value.status = GoodsStatus.ON_SALE;
         return value;
     }
 
     /**
-     * 下架：状态、原因与时间同时写入。只在售商品可以下架，调用方负责业务分支。
+     * 发布时一次性写入描述与检索投影。没有单独的 setter：这三列必须同批更新，
+     * 留出单列入口就会出现「描述改了、检索文本还是旧的」。
+     */
+    public void applyContent(String descriptionText, List<SpecItem> attributes, String searchText) {
+        this.descriptionText = descriptionText;
+        this.attributes = attributes == null ? List.of() : List.copyOf(attributes);
+        this.searchText = searchText;
+    }
+
+    /**
+     * 下架：状态、原因与时间同时写入。只在售款可以下架，调用方负责业务分支。
      */
     public void offShelf(OffShelfReason reason) {
         if (status != GoodsStatus.ON_SALE) {
@@ -114,7 +138,7 @@ public class Goods {
         return status == GoodsStatus.ON_SALE;
     }
 
-    /** 库存耗尽（非手动）下架的商品，补货后可以自动复售。 */
+    /** 库存耗尽（非手动）下架的款，补货后可以自动复售。 */
     public boolean isRestockable() {
         return status == GoodsStatus.OFF_SHELF && offShelfReason.restockable();
     }
@@ -143,10 +167,6 @@ public class Goods {
         return name;
     }
 
-    public BigDecimal getPrice() {
-        return price;
-    }
-
     public CategoryL2 getCategory() {
         return category;
     }
@@ -161,6 +181,18 @@ public class Goods {
 
     public LocalDateTime getOffShelfAt() {
         return offShelfAt;
+    }
+
+    public String getDescriptionText() {
+        return descriptionText;
+    }
+
+    public List<SpecItem> getAttributes() {
+        return attributes == null ? List.of() : attributes;
+    }
+
+    public String getSearchText() {
+        return searchText;
     }
 
     public LocalDateTime getCreateAt() {

@@ -100,7 +100,7 @@ test.describe('01 认证与令牌隔离', () => {
     const sellerToken = await sellerLogin(ctx);
 
     // 阶段二这里打的是 /api/buyer/intentions（已下线），换成仍然存在的加购接口
-    const result = await call(ctx, 'POST', '/api/buyer/cart', { goods_id: 'NOT-EXIST' }, {
+    const result = await call(ctx, 'POST', '/api/buyer/cart', { sku_id: 'NOT-EXIST' }, {
       token: sellerToken,
     });
     expect(

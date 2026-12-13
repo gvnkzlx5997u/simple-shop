@@ -59,8 +59,8 @@ test.describe.serial('10 买家结算与支付', () => {
     const buyer = buyerFixture('co01');
     const token = await newBuyer(ctx, buyer);
     await createAddress(ctx, token, addressFixture(1));
-    await addToCart(ctx, token, goodsA.id);
-    await addToCart(ctx, token, goodsB.id);
+    await addToCart(ctx, token, goodsA.skuId);
+    await addToCart(ctx, token, goodsB.skuId);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await buyerOpenCart(page);
@@ -75,7 +75,7 @@ test.describe.serial('10 买家结算与支付', () => {
   test('CO-02 无地址空态', async ({ page }) => {
     const buyer = buyerFixture('co02');
     const token = await newBuyer(ctx, buyer);
-    await addToCart(ctx, token, goodsA.id);
+    await addToCart(ctx, token, goodsA.skuId);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await buyerOpenCheckout(page);
@@ -89,7 +89,7 @@ test.describe.serial('10 买家结算与支付', () => {
     const buyer = buyerFixture('co03');
     const token = await newBuyer(ctx, buyer);
     await createAddress(ctx, token, addressFixture(1));
-    await addToCart(ctx, token, goodsA.id);
+    await addToCart(ctx, token, goodsA.skuId);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await buyerOpenCart(page);
@@ -105,7 +105,7 @@ test.describe.serial('10 买家结算与支付', () => {
     const buyer = buyerFixture('co04');
     const token = await newBuyer(ctx, buyer);
     await createAddress(ctx, token, addressFixture(1));
-    await addToCart(ctx, token, goodsA.id);
+    await addToCart(ctx, token, goodsA.skuId);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await buyerOpenCart(page);
@@ -124,7 +124,7 @@ test.describe.serial('10 买家结算与支付', () => {
   test('CO-05 待支付详情：倒计时递减、支付入口可见', async ({ page }) => {
     const buyer = buyerFixture('co05');
     const token = await newBuyer(ctx, buyer);
-    const order = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await page.goto(`${BUYER_URL}/orders/${order.order_id}`);
@@ -152,7 +152,7 @@ test.describe.serial('10 买家结算与支付', () => {
     ];
     const orders = [];
     for (const _ of channels) {
-      orders.push(await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]));
+      orders.push(await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]));
     }
 
     await buyerLoginUi(page, buyer.username, buyer.password);
@@ -174,7 +174,7 @@ test.describe.serial('10 买家结算与支付', () => {
   test('CO-07 未选渠道不可提交', async ({ page }) => {
     const buyer = buyerFixture('co07');
     const token = await newBuyer(ctx, buyer);
-    const order = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await page.goto(`${BUYER_URL}/orders/${order.order_id}/pay`);
@@ -187,7 +187,7 @@ test.describe.serial('10 买家结算与支付', () => {
   test('CO-08 已支付不可再付', async ({ page }) => {
     const buyer = buyerFixture('co08');
     const token = await newBuyer(ctx, buyer);
-    const order = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]);
     await payOrder(ctx, token, order.order_id, 'WECHAT');
 
     await buyerLoginUi(page, buyer.username, buyer.password);
@@ -210,7 +210,7 @@ test.describe.serial('10 买家结算与支付', () => {
     );
     const buyer = buyerFixture('co09');
     const token = await newBuyer(ctx, buyer);
-    const order = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await page.goto(`${BUYER_URL}/orders/${order.order_id}/pay`);
@@ -231,7 +231,7 @@ test.describe.serial('10 买家结算与支付', () => {
   test('CO-10 已支付取消 → 全额退款', async ({ page }) => {
     const buyer = buyerFixture('co10');
     const token = await newBuyer(ctx, buyer);
-    const order = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 2 }]);
+    const order = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 2 }]);
     await payOrder(ctx, token, order.order_id, 'ALIPAY');
 
     await buyerLoginUi(page, buyer.username, buyer.password);
@@ -250,7 +250,7 @@ test.describe.serial('10 买家结算与支付', () => {
   test('CO-11 待支付取消不退款', async ({ page }) => {
     const buyer = buyerFixture('co11');
     const token = await newBuyer(ctx, buyer);
-    const order = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await page.goto(`${BUYER_URL}/orders/${order.order_id}`);
@@ -268,7 +268,7 @@ test.describe.serial('10 买家结算与支付', () => {
   test('CO-12 支付参数校验（接口层）', async () => {
     const buyer = buyerFixture('co12');
     const token = await newBuyer(ctx, buyer);
-    const order = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]);
 
     const missing = await ctx.fetch(`/api/buyer/orders/${order.order_id}/pay`, {
       method: 'POST',
@@ -301,7 +301,7 @@ test.describe.serial('10 买家结算与支付', () => {
     );
     const buyer = buyerFixture('co13');
     const token = await newBuyer(ctx, buyer);
-    const order = await placeOrder(ctx, token, [{ goods_id: goodsA.id, quantity: 1 }]);
+    const order = await placeOrder(ctx, token, [{ sku_id: goodsA.skuId, quantity: 1 }]);
 
     await buyerLoginUi(page, buyer.username, buyer.password);
     await page.waitForTimeout(65_000);
