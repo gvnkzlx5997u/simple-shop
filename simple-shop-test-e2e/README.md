@@ -1,7 +1,7 @@
 # simple-shop E2E
 
 > **阶段进度：已按 v1.8.0 商品 SKU 口径改造完成。** `tests/` 为 16 spec / 155 条：01–13 适配 SKU 粒度，新增 `14-sku` 覆盖多规格发布、选规格、缺货、购物车分行、订单快照、库存联动、检索与规格矩阵。`CO-09`（支付失败）与 `CO-13`（超时取消）依赖非默认后端配置，单独成批跑。
-> **智能体接口（feed / Cart / Checkout）尚未实现，本套件不覆盖。** v1.7.x 的入口默认拒绝、会话落库与契约包改造已回归；v1.8.0 起加购、收藏、下单都按 `sku_id`，历史用例的 `goods_id` 断言已随版本改完。
+> **智能体接口不在本套件范围内。** feed 已在 v2.0.0 实现、Cart/Checkout 未开始；它们是「服务对服务」的接口，用 [`simple-shop-acp-fixtures.sql`](simple-shop-acp-fixtures.sql) 起一个后端再 curl 自测，口径见[ACP 接口实现说明](../simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §6。v1.7.x 的入口默认拒绝、会话落库与契约包改造已回归；v1.8.0 起加购、收藏、下单都按 `sku_id`。
 > 用例清单以[阶段四 E2E 用例清单](../simple-shop-doc/阶段四/阶段四-E2E用例清单.md)为唯一口径，本文第三节是与实际套件的对照。
 > 整体进度见[根 README](../README.md)。
 
@@ -255,8 +255,11 @@ simple-shop-test-e2e/
 ├─ scripts/
 │  ├─ db.js                 # MySQL 访问层（仅重建库 + 手工联调夹具；测试不连库）
 │  ├─ reset-e2e-db.js       # 重建独立 E2E 库（跨平台，pnpm --filter simple-shop-test-e2e db:reset）
+│  ├─ dump-acp-fixtures.js  # 把 ACP 联调库的商品数据导出成幂等 SQL（db:dump-acp）
 │  └─ reset-e2e-db.bat      # Windows 薄壳，内部调用上面的 .js
 ├─ simple-shop-d1-fixtures.sql  # 手工联调夹具造数（幂等；非测试依赖）
+├─ simple-shop-acp-fixtures.sql # 智能体接口联调快照（22 款 / 61 变体，幂等）
+├─ acp-media/                   # 上面快照引用的图片，作为 MEDIA_DIR 使用
 ├─ archive/                 # 历史用例（不参与执行）
 │  ├─ 目录.md               # 两代归档的说明与「阶段二 → 阶段三」对应关系
 │  ├─ 阶段一/               # 36 条 + 当年的一键脚本
