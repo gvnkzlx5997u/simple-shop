@@ -62,4 +62,6 @@
 
 前端依赖与构建由仓库根的 pnpm workspace 统一管理（`pnpm install` 装三端，`pnpm run build` 构建两端；命令表见 [AGENTS.md](AGENTS.md) §3），后端仍用 Maven。容器部署（本地构建与云端镜像两套编排）见 [deploy/README.md](deploy/README.md)。
 
+持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：PR、`main` 推送与 `v*` tag 会并行跑后端 `mvn -Plocal-mysql clean verify`（MySQL 8 service）和 Web 的 `typecheck`、契约测试、前端单测与构建；E2E 需要重建库并起三端，仍手动执行，不进 CI。
+
 > 数据库：**v1.6.1 → v1.8.0 不需要重建库**。V6 只新增 `simpleshop_session` 与 `simpleshop_agent_api_key` 两张表；V7 只新增表与可空列；V8 原地把 `goods` 改名 `goods_spu`、复制出 `goods_sku` 并改指引用，历史订单快照不改写。Flyway 启动时自动追加。需要「订单表必须为空」的重建流程只属于阶段四升 V4 那一次，详见后端 README「数据库」一节。

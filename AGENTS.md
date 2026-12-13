@@ -2,7 +2,7 @@
 
 > 面向接手 simple-shop 的 AI 协作者：先读本文件确认硬约束与去处，再按任务读对应目录的 README 与当期文档。
 > 本文件只写跨模块约定与「去哪里找」；业务规则在当期文档与各端 README，工程细节在各目录 README，阶段进度在根 README。
-> 修改日期：2026-12-12
+> 修改日期：2026-12-13
 
 ## 1. 项目与入口
 
@@ -57,6 +57,7 @@
 ## 4. 测试与验收
 
 - **后端**：提交前跑一次后端测试，`mvn clean verify`（有 Docker）或 `mvn -Plocal-mysql clean verify`（无 Docker）**任选一条**，并在交付说明里写清用了哪条。不必为「保险」两条都跑。完整测试日志记录见`target/surefire-reports`，终端结果建议只确认最后几十行防止污染上下文。
+- **CI**：`.github/workflows/ci.yml` 在 PR、`main` 推送与 `v*` tag 上跑后端 verify 与 Web 的 typecheck / 契约测试 / 单测 / 构建；E2E 要重建库并起三端，保持手动，不进 CI。合并前以 CI 结果为准，不要只看本地。
 - **不断言日志**：不用 appender 抓日志，也不断言条数或文案。日志是排查手段，不是契约；要验证副作用就断言业务状态、返回码与库内数据。
 - **前端测试（单元 / E2E）一律不直连数据库**：造数走接口、断言看接口返回与页面。`simple-shop-test-e2e/scripts/db.js` 只用于重建 E2E 库与手工联调夹具，不被任何测试脚本引用。
 - **前端**：仓库根跑 `pnpm run build`（两端）；涉及逻辑再跑 `pnpm run test:unit`。**包管理器统一 pnpm**（版本见根 `package.json` 的 `packageManager`），不要再用 `npm ci`，也不要提交 `package-lock.json`。
