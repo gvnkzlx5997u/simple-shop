@@ -16,7 +16,7 @@
 | 阶段四范围与任务拆分 | [`simple-shop-doc/阶段四/目录.md`](../simple-shop-doc/阶段四/目录.md) |
 | 代码里的码表 | `common/api/ErrorCode.java`（唯一来源，本文不复述） |
 
-接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及阶段五为平台智能体预留的 `/api/agent/**`（购物车与结算会话也收在这个前缀下，靠发现文档声明而不是占根路径；**v1.7.3 起实现，现在访问只有 401/404**）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
+接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及智能体命名空间 `/api/agent/**`（v1.7.3 起开放准入、v2.0.0 起有商品 feed；购物车与结算会话收在同一前缀下，靠发现文档声明而不是占根路径）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
 
 鉴权是**默认拒绝**：`SecurityConfig` 的路径规则决定谁能进，未登记的路径一律要身份（未登录时先 401，不会走到 404）。两类凭据都走 `Authorization: Bearer`——会话令牌 `ss_`（人）、接入密钥 `sk_live_`（平台智能体）。买家与卖家令牌不能互用，角色用错端返回 401 + `10002` 而不是 403。
 
@@ -38,6 +38,7 @@
 ```text
 src/main/java/com/simpleshop/
   common/      统一响应与错误码、鉴权（过滤器链、会话、接入密钥）、媒体落盘、限流、UTC 时间、主键生成、审计
+  agent/       智能体命名空间：商品 feed、协议错误外壳、幂等过滤器、发现文档与探活（carts/checkout 待 v2.0.1/v2.0.2）
   account/     买家/卖家账号、卖家客户查询
   address/     收货地址簿
   category/    一级/二级类别
@@ -178,7 +179,7 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- |
 | `GET /.well-known/acp.json` | **公开** | 发现文档：协议版本、能力、四个入口地址。平台在带密钥之前就要读它，所以不要求令牌与版本头 |
-| `GET /api/agent/feed` | AGENT 密钥 + `API-Version` | 阶段一 |
+| `GET /api/agent/feed` | AGENT 密钥 + `API-Version` | 商品发现，**v2.0.0 已实现**（见下节） |
 | `/api/agent/carts`、`/api/agent/carts/{id}` | AGENT 密钥 + `API-Version` | 阶段二（路径自定义，见发现文档） |
 | `/api/agent/checkout_sessions`… | AGENT 密钥 + `API-Version` | 阶段三（同上） |
 | `POST /api/agent/chat` | AGENT 密钥 + `API-Version` | 阶段四 |
@@ -186,6 +187,16 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - 只有 `/.well-known/` 需要 nginx 显式转后端（协议钉死的地址）；其余智能体路径都在 `/api/agent/**` 下，复用 `/api/` 代理。协议允许自定义资源路径，代价是与示例里的 `/carts` 不同名，靠发现文档与平台登记页消除歧义。
 - 发现文档的入口地址与出站媒体地址都由 `simple-shop.public-base-url` 绝对化；未配置时给相对路径，只适合本地。
 - **智能体命名空间不参与限流**：保护性限流只覆盖注册、登录、下单，且按 IP/账号计数。平台从固定出口调用，给它加限流容易在演示时误伤；要加需新增 `RateLimiter.Scope` 并评估单副本约束。
+
+### 商品发现（feed，v2.0.0）
+
+- **一行一个变体（SKU）**：一款多规格在 feed 里是多行，`id` 就是结算时引用的 SKU id；不按款聚合、不把变体塞进 `attributes`。
+- **只出在售款**；库存 0 的变体仍然输出（`stock: 0`），但已下架款整款不出现。
+- **分页按协议**：`page` 从 1、`size` 默认 50、上限 100，超过直接 400 而不是截断；`total` 是**变体行数**。这是智能体命名空间的分页口径，**不要**复用存量 `page/page_size`（默认 10 的那套）。
+- 排序是 `create_at desc, spu.id, sort_no, sku.id`：`create_at` 只到秒，后面两个键拆同秒与同款的并列；只按创建时间翻页会重复或漏行。
+- `attributes` = 该变体规格在前 + 款级描述属性补位，同 key 以规格为准；`price` 是整数分；`images` 是绝对地址（变体主图在前）。
+- 契约不在 springdoc 与 `packages/api-contract` 里：控制器标 `@Hidden`，`OpenApiTest` 的路径数不变；字段口径见[《ACP 接口实现说明》](../simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §2。
+- 错误形状只由 `AgentExceptionAdvice` 决定（`@Order(HIGHEST_PRECEDENCE)`）：未预期异常是 500 `INTERNAL_ERROR`，参数错误是 400 `INVALID_PARAMS`，不混入 `{code, message, data}` 外壳。
 
 ### 售后
 

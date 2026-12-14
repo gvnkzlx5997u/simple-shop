@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "pretest": "pnpm --filter @simple-shop/api-contract build",
     "perf": "node scripts/perf.mjs",
+    "db:dump-acp": "node scripts/dump-acp-fixtures.js",
     "report": "playwright show-report report",
     "db:reset": "node scripts/reset-e2e-db.js",
     "db:probe": "node scripts/reset-e2e-db.js --dry-run",

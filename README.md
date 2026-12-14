@@ -14,13 +14,13 @@
 
 > 阶段一、阶段二、阶段三已归档，只作追溯，文档见 [`simple-shop-doc/`](simple-shop-doc/README.md)。
 
-**阶段五前置改造（v1.7.5）回顾**：v1.7.0 会话落库、v1.7.1 入口默认拒绝 + 接入密钥、v1.7.2 前端契约共享、v1.7.3 协议外壳（错误对象、`API-Version`、`X-Request-Id`）、v1.7.4 交易底座（V7 迁移、两条库存路径、幂等过滤器）、v1.7.5 入口收口与 `/.well-known/acp.json` 发现文档；后端 393 条、E2E 142 条通过。
+**阶段五前置改造（v1.7.0–v1.7.5）**：会话落库、入口默认拒绝与接入密钥、前端契约共享、协议外壳（错误对象 / `API-Version` / `X-Request-Id`）、交易底座（V7 迁移、两条库存路径、幂等）、`/.well-known/acp.json` 发现文档；收口时后端 393 条、E2E 142 条通过。细节见[阶段五文档](simple-shop-doc/阶段五/目录.md)。
 
 **v1.8.0 商品 SKU 化已发布**：V8 迁移把商品拆成款（SPU）与变体（SKU）两级，每个旧商品复制成一个单变体并继承 id，库存、购物车、收藏、订单项、agent 两表改指 SKU；发布支持一款多变体，列表给价格区间与库存合计，详情返回全部变体，检索落到归一化 `search_text`；两端 SPA 已加规格选择器与规格矩阵发布，E2E 更新为 16 spec / 155 条。`packages/api-contract` 与[阶段五 openapi.json](simple-shop-doc/阶段五/openapi.json) 同批更新。实现口径与交接见[商品 SKU 化方案](simple-shop-doc/阶段五/阶段五-前置任务-商品SKU化方案.md)。
 
 **2026-12-10 口径定稿**：教师答疑已把购物车、结算会话、订单状态、库存时点、版本头结清——**商城与智能体在购物车、结算上就是割裂的两套**，订单只有一套七态且 agent 订单不跳态。权威表述见[阶段五 · 状态模型](simple-shop-doc/阶段五/阶段五-状态模型-商城与智能体边界.md)，问答原文见[需求澄清记录](simple-shop-doc/阶段五/需求澄清记录.md)。商品 **SKU 化按商城侧大重构单独立项（v1.8.0，两级表 + 重写发布逻辑）**，v2.0.0 的 feed 依赖它先落地。
 
-范围、问题清单与版本节奏见[阶段五前置任务 · 基础设施检查与改造建议](simple-shop-doc/阶段五/阶段五-前置任务-基础设施检查与改造建议.md)，鉴权与会话的现行行为见[鉴权与会话实现说明](simple-shop-doc/阶段五/阶段五-前置任务-鉴权改造设计.md)。
+阶段五的范围、版本节奏与实现口径见[阶段五文档目录](simple-shop-doc/阶段五/目录.md)与[v2.0.X ACP 接口实现说明](simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md)；鉴权与会话的现行行为见[鉴权改造设计](simple-shop-doc/阶段五/阶段五-前置任务-鉴权改造设计.md)。
 
 **当前线上基线是 `v1.8.0`**：商品按款（SPU）与变体（SKU）两级、按规格加购与下单，V8 迁移随镜像上线，部署后实测功能正常；上一版 `v1.7.5` 与阶段四交付版本 `v1.6.1-alipay`（支付宝沙箱真实支付与退款，其余三渠道 Mock）仍可回滚。接口契约见[阶段五 openapi.json](simple-shop-doc/阶段五/openapi.json)（v1.8.0 快照）、[`@simple-shop/api-contract`](packages/api-contract/src/index.ts) 与[商品 SKU 化方案](simple-shop-doc/阶段五/阶段五-前置任务-商品SKU化方案.md)；阶段四的 [openapi.json](simple-shop-doc/阶段四/openapi.json) 与[契约交接](simple-shop-doc/阶段四/契约交接.md) 已冻结，只作追溯；**部署与运维照[阶段四 安装与部署手册](simple-shop-doc/阶段四/阶段四-安装与部署手册.md)**。
 

@@ -9,11 +9,11 @@
 - 课程项目，单卖家在线购物系统：买家浏览在售商品、加购物车或收藏、结算下单、支付、确认收货、申请售后；卖家维护商品与类别、履约发货、处理售后。不承载真实支付与物流。
 - 后端只提供 REST 与 `/media`；买家端与卖家端是两个互不依赖的 SPA，共用一套接口。
 - **阶段状态与完成进度登记在根 `README.md` 与各端 README，本文件不记录。**
-- 当前口径以当期文档目录为准（现为 `simple-shop-doc/阶段五/`：需求、接入协议、前置改造检查、鉴权与前端契约共享设计、v1.8.0 商品 SKU 化方案；阶段四是已交付基线，其 `openapi.json` 冻结）；更早阶段的文档已失去时效性，只作追溯。
+- 当前口径以当期文档目录为准（现为 `simple-shop-doc/阶段五/`：需求、接入协议、状态模型与需求澄清、鉴权与前端契约共享设计、v1.8.0 商品 SKU 化方案、v2.0.X ACP 接口实现说明；阶段四是已交付基线，其 `openapi.json` 冻结）；更早阶段的文档已失去时效性，只作追溯。
 
 | 目录 | 职责 | 先读 |
 | --- | --- | --- |
-| `simple-shop-backend/` | Spring Boot，REST + 媒体 | `README.md`：构建与配置、业务口径、数据库、代码约定；接口清单见 `simple-shop-doc/阶段五/openapi.json`（v1.8.0 SKU 快照），SKU 口径见《商品 SKU 化方案》 |
+| `simple-shop-backend/` | Spring Boot，REST + 媒体 | `README.md`：构建与配置、业务口径、数据库、代码约定；存量接口清单见 `simple-shop-doc/阶段五/openapi.json`（v1.8.0 SKU 快照），SKU 口径见《商品 SKU 化方案》，智能体接口见《ACP 接口实现说明》（不在快照里） |
 | `simple-shop-buyer-frontend/` | 买家 SPA（挂 `/`） | `README.md`：功能域、本地存储、订单与售后口径、样式约定；路由与接口见 `src/` |
 | `simple-shop-seller-frontend/` | 卖家 SPA（挂 `/seller/`） | `README.md`：订单/售后/物流口径、发布流程、样式约定；路由与接口见 `src/` |
 | `simple-shop-test-e2e/` | Playwright 端到端 | `README.md`：环境、跑法、用例清单与现状 |
@@ -25,10 +25,10 @@
 
 下面几条改任何一端都要同时满足，其余细节见各 README。
 
-- **契约变更三同步**：改接口或 DTO 时同批更新后端实现、`packages/api-contract`（DTO/路径/码表）与当期 `openapi.json`，以及受影响的接口测试。前端契约以 `api-contract` 为唯一来源，两端 `api/types.ts` 只是垫片，不再另存 DTO；《契约交接》只在阶段需要时另写。只改一端视为没做完。
+- **契约变更三同步**：改接口或 DTO 时同批更新后端实现、`packages/api-contract`（DTO/路径/码表）与当期 `openapi.json`，以及受影响的接口测试。前端契约以 `api-contract` 为唯一来源，两端 `api/types.ts` 只是垫片，不再另存 DTO；《契约交接》只在阶段需要时另写。只改一端视为没做完。**智能体命名空间（`/api/agent/**`）例外**：控制器标 `@Hidden`、不进 `openapi.json`、不进 `api-contract`，契约以接入协议与《ACP 接口实现说明》为准——这是 v1.7.3 起的显式决定，不是漏同步。
 - **业务码只增不改**：按域分段（1xxxx 账号、2xxxx 类别商品、5xxxx 通用、6xxxx 订单、7xxxx 购物车收藏、8xxxx 地址/售后/物流/支付），停用码位不复用（`3xxxx`、`4xxxx`、`10008`、`20020`）。
 - **响应外壳**：`{code, message, data}`，`code=0` 成功；业务拒绝多为 HTTP 200 + 业务码，只有 401/400/404/500 用 HTTP 状态；参数校验错误带 `errors[]`。`message` 只给日志与排查，界面按码映射中文。
-- **分页**：`page` 从 1 起，`page_size` 默认 10、上限 100，响应 `{items, page, page_size, total}`。
+- **分页两套**：存量接口 `page` 从 1 起、`page_size` 默认 10、上限 100，响应 `{items, page, page_size, total}`；智能体接口按协议用 `page`/`size`，默认 50、上限 100，响应 `{page, size, total, products}`，`total` 是变体行数。两套互不复用。
 - **状态与按钮**：唯一依据是当期文档的状态矩阵（阶段五见《状态模型》）与后端实现，不要从状态名自行推断，也不要沿用旧阶段的流程表。
 - **前端不推断业务状态**：能否购买/加购看后端 `purchasable`，购物车行是否可选看 `selectable`；字段名保持 snake_case，不擅自转驼峰。
 - **购物车两套，不合并**：商城购物车保持无状态（数量与勾选只在 localStorage，服务端只存行）；智能体购物车是独立表，24h 绝对过期、定时清理。不得给商城购物车加 `quantity`/id/状态列，也不实现「Web 车映射给 agent」的混合流程。口径见《阶段五 · 状态模型》。

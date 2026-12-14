@@ -5,12 +5,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.simpleshop.agent.api.AgentException;
 import com.simpleshop.common.protocol.AgentErrorCodes;
@@ -26,7 +29,14 @@ import com.simpleshop.common.web.RequestIdFilter;
  *
  * <p>未预期异常一律 500 + {@code INTERNAL_ERROR}，不把堆栈或 SQL 细节放进 {@code message}；
  * 排查靠日志里的 request id 串起来。
+ *
+ * <p>{@code @Order(HIGHEST_PRECEDENCE)} 不是装饰：存量的 {@code GlobalExceptionHandler}
+ * 没有 {@code basePackages} 也没有顺序声明，对 agent 控制器同样「适用」。两个 advice 都
+ * 可选时，Spring 按 {@code @Order} 再按 Bean 注册顺序取第一个——不声明就等于把「agent
+ * 报错会不会变成 {code,message,data} 外壳」交给扫描顺序，换机器可能就变。显式排到最前，
+ * 让 agent 命名空间的错误形状只由本类决定。
  */
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(basePackages = "com.simpleshop.agent")
 public class AgentExceptionAdvice {
 
@@ -58,6 +68,14 @@ public class AgentExceptionAdvice {
         return ResponseEntity.badRequest()
                 .body(new ApiError(ApiError.INVALID_REQUEST, AgentErrorCodes.INVALID_PARAMS,
                         "request body is malformed or contains unknown fields", "body"));
+    }
+
+    /** 查询参数类型不对（例如 {@code ?page=abc}）：给 400 与参数名，而不是落到 500。 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ApiError(ApiError.INVALID_REQUEST, AgentErrorCodes.INVALID_PARAMS,
+                        "parameter has an invalid value", ex.getName()));
     }
 
     @ExceptionHandler(Exception.class)

@@ -17,6 +17,9 @@ public final class AgentPaths {
 
     private static final String PREFIX = "/api/agent";
 
+    /** 控制器上要用注解值，只能是编译期常量；{@link #feed()} 与它同源，不要各写一份。 */
+    public static final String FEED = PREFIX + "/feed";
+
     private AgentPaths() {
     }
 
@@ -38,7 +41,7 @@ public final class AgentPaths {
     }
 
     public static String feed() {
-        return PREFIX + "/feed";
+        return FEED;
     }
 
     public static String chat() {
