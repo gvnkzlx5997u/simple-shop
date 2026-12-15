@@ -101,7 +101,7 @@ class MediaStorageServiceTest {
 
     @Test
     @DisplayName("URL 用途不匹配或路径穿越时拒绝")
-    void rejectsUrlWithWrongPurposeOrTraversal() {
+    void rejectsBadStoredUrl() {
         MediaStorageService service = service();
         StoredMedia stored = service.store(jpeg(), MediaPurpose.GOODS_IMAGE);
 
@@ -113,7 +113,7 @@ class MediaStorageServiceTest {
 
     @Test
     @DisplayName("售后图片写入 aftersale 目录，跨用途回验被拒")
-    void storesAftersaleImageInItsOwnFolder() {
+    void storesAftersaleImage() {
         MediaStorageService service = service();
 
         StoredMedia stored = service.store(jpeg(), MediaPurpose.AFTERSALE_IMAGE);

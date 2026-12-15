@@ -36,7 +36,7 @@ class CartConcurrencyTest extends ConcurrencyTestBase {
 
     @Test
     @DisplayName("两线程同时转同一批：收藏只留一件，购物车被清空")
-    void concurrentMoveToFavoritesMovesOnce() throws Exception {
+    void concurrentMoveToFavorite() throws Exception {
         GoodsSpu goods = publishedGoods(5);
         BuyerAccount buyer = createBuyer();
         cart.add(buyer.getId(), goods.getId());

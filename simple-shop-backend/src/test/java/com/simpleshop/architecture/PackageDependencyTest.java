@@ -161,6 +161,16 @@ class PackageDependencyTest {
             noClasses().that().resideInAPackage("com.simpleshop.order..")
                     .should().dependOnClassesThat().resideInAPackage("com.simpleshop.agent..");
 
+    /**
+     * 智能体购物车与商城购物车是两套；agent 包不得读写商城的 cart 包。
+     *
+     * <p>混合流程不是必须支持的；真要做也得先改这条门禁与状态模型，避免顺手把两张表接起来。
+     */
+    @ArchTest
+    static final ArchRule agent_must_not_depend_on_storefront_cart =
+            noClasses().that().resideInAPackage("com.simpleshop.agent..")
+                    .should().dependOnClassesThat().resideInAPackage("com.simpleshop.cart..");
+
     @ArchTest
     static final ArchRule feature_packages_must_not_have_cycles =
             SlicesRuleDefinition.slices()

@@ -36,7 +36,7 @@ class ApiAccessControlTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("未登记的路径不再默认放行：匿名访问 401")
-    void unknownPathRequiresAuthentication() throws Exception {
+    void unknownPathRequiresAuth() throws Exception {
         mockMvc.perform(get("/api/not-registered"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(10002));
@@ -53,7 +53,7 @@ class ApiAccessControlTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("智能体路径无密钥：按协议输出 {type, code, message, param}")
-    void agentPathWithoutKeyUsesProtocolBody() throws Exception {
+    void agentNoKeyUsesProtocolBody() throws Exception {
         mockMvc.perform(post("/api/agent/carts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -74,7 +74,7 @@ class ApiAccessControlTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("智能体路径带有效密钥：通过鉴权，落到没有控制器的 404")
-    void agentPathWithValidKeyPassesAuthentication() throws Exception {
+    void agentKeyPassesAuth() throws Exception {
         agentKeys.ensureBootstrapKey(RAW_KEY, "platform");
 
         mockMvc.perform(get("/api/agent/_probe")
@@ -85,7 +85,7 @@ class ApiAccessControlTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("带密钥且版本正确：探活端点可达，响应不是存量外壳")
-    void probeReachableWithValidKeyAndVersion() throws Exception {
+    void probeReachable() throws Exception {
         agentKeys.ensureBootstrapKey(RAW_KEY, "platform");
 
         mockMvc.perform(get("/api/agent/health")
@@ -112,7 +112,7 @@ class ApiAccessControlTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("版本头不在支持列表：同样 400")
-    void unsupportedVersionHeaderIsRejected() throws Exception {
+    void rejectsUnsupportedVersion() throws Exception {
         agentKeys.ensureBootstrapKey(RAW_KEY, "platform");
 
         mockMvc.perform(get("/api/agent/health")

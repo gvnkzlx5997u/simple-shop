@@ -102,7 +102,7 @@ class AgentFeedServiceTest {
 
     @Test
     @DisplayName("属性：变体规格在前，款级属性补位，同 key 以规格为准")
-    void mergesVariantSpecsBeforeProductAttributes() throws Exception {
+    void mergesAttributes() throws Exception {
         FeedSkuRow row = new FeedSkuRow(
                 "SKU-1", "SPU-1", null, "保温杯", "描述",
                 ordered("材质", "316不锈钢", "颜色", "白色"),

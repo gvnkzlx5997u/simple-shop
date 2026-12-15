@@ -25,7 +25,7 @@ class AuthApiTest extends ApiTestBase {
     @DisplayName("买家可以注册、登录、退出")
     void buyerCanRegisterLoginAndLogout() throws Exception {
         String username = unique("buyer-");
-        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000", "默认地点"), 0);
+        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000"), 0);
 
         String token = loginBuyer(username, BUYER_PASSWORD);
         assertThat(token).isNotBlank();
@@ -41,22 +41,22 @@ class AuthApiTest extends ApiTestBase {
     @Test
     @DisplayName("买家注册校验用户名、密码、电话与用户名唯一")
     void buyerRegistrationValidatesFields() throws Exception {
-        assertApiFieldError(registerBuyer(unique("buyer-"), "short", "13800000000", null), "password");
-        assertApiCode(registerBuyer(unique("buyer-"), BUYER_PASSWORD, "12345", null), 10007);
-        assertApiFieldError(registerBuyer("", BUYER_PASSWORD, "13800000000", null), "username");
+        assertApiFieldError(registerBuyer(unique("buyer-"), "short", "13800000000"), "password");
+        assertApiCode(registerBuyer(unique("buyer-"), BUYER_PASSWORD, "12345"), 10007);
+        assertApiFieldError(registerBuyer("", BUYER_PASSWORD, "13800000000"), "username");
 
         String username = unique("buyer-");
-        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000", null), 0);
-        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13900000000", null), 10005);
+        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000"), 0);
+        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13900000000"), 10005);
 
-        assertApiCode(registerBuyer(unique("buyer-"), BUYER_PASSWORD, "13800000000", null), 0);
+        assertApiCode(registerBuyer(unique("buyer-"), BUYER_PASSWORD, "13800000000"), 0);
     }
 
     @Test
     @DisplayName("买家密码错误返回统一登录失败")
     void buyerLoginRejectsWrongPassword() throws Exception {
         String username = unique("buyer-");
-        registerBuyer(username, BUYER_PASSWORD, "13800000000", null);
+        registerBuyer(username, BUYER_PASSWORD, "13800000000");
 
         MvcResult result = mockMvc.perform(post("/api/buyer/auth/session")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -70,7 +70,7 @@ class AuthApiTest extends ApiTestBase {
     @DisplayName("买家令牌不能访问卖家接口")
     void buyerTokenCannotCallSellerApi() throws Exception {
         String username = unique("buyer-");
-        registerBuyer(username, BUYER_PASSWORD, "13800000000", null);
+        registerBuyer(username, BUYER_PASSWORD, "13800000000");
         String token = loginBuyer(username, BUYER_PASSWORD);
 
         MvcResult result = changePassword(token, "Abcd@1234", "NewPass@1234");
@@ -80,7 +80,7 @@ class AuthApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("卖家可以登录、改密，旧令牌立即失效且旧口令不可再登录")
-    void sellerCanChangePasswordAndOldTokenIsRevoked() throws Exception {
+    void sellerChangesPassword() throws Exception {
         String token = loginSeller("Abcd@1234");
 
         MvcResult changed = changePassword(token, "Abcd@1234", "NewPass@1234");
@@ -107,7 +107,7 @@ class AuthApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("卖家改密时原密码错误返回 10003")
-    void sellerChangePasswordRejectsWrongOldPassword() throws Exception {
+    void sellerWrongOldPassword() throws Exception {
         String token = loginSeller("Abcd@1234");
 
         MvcResult result = changePassword(token, "WrongOld@1234", "NewPass@1234");
@@ -117,7 +117,7 @@ class AuthApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("卖家改密时新密码过短返回字段级参数错误")
-    void sellerChangePasswordRejectsShortNewPassword() throws Exception {
+    void sellerShortNewPassword() throws Exception {
         String token = loginSeller("Abcd@1234");
 
         MvcResult result = changePassword(token, "Abcd@1234", "short");

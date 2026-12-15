@@ -55,7 +55,7 @@ class SellerOrderApiTest extends PaymentTestSupport {
 
     @Test
     @DisplayName("待支付不能确认；跳级与重复推进都返回状态不允许")
-    void rejectsAdvanceBeforePaymentAndSkippedSteps() throws Exception {
+    void rejectsIllegalAdvance() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = placeOrder(buyer);
         String seller = sellerToken();

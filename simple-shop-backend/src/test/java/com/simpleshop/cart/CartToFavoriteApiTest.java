@@ -61,7 +61,7 @@ class CartToFavoriteApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("入参含已下架商品：整批拒绝，购物车与收藏都不变")
-    void rejectsWholeBatchWhenAnyGoodsIsOffShelf() throws Exception {
+    void rejectsBatchWithOffShelf() throws Exception {
         String token = buyerToken();
         CategoryL2 category = createCategory();
         GoodsSpu onSale = createGoods(category);
@@ -126,7 +126,7 @@ class CartToFavoriteApiTest extends ApiTestBase {
 
     private String buyerToken() throws Exception {
         String username = unique("move-buyer-");
-        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000", "默认地点"), 0);
+        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000"), 0);
         return loginBuyer(username, BUYER_PASSWORD);
     }
 

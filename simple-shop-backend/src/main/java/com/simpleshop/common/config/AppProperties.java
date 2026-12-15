@@ -183,6 +183,15 @@ public class AppProperties {
         /** 发现文档里的商城名称；平台接页面上显示的也是它，部署时改成自己组的名字。 */
         private String merchantName = "simple-shop 商城";
 
+        /** 购物车绝对有效期：创建时写死，之后不续期。 */
+        private Duration cartTtl = Duration.ofHours(24);
+
+        /** 过期购物车扫描间隔（毫秒）；测试里调大，避免定时任务抢数据。 */
+        private long cartCleanupIntervalMs = 60_000;
+
+        /** 每轮最多清理多少辆过期购物车。 */
+        private int cartCleanupBatchSize = 200;
+
         public String getApiKeyBootstrap() {
             return apiKeyBootstrap;
         }
@@ -205,6 +214,30 @@ public class AppProperties {
 
         public void setMerchantName(String merchantName) {
             this.merchantName = merchantName;
+        }
+
+        public Duration getCartTtl() {
+            return cartTtl;
+        }
+
+        public void setCartTtl(Duration cartTtl) {
+            this.cartTtl = cartTtl;
+        }
+
+        public long getCartCleanupIntervalMs() {
+            return cartCleanupIntervalMs;
+        }
+
+        public void setCartCleanupIntervalMs(long cartCleanupIntervalMs) {
+            this.cartCleanupIntervalMs = cartCleanupIntervalMs;
+        }
+
+        public int getCartCleanupBatchSize() {
+            return cartCleanupBatchSize;
+        }
+
+        public void setCartCleanupBatchSize(int cartCleanupBatchSize) {
+            this.cartCleanupBatchSize = cartCleanupBatchSize;
         }
     }
 

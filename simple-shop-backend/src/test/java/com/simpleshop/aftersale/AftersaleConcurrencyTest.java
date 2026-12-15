@@ -37,7 +37,7 @@ class AftersaleConcurrencyTest extends ConcurrencyTestBase {
 
     @Test
     @DisplayName("同一订单项两笔售后同时完成退款：只有一笔成功，退款金额只落一次")
-    void concurrentRefundsOnSameItemSucceedOnce() throws Exception {
+    void concurrentRefund() throws Exception {
         BuyerAccount buyer = createBuyer();
         GoodsSpu goods = publishedGoods(5);
         Order order = completedOrder(buyer, goods);

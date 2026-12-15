@@ -58,7 +58,7 @@ class SellerAuthServiceImplTest {
 
     @Test
     @DisplayName("事务回滚时保持会话，不把用户踢下线")
-    void keepsSessionsWhenTransactionRollsBack() {
+    void rollbackKeepsSessions() {
         AuthPrincipal seller = principal();
 
         begin();

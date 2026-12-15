@@ -16,7 +16,7 @@ class OpenApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("springdoc 生成 OpenAPI，覆盖全部已实现接口，且不含已下线端点")
-    void apiDocsExposeAllImplementedEndpoints() throws Exception {
+    void exposesImplementedEndpoints() throws Exception {
         MvcResult result = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andReturn();

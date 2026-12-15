@@ -15,6 +15,9 @@ simple-shop:
   order:
     # 测试里把扫描间隔调到一小时：超时用例显式调用服务，避免定时任务抢在前面改状态。
     timeout-scan-interval-ms: 3600000
+  agent:
+    # 购物车清理同理：用例显式调用清理服务，不让后台任务抢数据。
+    cart-cleanup-interval-ms: 3600000
 
 logging:
   # 测试不断言日志：启动、连接池、SQL 之类的 INFO 只增加噪声，

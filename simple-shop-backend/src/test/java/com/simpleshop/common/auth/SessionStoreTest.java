@@ -27,7 +27,7 @@ class SessionStoreTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("签发后可用对应角色校验；库里只留摘要，查不到明文令牌")
-    void createsThenValidatesAndStoresOnlyHash() {
+    void issuesAndStoresHash() {
         AuthPrincipal seller = principal(AuthRole.SELLER);
         SessionStore store = store(BASE, TIMEOUT, ABSOLUTE, TOUCH);
 
@@ -142,7 +142,7 @@ class SessionStoreTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("滑动时限长于绝对时限时，过期时间以绝对时限为准")
-    void timeoutLongerThanAbsoluteIsCapped() {
+    void absoluteTimeoutWins() {
         SessionStore store = store(BASE, Duration.ofHours(24), ABSOLUTE, Duration.ZERO);
 
         SessionStore.Session session = store.create(principal(AuthRole.SELLER));

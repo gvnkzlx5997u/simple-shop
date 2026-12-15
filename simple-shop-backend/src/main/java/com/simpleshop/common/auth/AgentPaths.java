@@ -20,6 +20,9 @@ public final class AgentPaths {
     /** 控制器上要用注解值，只能是编译期常量；{@link #feed()} 与它同源，不要各写一份。 */
     public static final String FEED = PREFIX + "/feed";
 
+    /** 智能体购物车；控制器路径注解要用编译期常量。 */
+    public static final String CARTS = PREFIX + "/carts";
+
     private AgentPaths() {
     }
 
@@ -33,7 +36,7 @@ public final class AgentPaths {
 
     /** 智能体资源的规范路径，供发现文档与测试共用，避免各处手拼。 */
     public static String carts() {
-        return PREFIX + "/carts";
+        return CARTS;
     }
 
     public static String checkoutSessions() {

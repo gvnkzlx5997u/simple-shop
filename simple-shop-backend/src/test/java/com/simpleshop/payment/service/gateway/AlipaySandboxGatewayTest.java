@@ -18,6 +18,7 @@ import com.alipay.api.internal.util.AlipaySignature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.simpleshop.common.api.BusinessException;
@@ -41,6 +42,7 @@ class AlipaySandboxGatewayTest {
     private final AlipaySandboxGateway gateway = new AlipaySandboxGateway(properties);
 
     @Test
+    @DisplayName("只声明支持 ALIPAY 渠道")
     void onlyClaimsAlipay() {
         assertThat(gateway.supports(PaymentChannel.ALIPAY)).isTrue();
         assertThat(gateway.supports(PaymentChannel.WECHAT)).isFalse();
@@ -49,7 +51,8 @@ class AlipaySandboxGatewayTest {
     }
 
     @Test
-    void chargeReturnsPendingWithSignedPagePayUrl() throws Exception {
+    @DisplayName("发起支付：返回 PENDING 与带签名的跳转地址，金额与订单号进 biz_content")
+    void chargeReturnsPayUrl() throws Exception {
         PaymentResult result = gateway.charge(REQUEST);
 
         assertThat(result.status()).isEqualTo(PaymentStatus.PENDING);
@@ -71,7 +74,8 @@ class AlipaySandboxGatewayTest {
     }
 
     @Test
-    void returnUrlPointsAtTheOrderWithReturnedFlag() {
+    @DisplayName("return_url 指向订单详情并带 returned=1，尾斜杠不产生双斜杠")
+    void returnUrlHasFlag() {
         assertThat(queryOf(gateway.charge(REQUEST).redirectUrl()).get("return_url"))
                 .isEqualTo(AlipayTestFixture.RETURN_URL);
 
@@ -86,7 +90,8 @@ class AlipaySandboxGatewayTest {
 
     /** 应用与容器都跑在 UTC；支付宝要的是北京时间，这条守住「不会差 8 小时」。 */
     @Test
-    void chargeUsesBeijingTimeEvenWhenJvmRunsUtc() {
+    @DisplayName("timestamp 使用北京时间，不受 JVM 默认时区影响")
+    void chargeUsesBeijingTime() {
         TimeZone original = TimeZone.getDefault();
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
@@ -102,7 +107,8 @@ class AlipaySandboxGatewayTest {
     }
 
     @Test
-    void failsFastAndListsEveryMissingSetting() {
+    @DisplayName("启动校验一次列出所有缺失配置")
+    void failsOnMissingSettings() {
         AlipayProperties incomplete = AlipayTestFixture.properties();
         incomplete.setNotifyUrl("");
         incomplete.setPrivateKey("");
@@ -118,7 +124,8 @@ class AlipaySandboxGatewayTest {
     }
 
     @Test
-    void failsFastWhenKeyFormatIsNotUsable() {
+    @DisplayName("私钥格式不可用时启动失败")
+    void failsOnBadKeyFormat() {
         AlipayProperties brokenKey = AlipayTestFixture.properties();
         brokenKey.setPrivateKey("-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----");
 
@@ -134,7 +141,8 @@ class AlipaySandboxGatewayTest {
      * 真实的退款调用只能对沙箱验证，不放进单元测试。
      */
     @Test
-    void refundFailsLoudlyWhenGatewayIsUnreachable() {
+    @DisplayName("网关不可达时退款抛 REFUND_FAILED，不返回假回执")
+    void refundFailsOnGatewayError() {
         AlipayProperties unreachable = AlipayTestFixture.properties();
         unreachable.setGatewayUrl("http://127.0.0.1:9/gateway.do");
         AlipaySandboxGateway offline = new AlipaySandboxGateway(unreachable);
@@ -149,7 +157,8 @@ class AlipaySandboxGatewayTest {
     }
 
     @Test
-    void verifyNotifyAcceptsSdkSignedPayload() throws Exception {
+    @DisplayName("SDK 签名的通知验签通过，篡改后不通过")
+    void verifyAcceptsPayload() throws Exception {
         Map<String, String> notify = new LinkedHashMap<>();
         notify.put("out_trade_no", "SO20261129001");
         notify.put("total_amount", "12.34");
@@ -166,7 +175,8 @@ class AlipaySandboxGatewayTest {
     }
 
     @Test
-    void verifyNotifyRejectsMissingSignature() {
+    @DisplayName("没有签名的通知验签失败")
+    void verifyRejectsNoSignature() {
         assertThat(gateway.verifyNotify(Map.of("out_trade_no", "SO20261129001"))).isFalse();
     }
 

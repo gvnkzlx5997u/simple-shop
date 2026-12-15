@@ -26,7 +26,7 @@ class GoodsDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("商品、图片、描述块可以按顺序持久化并读回")
-    void persistsGoodsWithImagesAndContentBlocks() {
+    void persistsGoodsGraph() {
         CategoryL2 category = createCategory();
         GoodsSpu goods = createGoods(category);
 
@@ -64,7 +64,7 @@ class GoodsDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("下架写入原因与时间，复售时两者一起清空")
-    void offShelfAndBackOnSaleKeepReasonAndTimeInPair() {
+    void offShelfRoundTrip() {
         GoodsSpu goods = createGoods(createCategory());
 
         goods.offShelf(OffShelfReason.STOCK_ZERO);
@@ -100,7 +100,7 @@ class GoodsDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("DB CHECK 拒绝对在售商品写下架原因")
-    void rejectsOnSaleGoodsCarryingOffShelfReason() {
+    void onSaleRejectsReason() {
         GoodsSpu goods = createGoods(createCategory());
 
         assertThatThrownBy(() -> jdbcTemplate.update(
@@ -111,7 +111,7 @@ class GoodsDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("DB CHECK 拒绝已下架但缺原因或缺下架时间的商品")
-    void rejectsOffShelfGoodsWithoutReasonOrTime() {
+    void offShelfNeedsReason() {
         GoodsSpu goods = createGoods(createCategory());
 
         assertThatThrownBy(() -> jdbcTemplate.update(
@@ -156,7 +156,7 @@ class GoodsDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("描述内容块的 DB CHECK 拒绝 TEXT 块携带媒体 URL")
-    void rejectsInvalidContentBlockShapeAtDatabase() {
+    void contentBlockChecks() {
         GoodsSpu goods = createGoods(createCategory());
 
         assertThatThrownBy(() -> jdbcTemplate.update(

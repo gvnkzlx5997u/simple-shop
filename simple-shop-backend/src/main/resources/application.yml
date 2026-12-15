@@ -71,6 +71,11 @@ simple-shop:
     touch-interval: 60s
     # 发现文档 /.well-known/acp.json 里的商城名称；部署时填自己组的名字。
     merchant-name: ${AGENT_MERCHANT_NAME:simple-shop 商城}
+    # 智能体购物车绝对有效期：创建时写死，PUT 不续期。
+    cart-ttl: ${AGENT_CART_TTL:24h}
+    # 过期车清理：启动即扫一次，之后按该间隔扫描；每轮最多处理 batch-size 辆。
+    cart-cleanup-interval-ms: ${AGENT_CART_CLEANUP_INTERVAL_MS:60000}
+    cart-cleanup-batch-size: ${AGENT_CART_CLEANUP_BATCH_SIZE:200}
 
   rate-limit:
     # 保护性限流总开关：开发与测试直接关掉，不要靠调大阈值绕过。

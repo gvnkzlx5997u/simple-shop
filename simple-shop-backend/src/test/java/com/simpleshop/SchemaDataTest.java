@@ -143,7 +143,7 @@ class SchemaDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("描述块文本列宽 1000，主图唯一辅助列为生成列")
-    void contentBlockAndMainImageColumnsMatchDesign() {
+    void contentBlockColumns() {
         Long textLength = jdbcTemplate.queryForObject(
                 "select character_maximum_length from information_schema.columns "
                         + "where table_schema = database() "

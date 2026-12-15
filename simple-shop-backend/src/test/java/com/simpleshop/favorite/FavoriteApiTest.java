@@ -90,7 +90,7 @@ class FavoriteApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("已下架收藏保留展示但不可进详情")
-    void offShelfFavoriteStaysButHasNoDetail() throws Exception {
+    void offShelfFavoriteStays() throws Exception {
         String token = buyerToken();
         GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addFavorite(token, goods.getId()), 0);
@@ -106,7 +106,7 @@ class FavoriteApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("取消收藏后行消失，重复取消仍成功；已下架也能取消")
-    void removeIsIdempotentAndAllowsOffShelf() throws Exception {
+    void removeIsIdempotent() throws Exception {
         String token = buyerToken();
         GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addFavorite(token, goods.getId()), 0);
@@ -221,7 +221,7 @@ class FavoriteApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("收藏状态按买家隔离，商品下架后仍为 true")
-    void favoriteStatusIsPerBuyerAndSurvivesOffShelf() throws Exception {
+    void statusSurvivesOffShelf() throws Exception {
         String mine = buyerToken();
         String other = buyerToken();
         GoodsSpu goods = createGoods(createCategory());
@@ -244,6 +244,25 @@ class FavoriteApiTest extends ApiTestBase {
                 401, 10002);
     }
 
+    @Test
+    @DisplayName("收藏时间按 UTC 写库")
+    void storesCreateAtInUtc() throws Exception {
+        String token = buyerToken();
+        GoodsSpu goods = createGoods(createCategory());
+
+        addFavorite(token, goods.getId());
+
+        LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
+        assertThat(storedCreateAt(goods.getId()))
+                .isBetween(nowUtc.minusMinutes(10), nowUtc.plusMinutes(10));
+    }
+
+    private LocalDateTime storedCreateAt(String goodsId) {
+        return jdbcTemplate.queryForObject(
+                "select create_at from simpleshop_favorite where fk_sku_id = ?",
+                LocalDateTime.class, goodsId);
+    }
+
     private boolean favoriteStatus(String token, String goodsId) throws Exception {
         MvcResult result = mockMvc.perform(get("/api/buyer/favorites/" + goodsId)
                         .header("Authorization", bearer(token)))
@@ -254,7 +273,7 @@ class FavoriteApiTest extends ApiTestBase {
 
     private String buyerToken() throws Exception {
         String username = unique("fav-buyer-");
-        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000", "默认地点"), 0);
+        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000"), 0);
         return loginBuyer(username, BUYER_PASSWORD);
     }
 

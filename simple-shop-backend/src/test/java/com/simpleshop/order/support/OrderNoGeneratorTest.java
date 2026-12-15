@@ -73,7 +73,7 @@ class OrderNoGeneratorTest {
 
     @Test
     @DisplayName("并发取号不重复、不跳号")
-    void allocatesUniqueNumbersUnderConcurrency() throws Exception {
+    void concurrentNumbers() throws Exception {
         when(orders.maxSequenceOfDay(anyString())).thenReturn(0L);
         OrderNoGenerator generator = generatorAt("2026-11-09T10:00:00Z");
 

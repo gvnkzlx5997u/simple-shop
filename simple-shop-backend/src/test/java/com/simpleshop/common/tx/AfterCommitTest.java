@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -17,7 +18,8 @@ class AfterCommitTest {
     }
 
     @Test
-    void runsImmediatelyWithoutTransaction() {
+    @DisplayName("无事务时立即执行")
+    void runsWithoutTransaction() {
         AtomicBoolean ran = new AtomicBoolean();
 
         AfterCommit.run(() -> ran.set(true));
@@ -26,6 +28,7 @@ class AfterCommitTest {
     }
 
     @Test
+    @DisplayName("事务内推迟到提交后执行")
     void defersUntilCommit() {
         begin();
         AtomicBoolean ran = new AtomicBoolean();
@@ -38,6 +41,7 @@ class AfterCommitTest {
     }
 
     @Test
+    @DisplayName("事务回滚时不执行")
     void skipsOnRollback() {
         begin();
         AtomicBoolean ran = new AtomicBoolean();

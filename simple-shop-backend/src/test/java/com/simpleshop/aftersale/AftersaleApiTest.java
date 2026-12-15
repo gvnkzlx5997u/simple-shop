@@ -162,7 +162,7 @@ class AftersaleApiTest extends AftersaleTestSupport {
 
     @Test
     @DisplayName("售后凭证图：买家可上传到 aftersale 目录；卖家令牌 401，商品图用途 20027")
-    void buyerMediaEndpointIsRestrictedToAftersaleImages() throws Exception {
+    void buyerMediaUpload() throws Exception {
         BuyerAccount buyer = createBuyer();
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
 
