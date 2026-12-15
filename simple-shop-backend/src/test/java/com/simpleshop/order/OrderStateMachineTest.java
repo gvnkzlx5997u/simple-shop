@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.entity.OrderLine;
 import com.simpleshop.order.entity.ReceiverSnapshot;
+import com.simpleshop.order.enums.OrderSource;
 import com.simpleshop.order.enums.OrderStatus;
 import com.simpleshop.payment.api.PaymentChannel;
 
@@ -29,6 +30,9 @@ class OrderStateMachineTest {
 
     private static final LocalDateTime PAID_AT =
             LocalDateTime.of(2026, 11, 26, 2, 0, 0);
+
+    private static final ReceiverSnapshot RECEIVER =
+            new ReceiverSnapshot("平台智能体", "00000000000", "平台下单占位地址");
 
     private static final List<Action> ACTIONS = List.of(
             new Action("pay", Order::canPay, order -> order.pay(PaymentChannel.ALIPAY, PAID_AT),
@@ -46,7 +50,7 @@ class OrderStateMachineTest {
 
     @Test
     @DisplayName("七态能力矩阵：支付、确认、备货、发货、收货按序，取消按买卖双方各自的边界")
-    void capabilityMatrixMatchesStateModel() {
+    void capabilityMatrix() {
         // 顺序：pay, confirm, prepare, ship, confirmReceipt, cancelByBuyer, cancelBySeller
         assertThat(capabilities(orderIn(OrderStatus.PENDING_PAYMENT)))
                 .containsExactly(true, false, false, false, false, true, true);
@@ -67,7 +71,7 @@ class OrderStateMachineTest {
 
     @Test
     @DisplayName("矩阵之外一律拒绝：7 状态 × 7 动作，只放行 14 条合法迁移")
-    void everyTransitionOutsideTheMatrixThrows() {
+    void rejectsIllegalTransitions() {
         int allowed = 0;
         for (OrderStatus from : OrderStatus.values()) {
             for (Action action : ACTIONS) {
@@ -105,7 +109,7 @@ class OrderStateMachineTest {
 
     @Test
     @DisplayName("发货：承运商与单号必填，发货后可改物流但状态不变")
-    void shipRequiresLogisticsAndAllowsCorrection() {
+    void shipAndCorrectLogistics() {
         Order order = orderIn(OrderStatus.PREPARED);
         assertThatThrownBy(() -> order.ship(" ", "SF1", null))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -124,7 +128,7 @@ class OrderStateMachineTest {
 
     @Test
     @DisplayName("取消后的订单不再允许修改物流")
-    void canceledOrderRejectsLogisticsUpdate() {
+    void canceledRejectsLogistics() {
         Order order = orderIn(OrderStatus.SHIPPED);
         order.cancelBySeller();
 
@@ -141,6 +145,53 @@ class OrderStateMachineTest {
         assertThat(order.getPaymentChannel()).isNull();
         assertThat(order.getPaidAt()).isNull();
         assertThat(order.isPaid()).isFalse();
+    }
+
+    @Test
+    @DisplayName("网页下单：来源默认 WEB，没有会话与平台买家引用")
+    void webSource() {
+        Order order = Order.place("SO-1", "BA-buyer", RECEIVER, List.of(line()));
+
+        assertThat(order.getSource()).isEqualTo(OrderSource.WEB);
+        assertThat(order.getCheckoutSessionId()).isNull();
+        assertThat(order.getAgentBuyerRef()).isNull();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    @DisplayName("智能体下单：来源 AGENT，记录会话与平台 buyer，但状态仍是待支付")
+    void agentSource() {
+        Order order = Order.placeForAgent(
+                "SO-2", "BA-agent", RECEIVER, List.of(line()), "cs_20261210_1", "buyer-01");
+
+        assertThat(order.getSource()).isEqualTo(OrderSource.AGENT);
+        assertThat(order.getCheckoutSessionId()).isEqualTo("cs_20261210_1");
+        assertThat(order.getAgentBuyerRef()).isEqualTo("buyer-01");
+        // 关键断言：complete 只把会话置 completed，订单不许跳态到已支付/已完成。
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    @DisplayName("库存记账：重复标记不改写首次时间，未扣减不许记回补")
+    void stockMarks() {
+        Order order = Order.placeForAgent(
+                "SO-3", "BA-agent", RECEIVER, List.of(line()), "cs_3", null);
+        LocalDateTime first = LocalDateTime.of(2026, 12, 10, 10, 0);
+
+        order.markStockRestoredAt(first.plusHours(1));
+        assertThat(order.getStockRestoredAt()).isNull();
+
+        order.markStockDeductedAt(first);
+        order.markStockDeductedAt(first.plusHours(2));
+        assertThat(order.getStockDeductedAt()).isEqualTo(first);
+
+        order.markStockRestoredAt(first.plusHours(3));
+        order.markStockRestoredAt(first.plusHours(4));
+        assertThat(order.getStockRestoredAt()).isEqualTo(first.plusHours(3));
+    }
+
+    private static OrderLine line() {
+        return new OrderLine("G1", "保温杯", "", new BigDecimal("89.00"), 2);
     }
 
     private static List<Boolean> capabilities(Order order) {

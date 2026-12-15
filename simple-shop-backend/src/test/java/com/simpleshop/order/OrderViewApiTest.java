@@ -22,7 +22,7 @@ class OrderViewApiTest extends PaymentTestSupport {
 
     @Test
     @DisplayName("下单响应带支付截止时间；待支付详情有收货快照，支付与物流字段为空")
-    void pendingOrderExposesSnapshotAndDeadline() throws Exception {
+    void pendingOrderView() throws Exception {
         BuyerAccount buyer = createBuyer();
         JsonNode placed = placeOrderData(buyer);
 
@@ -71,7 +71,7 @@ class OrderViewApiTest extends PaymentTestSupport {
 
     @Test
     @DisplayName("支付后详情回读渠道与支付时间，且不再给倒计时")
-    void paidOrderExposesPaymentAndDropsDeadline() throws Exception {
+    void paidOrderView() throws Exception {
         BuyerAccount buyer = createBuyer();
         String orderId = placeOrderData(buyer).path("order_id").asText();
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));

@@ -33,7 +33,7 @@ class OrderQueryApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("买家列表只返回自己的订单，按下单时间倒序，带件数")
-    void buyerListShowsOwnOrdersNewestFirst() throws Exception {
+    void buyerListNewestFirst() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
         GoodsSpu first = createGoods(createCategory());
@@ -153,7 +153,7 @@ class OrderQueryApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("卖家可按买家、商品与状态组合筛选")
-    void sellerListFiltersByBuyerGoodsAndStatus() throws Exception {
+    void sellerListFilters() throws Exception {
         BuyerAccount firstBuyer = createBuyer();
         BuyerAccount secondBuyer = createBuyer();
         GoodsSpu firstGoods = createGoods(createCategory());

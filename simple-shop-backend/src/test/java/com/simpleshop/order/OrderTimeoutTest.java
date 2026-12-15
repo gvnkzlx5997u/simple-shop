@@ -70,7 +70,7 @@ class OrderTimeoutTest extends PaymentTestSupport {
 
     @Test
     @DisplayName("扫描任务只取消到期未支付的那几笔")
-    void sweepCancelsOnlyExpiredUnpaidOrders() throws Exception {
+    void sweepOnlyExpiredUnpaid() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order expiredFirst = placeOrder(buyer);
         Order expiredSecond = placeOrder(buyer);

@@ -11,6 +11,7 @@ import java.util.Map;
 import com.alipay.api.AlipayApiException;
 import com.alipay.api.internal.util.AlipaySignature;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.util.LinkedMultiValueMap;
@@ -41,6 +42,7 @@ class AlipayNotifyControllerTest {
     }
 
     @Test
+    @DisplayName("验签通过的成功通知：回 success 并发布支付成功事件")
     void acceptsSignedPaidNotification() throws Exception {
         String response = controller().notify(form(signed(notify("12.34", "TRADE_SUCCESS"))));
 
@@ -56,6 +58,7 @@ class AlipayNotifyControllerTest {
     }
 
     @Test
+    @DisplayName("金额被篡改：验签失败回 failure，不发布事件")
     void rejectsTamperedPayload() throws Exception {
         Map<String, String> params = signed(notify("12.34", "TRADE_SUCCESS"));
         params.put("total_amount", "0.01");
@@ -65,6 +68,7 @@ class AlipayNotifyControllerTest {
     }
 
     @Test
+    @DisplayName("签名有效但 app_id 不是本商户：拒绝")
     void rejectsAppIdMismatch() throws Exception {
         Map<String, String> params = notify("12.34", "TRADE_SUCCESS");
         params.put("app_id", "2021999999999999");
@@ -76,7 +80,8 @@ class AlipayNotifyControllerTest {
     }
 
     @Test
-    void ignoresNotificationsThatDoNotMeanPaid() throws Exception {
+    @DisplayName("非成功状态通知：回 success 但不发布事件")
+    void ignoresNonPaidNotify() throws Exception {
         String response = controller().notify(form(signed(notify("12.34", "WAIT_BUYER_PAY"))));
 
         // 回 success 让支付宝别再发，但不产生事件
@@ -85,6 +90,7 @@ class AlipayNotifyControllerTest {
     }
 
     @Test
+    @DisplayName("监听器异常：回 failure")
     void returnsFailureWhenListenerFails() throws Exception {
         AlipayNotifyController failing = controller(event -> {
             throw new IllegalStateException("db is down");
@@ -95,6 +101,7 @@ class AlipayNotifyControllerTest {
     }
 
     @Test
+    @DisplayName("金额格式异常：回 failure，不发布事件")
     void returnsFailureOnMalformedAmount() throws Exception {
         Map<String, String> params = notify("12.34", "TRADE_SUCCESS");
         params.put("total_amount", "not-a-number");

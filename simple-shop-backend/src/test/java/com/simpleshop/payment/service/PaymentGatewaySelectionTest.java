@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 
@@ -36,7 +37,8 @@ class PaymentGatewaySelectionTest {
             new AlipaySandboxGateway(AlipayTestFixture.properties());
 
     @Test
-    void alipayGatewayOutranksMockOnlyForAlipayChannel() {
+    @DisplayName("支付宝渠道优先命中真实网关，其余渠道仍走 Mock")
+    void alipayPrefersGateway() {
         List<ChannelGateway> gateways = new ArrayList<>(List.of(mockGateway, alipayGateway));
         AnnotationAwareOrderComparator.sort(gateways);
         PaymentService payments = new PaymentService(gateways, refunds);
@@ -52,6 +54,7 @@ class PaymentGatewaySelectionTest {
     }
 
     @Test
+    @DisplayName("只有 Mock 时支付宝仍由 Mock 成功")
     void mockAloneKeepsD1Behaviour() {
         PaymentService payments = new PaymentService(List.of(mockGateway), refunds);
 
@@ -60,7 +63,8 @@ class PaymentGatewaySelectionTest {
     }
 
     @Test
-    void noGatewayRejectsPaymentInsteadOfFakingSuccess() {
+    @DisplayName("无可用网关时拒绝支付，不伪造成功")
+    void noGatewayRejects() {
         PaymentService payments = new PaymentService(List.of(), refunds);
 
         assertThatThrownBy(() -> payments.charge(request(PaymentChannel.ALIPAY)))

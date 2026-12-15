@@ -104,7 +104,7 @@ class BuyerOrderApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("有问题的明细让整单失败：合法明细也不会被受理")
-    void rejectsWholeOrderWhenAnyLineFails() throws Exception {
+    void rejectsWholeOrder() throws Exception {
         BuyerAccount buyer = createBuyer();
         Address address = createAddress(buyer);
         CategoryL2 category = createCategory();

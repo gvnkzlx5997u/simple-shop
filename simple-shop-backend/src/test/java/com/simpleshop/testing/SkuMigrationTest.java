@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.MySQLContainer;
 
@@ -28,6 +29,7 @@ class SkuMigrationTest {
     private static final String ORDER_ID = "OLEGACY0001";
 
     @Test
+    @DisplayName("V7 旧商品数据迁到 SPU+SKU 后引用仍有效，订单快照不被改写")
     void legacyGoodsMigrateToSkuGraph() throws Exception {
         if (TestDatabase.usesContainer()) {
             MySQLContainer<?> mysql = TestDatabase.newMigrationContainer();

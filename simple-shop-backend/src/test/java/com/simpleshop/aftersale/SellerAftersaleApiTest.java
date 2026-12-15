@@ -77,7 +77,7 @@ class SellerAftersaleApiTest extends AftersaleTestSupport {
 
     @Test
     @DisplayName("完成仅退款：金额按订单项单价 × 数量，时间落库")
-    void completesRefundWithComputedAmount() throws Exception {
+    void refundComputesAmount() throws Exception {
         BuyerAccount buyer = createBuyer();
         String buyerToken = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         Order order = completedOrder(buyer);
@@ -130,7 +130,7 @@ class SellerAftersaleApiTest extends AftersaleTestSupport {
 
     @Test
     @DisplayName("取消：待处理可取消且重复取消幂等；已完成的不能取消（81002）")
-    void cancelsPendingAndRejectsCompleted() throws Exception {
+    void cancelRules() throws Exception {
         BuyerAccount buyer = createBuyer();
         String buyerToken = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         Order order = completedOrder(buyer);

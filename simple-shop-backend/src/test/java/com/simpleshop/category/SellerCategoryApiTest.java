@@ -100,7 +100,7 @@ class SellerCategoryApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("二级类别被当前商品引用时不能删除")
-    void rejectsDeletingL2ReferencedByGoods() throws Exception {
+    void rejectsReferencedL2Delete() throws Exception {
         String token = loginSeller("Abcd@1234");
         CategoryL2 category = createCategory();
         createGoods(category);
@@ -138,7 +138,7 @@ class SellerCategoryApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("类别管理只接受卖家令牌；公共类别树不需要登录")
-    void categoryManagementRequiresSellerRole() throws Exception {
+    void requiresSellerRole() throws Exception {
         String l1Id = dataId(postJson("/api/seller/categories/l1",
                 loginSeller("Abcd@1234"), Map.of("name", unique("鉴权一级-"))));
 
@@ -149,7 +149,7 @@ class SellerCategoryApiTest extends ApiTestBase {
         assertApiStatusAndCode(anonymous, 401, 10002);
 
         String buyer = unique("buyer-");
-        registerBuyer(buyer, "Buyer@1234", "13800000000", null);
+        registerBuyer(buyer, "Buyer@1234", "13800000000");
         String buyerToken = loginBuyer(buyer, "Buyer@1234");
         MvcResult buyerAttempt = mockMvc.perform(post("/api/seller/categories/l1")
                         .header("Authorization", bearer(buyerToken))

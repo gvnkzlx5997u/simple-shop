@@ -55,7 +55,7 @@ class AftersaleRefundLedgerTest extends AftersaleTestSupport {
 
     @Test
     @DisplayName("售后退款不计入取消退款口径：订单详情的「已退款」由售后单自己算")
-    void aftersaleRefundIsExcludedFromCancelTotal() throws Exception {
+    void refundExcludesCancelTotal() throws Exception {
         BuyerAccount buyer = createBuyer();
         String buyerToken = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         Order order = completedOrder(buyer);

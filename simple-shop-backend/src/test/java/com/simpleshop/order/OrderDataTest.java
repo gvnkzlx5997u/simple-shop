@@ -91,7 +91,7 @@ class OrderDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("构造订单时拒绝空明细、重复商品、非正数量与超精度单价")
-    void rejectsInvalidLinesBeforePersisting() {
+    void rejectsInvalidLines() {
         BuyerAccount buyer = createBuyer();
         CategoryL2 category = createCategory();
         GoodsSpu goods = createGoods(category);

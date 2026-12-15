@@ -21,7 +21,7 @@ class BuyerPaymentFailureApiTest extends PaymentTestSupport {
 
     @Test
     @DisplayName("渠道失败返回 83003：订单仍待支付、支付字段为空，换渠道重试可成功")
-    void failedPaymentKeepsOrderUnpaidAndIsRetryable() throws Exception {
+    void failedPaymentIsRetryable() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = placeOrder(buyer);
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));

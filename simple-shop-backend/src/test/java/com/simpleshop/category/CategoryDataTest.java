@@ -15,7 +15,7 @@ class CategoryDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("同一父级下二级类别名唯一")
-    void categoryL2NameIsUniqueUnderParent() {
+    void l2NameUniqueUnderParent() {
         CategoryL2 first = createCategory();
         CategoryL2 duplicate = CategoryL2.create(first.getL1(), first.getName());
 
@@ -25,7 +25,7 @@ class CategoryDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("不同一级类别下可以有同名二级类别")
-    void sameL2NameAllowedUnderDifferentParents() {
+    void l2NameAcrossParents() {
         CategoryL2 first = createCategory();
         CategoryL1 otherL1 = categoryL1s.saveAndFlush(CategoryL1.create(unique("L1-")));
         CategoryL2 other = CategoryL2.create(otherL1, first.getName());
@@ -40,7 +40,7 @@ class CategoryDataTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("一级类别仍有二级子类时不能删除")
-    void categoryL1WithChildrenCannotBeDeleted() {
+    void l1WithChildrenBlocked() {
         CategoryL2 child = createCategory();
         String l1Id = child.getL1().getId();
 

@@ -55,13 +55,13 @@ class UtcIso8601Test {
             "2026-12-31T23:59:59",
             "2024-02-29T12:00:00"})
     @DisplayName("of(LocalDateTime)：任意合法时刻都匹配契约形状")
-    void localDateTimeAlwaysMatchesContractShape(String text) {
+    void formatsLocalDateTime(String text) {
         assertThat(UtcIso8601.of(LocalDateTime.parse(text))).matches(CONTRACT_SHAPE);
     }
 
     @Test
     @DisplayName("截断到秒：库值与带纳秒的内存值必须给出相同字符串")
-    void truncatesSubSecondPrecisionSoDbAndMemoryAgree() {
+    void truncatesSubSeconds() {
         LocalDateTime fromDatabase = LocalDateTime.of(2026, 10, 5, 12, 34, 56, 0);
         LocalDateTime inMemory = LocalDateTime.of(2026, 10, 5, 12, 34, 56, 123_456_789);
 
@@ -72,7 +72,7 @@ class UtcIso8601Test {
 
     @Test
     @DisplayName("截断到秒：Instant 的纳秒同样被截断")
-    void truncatesInstantSubSecondPrecision() {
+    void truncatesInstant() {
         assertThat(UtcIso8601.ofInstant(Instant.parse("2026-10-05T12:34:56.987654321Z")))
                 .isEqualTo("2026-10-05T12:34:56Z");
     }
@@ -86,7 +86,7 @@ class UtcIso8601Test {
 
     @Test
     @DisplayName("输出与 JVM 默认时区无关")
-    void outputIsIndependentOfJvmDefaultTimeZone() {
+    void ignoresJvmTimeZone() {
         LocalDateTime utcWallClock = LocalDateTime.of(2026, 10, 5, 12, 34, 56);
         Instant sameMoment = Instant.parse("2026-10-05T12:34:56Z");
 

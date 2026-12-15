@@ -51,7 +51,7 @@ class BuyerReceiptApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("已下架商品成交：不扣库存、不校验缺货，订单仍可完成")
-    void offShelfGoodsCompletesWithoutDeduction() throws Exception {
+    void offShelfReceiptSkipsStock() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = shippedOrder(buyer, 1);
         GoodsSpu goods = goodsOf(order);

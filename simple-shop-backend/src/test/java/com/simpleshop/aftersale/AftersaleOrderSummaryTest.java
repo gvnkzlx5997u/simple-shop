@@ -29,7 +29,7 @@ class AftersaleOrderSummaryTest extends AftersaleTestSupport {
 
     @Test
     @DisplayName("售后仅退款：订单详情看到退款金额与条数，订单仍是交易完成")
-    void refundIsAggregatedIntoOrderDetail() throws Exception {
+    void refundShowsInOrder() throws Exception {
         BuyerAccount buyer = createBuyer();
         String buyerToken = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         Order order = completedOrder(buyer);
@@ -45,7 +45,7 @@ class AftersaleOrderSummaryTest extends AftersaleTestSupport {
 
     @Test
     @DisplayName("换货与待处理的售后只计入条数，不计入金额")
-    void exchangeAndPendingCountButDoNotRefund() throws Exception {
+    void nonRefundCounts() throws Exception {
         BuyerAccount buyer = createBuyer();
         String buyerToken = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
         Order order = completedOrder(buyer);

@@ -52,7 +52,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
 
     @Test
     @DisplayName("过期订单：支付被拒、超时取消成功，不产生退款流水")
-    void expiredOrderCannotBePaidWhileTimeoutCancels() throws Exception {
+    void expiredOrderCannotBePaid() throws Exception {
         GoodsSpu goods = publishedGoods(3);
         BuyerAccount buyer = createBuyer();
         Order order = placeOrder(buyer, goods, 1);
@@ -74,7 +74,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
 
     @Test
     @DisplayName("两笔订单同时确认收货：库存扣两次、恰好扣完，不重复扣也不漏扣")
-    void concurrentReceiptsDeductExactlyOnce() throws Exception {
+    void concurrentReceipt() throws Exception {
         // 库存 2、两笔各 1 件：两笔都应成交，扣减合计 2。
         // 不用「库存 1 + 两笔」来测抢最后一件——第一笔扣到 0 会触发自动下架，
         // 第二笔按「已下架商品成交不扣库存」直接完成，结果取决于谁先拿到锁，断言会变成抛硬币。
@@ -98,7 +98,7 @@ class OrderConcurrencyTest extends ConcurrencyTestBase {
 
     @Test
     @DisplayName("确认收货 vs 卖家取消：先到先得，只有取消才退款")
-    void receiptAndSellerCancelAreSerialized() throws Exception {
+    void receiptVsSellerCancel() throws Exception {
         GoodsSpu goods = publishedGoods(5);
         BuyerAccount buyer = createBuyer();
         Order order = shippedOrder(buyer, goods, 2);

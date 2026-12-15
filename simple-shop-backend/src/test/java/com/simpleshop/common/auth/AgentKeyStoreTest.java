@@ -26,7 +26,7 @@ class AgentKeyStoreTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("引导写入只落一份摘要；同一把密钥重复引导不产生第二行")
-    void bootstrapInsertsOnceAndStoresOnlyHash() {
+    void bootstrapStoresHashOnly() {
         AgentKeyStore keys = store(BASE);
 
         assertThat(keys.ensureBootstrapKey(RAW_KEY, KEY_NAME)).isTrue();

@@ -52,7 +52,7 @@ class StorageTimeZoneTest extends DataLayerTestBase {
 
     @Test
     @DisplayName("实体全部 LocalDateTime 字段都标注字面量绑定注解")
-    void everyEntityLocalDateTimeFieldBindsLiterally() {
+    void localDateTimeBindsLiterally() {
         List<String> missing = new ArrayList<>();
         for (EntityType<?> entity : entityManagerFactory.getMetamodel().getEntities()) {
             for (Attribute<?, ?> attribute : entity.getAttributes()) {

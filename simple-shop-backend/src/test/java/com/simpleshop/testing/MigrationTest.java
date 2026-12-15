@@ -14,6 +14,7 @@ import org.hibernate.SessionFactory;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistry;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.MySQLContainer;
 
@@ -53,7 +54,8 @@ class MigrationTest {
             Address.class, Aftersale.class, AftersaleImage.class, PaymentRefund.class);
 
     @Test
-    void emptyDatabaseMigratesAndValidates() throws Exception {
+    @DisplayName("空库可从 V1 迁移到最新，并通过 Hibernate 全部校验")
+    void migratesEmptyDatabase() throws Exception {
         if (TestDatabase.usesContainer()) {
             MySQLContainer<?> mysql = TestDatabase.newMigrationContainer();
             try {

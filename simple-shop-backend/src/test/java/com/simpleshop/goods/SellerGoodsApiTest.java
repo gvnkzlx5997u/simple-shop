@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -21,7 +22,11 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.category.entity.CategoryL2;
+import com.simpleshop.goods.entity.GoodsSpu;
+import com.simpleshop.goods.enums.GoodsStatus;
+import com.simpleshop.goods.enums.OffShelfReason;
 import com.simpleshop.testing.ApiTestBase;
 
 /**
@@ -84,7 +89,7 @@ class SellerGoodsApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("检索命中名称、描述、属性、规格与编码，支持单位与颜色词归一化")
-    void searchHitsNameDescriptionAttributesSpecsAndCodes() throws Exception {
+    void searchMatchesAllFields() throws Exception {
         String token = loginSeller(SELLER_PASSWORD);
         CategoryL2 category = createCategory();
         Map<String, Object> body = multiSkuBody(unique("户外水具-"), category.getId());
@@ -369,7 +374,7 @@ class SellerGoodsApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("卖家列表按状态、下架原因、类别筛选；原因只能与已下架组合")
-    void sellerListFiltersByStatusReasonAndCategory() throws Exception {
+    void sellerListFilters() throws Exception {
         String token = loginSeller(SELLER_PASSWORD);
         CategoryL2 categoryA = createCategory();
         CategoryL2 categoryB = createCategory();
@@ -479,7 +484,7 @@ class SellerGoodsApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("公共搜索与分页、一级类别包含其下二级商品")
-    void publicSearchPaginatesAndFiltersByL1() throws Exception {
+    void publicSearchByL1() throws Exception {
         String token = loginSeller(SELLER_PASSWORD);
         CategoryL2 first = createCategory();
         CategoryL2 second = categoryL2s.saveAndFlush(
@@ -538,14 +543,14 @@ class SellerGoodsApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("卖家接口要求卖家令牌，未知商品返回 404")
-    void sellerGoodsRequiresSellerRoleAndReturns404() throws Exception {
+    void sellerEndpointsRequireRole() throws Exception {
         String sellerToken = loginSeller(SELLER_PASSWORD);
 
         MvcResult anonymous = mockMvc.perform(get("/api/seller/goods")).andReturn();
         assertApiStatusAndCode(anonymous, 401, 10002);
 
         String buyer = unique("buyer-");
-        registerBuyer(buyer, "Buyer@1234", "13800000000", null);
+        registerBuyer(buyer, "Buyer@1234", "13800000000");
         String buyerToken = loginBuyer(buyer, "Buyer@1234");
         MvcResult buyerAttempt = mockMvc.perform(get("/api/seller/goods")
                         .header("Authorization", bearer(buyerToken)))
@@ -589,6 +594,42 @@ class SellerGoodsApiTest extends ApiTestBase {
                 .andReturn();
         assertApiCode(result, 0);
         return data(result).path("total").asInt();
+    }
+
+    @Test
+    @DisplayName("有未完成订单时仍可手动下架，商品进入手动下架终态")
+    void offShelfWithOpenOrder() throws Exception {
+        BuyerAccount buyer = createBuyer();
+        CategoryL2 category = createCategory();
+        GoodsSpu goods = createGoods(category);
+        createOrder(buyer, goods, 1);
+
+        mockMvc.perform(post("/api/seller/goods/{id}/off-shelf", goods.getId())
+                        .header("Authorization", bearer(loginSeller(SELLER_PASSWORD))))
+                .andExpect(status().isOk());
+
+        flushAndClear();
+        GoodsSpu after = goodsSpus.findById(goods.getId()).orElseThrow();
+        assertThat(after.getStatus()).isEqualTo(GoodsStatus.OFF_SHELF);
+        assertThat(after.getOffShelfReason()).isEqualTo(OffShelfReason.MANUAL);
+    }
+
+    @Test
+    @DisplayName("有未完成订单时仍可把库存改成 0，触发库存耗尽下架")
+    void zeroStockWithOpenOrder() throws Exception {
+        BuyerAccount buyer = createBuyer();
+        CategoryL2 category = createCategory();
+        GoodsSpu goods = createGoods(category);
+        createOrder(buyer, goods, 1);
+
+        updateStock(loginSeller(SELLER_PASSWORD), goods.getId(), goods.getId(), 0);
+
+        // 改库存接口是 200；状态与库存从库里回读，避免只看响应漏掉联动。
+        flushAndClear();
+        GoodsSpu after = goodsSpus.findById(goods.getId()).orElseThrow();
+        assertThat(after.getStatus()).isEqualTo(GoodsStatus.OFF_SHELF);
+        assertThat(after.getOffShelfReason()).isEqualTo(OffShelfReason.STOCK_ZERO);
+        assertThat(stockItems.findById(goods.getId()).orElseThrow().getAvailable()).isZero();
     }
 
     private JsonNode skuOf(JsonNode detail, String skuId) {

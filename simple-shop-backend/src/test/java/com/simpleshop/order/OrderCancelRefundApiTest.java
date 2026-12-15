@@ -35,7 +35,7 @@ class OrderCancelRefundApiTest extends PaymentTestSupport {
 
     @Test
     @DisplayName("待支付取消：订单已取消，不产生退款流水")
-    void cancelingUnpaidOrderRefundsNothing() throws Exception {
+    void unpaidCancelNoRefund() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = placeOrder(buyer);
         String token = bearer(loginBuyer(buyer.getUsername(), PASSWORD));
@@ -73,7 +73,7 @@ class OrderCancelRefundApiTest extends PaymentTestSupport {
 
     @Test
     @DisplayName("已发货后买家不能取消；卖家取消已支付订单同样退款")
-    void shippedOrderCanOnlyBeCanceledBySeller() throws Exception {
+    void shippedCancelBySellerOnly() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = placeOrder(buyer);
         String buyerToken = bearer(loginBuyer(buyer.getUsername(), PASSWORD));

@@ -108,7 +108,7 @@ class SellerLogisticsApiTest extends PaymentTestSupport {
 
     @Test
     @DisplayName("缺单号按参数校验拒绝，不是业务码")
-    void rejectsMissingTrackingNoAsParameterError() throws Exception {
+    void rejectsBlankTrackingNo() throws Exception {
         BuyerAccount buyer = createBuyer();
         Order order = placeOrder(buyer);
         String buyerToken = bearer(loginBuyer(buyer.getUsername(), PASSWORD));

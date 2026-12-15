@@ -52,14 +52,14 @@ class ImageTypeTest {
 
     @Test
     @DisplayName("支持的类型恰为 jpg 与 png")
-    void supportedExtensionsAreExactlyJpgAndPng() {
+    void supportsJpgAndPng() {
         assertThat(Arrays.stream(ImageType.values()).map(ImageType::extension))
                 .containsExactlyInAnyOrder("jpg", "png");
     }
 
     @Test
     @DisplayName("内容过短或为空时返回空，不抛异常")
-    void shortContentIsHandledWithoutException() {
+    void shortContentIsEmpty() {
         assertThat(ImageType.detect(new byte[0])).isEmpty();
         assertThat(ImageType.detect(new byte[]{(byte) 0xFF})).isEmpty();
         assertThat(ImageType.detect(null)).isEmpty();

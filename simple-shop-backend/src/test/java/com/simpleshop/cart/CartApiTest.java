@@ -1,6 +1,7 @@
 package com.simpleshop.cart;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -15,6 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -77,7 +79,7 @@ class CartApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("在售但库存为 0：仍可加购，列表中仍可选中")
-    void onSaleButOutOfStockIsStillSelectable() throws Exception {
+    void soldOutStillSelectable() throws Exception {
         String token = buyerToken();
         GoodsSpu goods = createGoods(createCategory());
         setStock(goods, 0);
@@ -133,7 +135,7 @@ class CartApiTest extends ApiTestBase {
 
     @Test
     @DisplayName("商品下架后行保留但不可选中，复售后自动恢复可选")
-    void offShelfRowStaysAndSelectableFollowsStatus() throws Exception {
+    void selectableFollowsStatus() throws Exception {
         String token = buyerToken();
         GoodsSpu goods = createGoods(createCategory());
         assertApiCode(addToCart(token, goods.getId()), 0);
@@ -238,9 +240,41 @@ class CartApiTest extends ApiTestBase {
         assertThat(cartItems(mine)).hasSize(1);
     }
 
+    @Test
+    @DisplayName("加购时间按 UTC 写库")
+    void storesCreateAtInUtc() throws Exception {
+        String token = buyerToken();
+        GoodsSpu goods = createGoods(createCategory());
+
+        assertApiCode(addToCart(token, goods.getId()), 0);
+
+        LocalDateTime stored = storedCreateAt(goods.getId());
+        LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
+        // 允许几分钟误差，但不允许整体偏移时区（东八区会差 8 小时，直接超出区间）。
+        assertThat(stored).isBetween(nowUtc.minusMinutes(10), nowUtc.plusMinutes(10));
+    }
+
+    @Test
+    @DisplayName("买家不存在时外键拒绝写入")
+    void rejectsUnknownBuyer() {
+        GoodsSpu goods = createGoods(createCategory());
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "insert into simpleshop_cart_item (id, fk_buyer_id, fk_sku_id, create_at)"
+                        + " values (?, ?, ?, ?)",
+                "CI-test", "B-not-exist", goods.getId(),
+                LocalDateTime.now(ZoneOffset.UTC)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private LocalDateTime storedCreateAt(String goodsId) {
+        return jdbcTemplate.queryForObject(
+                "select create_at from simpleshop_cart_item where fk_sku_id = ?",
+                LocalDateTime.class, goodsId);
+    }
+
     private String buyerToken() throws Exception {
         String username = unique("cart-buyer-");
-        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000", "默认地点"), 0);
+        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000"), 0);
         return loginBuyer(username, BUYER_PASSWORD);
     }
 

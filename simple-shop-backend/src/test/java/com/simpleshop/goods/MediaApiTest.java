@@ -69,7 +69,7 @@ class MediaApiTest extends ApiTestBase {
         assertApiStatusAndCode(anonymous, 401, 10002);
 
         String buyerUsername = unique("buyer-");
-        registerBuyer(buyerUsername, "Buyer@1234", "13800000000", null);
+        registerBuyer(buyerUsername, "Buyer@1234", "13800000000");
         String buyerToken = loginBuyer(buyerUsername, "Buyer@1234");
         MvcResult buyer = upload(buyerToken, "GOODS_IMAGE", jpeg());
         assertApiStatusAndCode(buyer, 401, 10002);

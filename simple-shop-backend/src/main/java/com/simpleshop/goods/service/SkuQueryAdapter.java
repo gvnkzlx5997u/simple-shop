@@ -64,7 +64,10 @@ public class SkuQueryAdapter implements SkuQueryPort {
                 .map(row -> row.getSpu().getId())
                 .distinct()
                 .toList());
-        Map<String, Integer> stocks = stockPort.availableAll(ids);
+        // 库存按实际查到的 SKU 读：入参里不存在的 id 本来就不该出现在结果里，也不能拿它
+        // 去库存端口要行（那里会报「stock row missing」）。快照端口允许查不到，由调用方判定。
+        Map<String, Integer> stocks = stockPort.availableAll(
+                rows.stream().map(GoodsSku::getId).toList());
         Map<String, SkuSnapshot> result = new HashMap<>();
         for (GoodsSku sku : rows) {
             String id = sku.getId();

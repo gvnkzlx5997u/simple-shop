@@ -33,7 +33,7 @@ class PublicUrlBuilderTest {
 
     @Test
     @DisplayName("未配置前缀：保持相对路径，且明确报告未配置")
-    void fallsBackToRelativeWhenUnconfigured() {
+    void fallsBackToRelative() {
         PublicUrlBuilder builder = new PublicUrlBuilder(new AppProperties());
 
         assertThat(builder.isConfigured()).isFalse();
