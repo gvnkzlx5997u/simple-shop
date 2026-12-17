@@ -26,6 +26,7 @@ import org.hibernate.type.SqlTypes;
 import com.simpleshop.common.id.Ids;
 import com.simpleshop.common.text.TextRules;
 import com.simpleshop.common.time.DatabaseTimeProvider;
+import com.simpleshop.order.api.AgentReceiver;
 import com.simpleshop.order.enums.OrderSource;
 import com.simpleshop.order.enums.OrderStatus;
 import com.simpleshop.payment.api.PaymentChannel;
@@ -38,8 +39,9 @@ import com.simpleshop.payment.api.PaymentChannel;
  * 两者唯一性来源不同，不要互相替代。订单号由唯一索引兜底，撞号时由调用方整事务重试。
  *
  * <p>明细与总额在 {@link #place} 时一次成型，之后不再修改：商品清单、单价、数量、
- * 总额都不可变，商品后续下架或改价不影响历史订单。收货信息同理，存的是下单那一刻的快照，
- * 地址簿之后怎么改都影响不到已下的订单。
+ * 总额都不可变，商品后续下架或改价不影响历史订单。收货信息存的是下单那一刻的快照，
+ * 地址簿之后怎么改都影响不到已下的订单；买家只能在发货前经本类的 {@link #updateReceiver}
+ * 显式选择地址簿条目来补/改，订单状态与金额都不受影响。
  *
  * <p>状态字段只能经本类的方法变化：每个动作先断言当前状态，再由调用方先做业务拒绝。
  * 这样即使有人绕过服务层直接改实体，也推不出「跳级」或「回退」的订单。
@@ -197,8 +199,9 @@ public class Order {
      * 智能体下单：与 {@link #place} 完全同构，只额外记来源会话与平台买家引用。
      *
      * <p>状态仍然是待支付——{@code complete} 只把结算会话置 completed，不等于订单已支付。
-     * 订单要挂商城的系统买家账号（地址取该账号的默认地址），所以入参的 buyerId 是系统账号，
-     * 平台侧的 buyer 只落 {@code agentBuyerRef} 作追溯。
+     * 入参 {@code buyerId} 是按手机号定位或隐式注册的真实买家账号，收货快照由调用方按
+     * 下单地址 / 账号默认地址 / 占位地址解析后传入；平台侧的 buyer 只落 {@code agentBuyerRef}
+     * 作追溯。
      */
     public static Order placeForAgent(
             String orderNo, String buyerId, ReceiverSnapshot receiver, List<OrderLine> lines,
@@ -429,6 +432,26 @@ public class Order {
                 || status == OrderStatus.PREPARED;
     }
 
+    /** 发货前买家可以补/改收货地址；与可取消的边界一致，已发货后不再改。 */
+    public boolean canUpdateAddressByBuyer() {
+        return canCancelByBuyer();
+    }
+
+    /**
+     * 买家补/改收货快照。只替换收货三项，状态、金额、明细都不动；
+     * 允许覆盖智能体订单落下的占位地址，发货校验因此通过。
+     */
+    public void updateReceiver(ReceiverSnapshot receiver) {
+        if (!canUpdateAddressByBuyer()) {
+            throw new IllegalStateException(
+                    "cannot update address of an order in status " + status);
+        }
+        Objects.requireNonNull(receiver, "receiver");
+        this.receiverName = receiver.name();
+        this.receiverPhone = receiver.phone();
+        this.receiverAddress = receiver.address();
+    }
+
     /** 卖家在交易完成之前都能取消，含已发货。 */
     public boolean canCancelBySeller() {
         return canCancelByBuyer() || status == OrderStatus.SHIPPED;
@@ -446,6 +469,16 @@ public class Order {
         this.paymentChannel = channel;
         this.paidAt = paidAt;
         this.status = OrderStatus.PAID;
+    }
+
+    /**
+     * 是否带有效收货地址：智能体订单在 complete 未传地址且账号无默认地址时会落占位地址，
+     * 占位地址只允许订单停在待支付/已支付等履约前状态，发货前必须拒绝。
+     */
+    public boolean hasValidShippingAddress() {
+        return receiverAddress != null
+                && !receiverAddress.isBlank()
+                && !AgentReceiver.PENDING_ADDRESS.equals(receiverAddress);
     }
 
     /**

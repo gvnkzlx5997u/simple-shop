@@ -17,4 +17,12 @@ public interface AddressPort {
      * 不区分「不存在」与「别人的地址」，避免被用来探测地址 ID。
      */
     Optional<AddressSnapshot> findOwned(String buyerId, String addressId);
+
+    /**
+     * 取该买家的默认收货地址，供不传地址 ID 的系统下单路径使用。
+     *
+     * <p>默认地址是买家地址簿里的唯一约定；没有默认（例如地址全被删光）返回空，
+     * 由调用方决定按数据异常处理还是要求先补地址。
+     */
+    Optional<AddressSnapshot> findDefault(String buyerId);
 }

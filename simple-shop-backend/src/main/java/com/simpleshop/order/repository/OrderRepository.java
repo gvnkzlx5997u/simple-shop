@@ -27,6 +27,9 @@ public interface OrderRepository extends JpaRepository<Order, String> {
 
     Optional<Order> findByOrderNo(String orderNo);
 
+    /** 按来源结算会话反查智能体订单；checkout_session_id 有唯一索引，一个会话最多一张单。 */
+    Optional<Order> findByCheckoutSessionId(String checkoutSessionId);
+
     /** 状态推进与完成扣减先锁订单行，重复推进与重复完成都在拿到锁后再判断。 */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id")

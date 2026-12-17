@@ -1,5 +1,6 @@
-import { get, post } from './http'
+import { get, post, put } from './http'
 import type {
+  OrderAddressData,
   OrderData,
   OrderItemsData,
   OrderPaymentData,
@@ -81,4 +82,18 @@ export function confirmReceipt(orderId: string): Promise<OrderStatusData> {
  */
 export function cancelOrder(orderId: string): Promise<OrderStatusData> {
   return post<OrderStatusData>('/buyer/orders/' + encodeURIComponent(orderId) + '/cancel')
+}
+
+/**
+ * 补/改自己未发货订单的收货地址。
+ * 只能传自己地址簿里的地址 id：发货前四态可改，已发货/完成/取消回 60002，
+ * 地址不存在或属于别人回 80004；只换收货快照，订单状态与金额不动。
+ */
+export function updateOrderAddress(
+  orderId: string,
+  addressId: string,
+): Promise<OrderAddressData> {
+  return put<OrderAddressData>('/buyer/orders/' + encodeURIComponent(orderId) + '/address', {
+    address_id: addressId,
+  })
 }

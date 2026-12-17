@@ -109,13 +109,13 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             chain.doFilter(requestWrapper, responseWrapper);
             int status = responseWrapper.getStatus();
             if (status >= 200 && status < 300) {
-                service.complete(normalizedKey, status,
+                service.complete(normalizedKey, endpoint, status,
                         new String(responseWrapper.getContentAsByteArray(), StandardCharsets.UTF_8));
             } else {
-                service.release(normalizedKey);
+                service.release(normalizedKey, endpoint);
             }
         } catch (RuntimeException | IOException | ServletException failed) {
-            service.release(normalizedKey);
+            service.release(normalizedKey, endpoint);
             throw failed;
         } finally {
             responseWrapper.copyBodyToResponse();

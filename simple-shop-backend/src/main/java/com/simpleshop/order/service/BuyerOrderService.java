@@ -1,10 +1,12 @@
 package com.simpleshop.order.service;
 
+import com.simpleshop.order.dto.OrderAddressData;
 import com.simpleshop.order.dto.OrderPaymentData;
 import com.simpleshop.order.dto.OrderPlacedData;
 import com.simpleshop.order.dto.OrderStatusData;
 import com.simpleshop.order.dto.PayOrderRequest;
 import com.simpleshop.order.dto.PlaceOrderRequest;
+import com.simpleshop.order.dto.UpdateOrderAddressRequest;
 
 /**
  * 买家下单、支付、确认收货与取消。
@@ -42,4 +44,12 @@ public interface BuyerOrderService {
      * 已取消的订单重复取消按成功返回，只为防抖，不是可依赖的业务规则。
      */
     OrderStatusData cancel(String buyerId, String orderId);
+
+    /**
+     * 买家给未发货订单补/改收货地址：只接受自己地址簿里的条目，写入新快照。
+     *
+     * <p>只有发货前（待支付、已支付、已确认、备货完成）可以改；已发货及终态拒绝。
+     * 不改订单状态、金额与明细；别人的订单按「订单不存在」处理，别人的地址按「地址无效」处理。
+     */
+    OrderAddressData updateAddress(String buyerId, String orderId, UpdateOrderAddressRequest request);
 }

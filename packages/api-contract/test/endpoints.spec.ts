@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { ApiCode, ENDPOINTS, ERROR_HTTP_STATUS } from '../src'
 
 describe('endpoints', () => {
-  it('50 条路径互不重复且都是根路径', () => {
+  it('51 条路径互不重复且都是根路径', () => {
     const paths = Object.values(ENDPOINTS).map((value) =>
       typeof value === 'function' ? value('ID', 'SKU') : value,
     )
-    expect(paths).toHaveLength(50)
-    expect(new Set(paths).size).toBe(50)
+    expect(paths).toHaveLength(51)
+    expect(new Set(paths).size).toBe(51)
     for (const path of paths) {
       expect(path.startsWith('/api/')).toBe(true)
     }
@@ -16,6 +16,7 @@ describe('endpoints', () => {
 
   it('带参构造器会编码参数', () => {
     expect(ENDPOINTS.buyerOrder('A 1')).toBe('/api/buyer/orders/A%201')
+    expect(ENDPOINTS.buyerOrderAddress('A 1')).toBe('/api/buyer/orders/A%201/address')
     expect(ENDPOINTS.sellerGoodsSkuStock('G/1', 'S/1')).toBe(
       '/api/seller/goods/G%2F1/skus/S%2F1/stock',
     )

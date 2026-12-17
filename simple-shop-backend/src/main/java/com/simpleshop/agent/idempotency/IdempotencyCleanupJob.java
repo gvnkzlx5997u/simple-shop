@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 幂等记录的到期清理：一小时一次，删掉创建超过 7 天的记录。
+ * 幂等记录的到期清理：一小时一次，删掉已过保留期（30 天）的记录。
  *
  * <p>清理是表增长控制，不是业务语义：记录过期只表示「这个 key 不再参与回放」，
  * 与「会话/购物车过期」无关，不要把两者混在一起。

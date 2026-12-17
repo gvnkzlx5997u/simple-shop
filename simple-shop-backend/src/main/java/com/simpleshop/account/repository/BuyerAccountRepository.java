@@ -16,6 +16,9 @@ public interface BuyerAccountRepository extends JpaRepository<BuyerAccount, Stri
 
     long countByPhone(String phone);
 
+    /** 智能体隐式注册按手机号认人：手机号不唯一，取最早注册的账号。 */
+    Optional<BuyerAccount> findFirstByPhoneOrderByCreateAtAscIdAsc(String phone);
+
     /** 卖家客户列表；注册时间秒级精度，用 id 做 tie-breaker。 */
     Page<BuyerAccount> findAllByOrderByCreateAtDescIdDesc(Pageable pageable);
 }

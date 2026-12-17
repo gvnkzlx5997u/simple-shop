@@ -43,7 +43,7 @@ class ApiVersionFilterTest {
         assertThat(chain.getRequest()).isNull();
         assertThat(response.getStatus()).isEqualTo(400);
         assertThat(response.getContentAsString()).contains("\"code\":\"INVALID_PARAMS\"")
-                .contains("\"param\":\"API-Version\"")
+                .contains("\"param\":\"$.headers.API-Version\"")
                 .doesNotContain("\"data\"");
     }
 

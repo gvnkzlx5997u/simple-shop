@@ -34,7 +34,7 @@ class IdempotencyServiceTest extends DataLayerTestBase {
         IdempotencyService.Claim first = service.claim(key, "POST /carts", "fp-1");
         assertThat(first.outcome()).isEqualTo(IdempotencyService.Outcome.CLAIMED);
 
-        service.complete(key, 201, "{\"id\":\"cart_1\"}");
+        service.complete(key, "POST /carts", 201, "{\"id\":\"cart_1\"}");
 
         IdempotencyService.Claim replay = service.claim(key, "POST /carts", "fp-1");
         assertThat(replay.outcome()).isEqualTo(IdempotencyService.Outcome.REPLAYED);
@@ -47,7 +47,7 @@ class IdempotencyServiceTest extends DataLayerTestBase {
     void rejectsDifferentBodyWithSameKey() {
         String key = key();
         service.claim(key, "POST /carts", "fp-1");
-        service.complete(key, 201, "{\"id\":\"cart_1\"}");
+        service.complete(key, "POST /carts", 201, "{\"id\":\"cart_1\"}");
 
         assertThatThrownBy(() -> service.claim(key, "POST /carts", "fp-2"))
                 .isInstanceOfSatisfying(AgentException.class, ex -> {
@@ -75,7 +75,7 @@ class IdempotencyServiceTest extends DataLayerTestBase {
     void releasesAndReclaims() {
         String key = key();
         service.claim(key, "POST /carts", "fp-1");
-        service.release(key);
+        service.release(key, "POST /carts");
         assertThat(service.claim(key, "POST /carts", "fp-1").outcome())
                 .isEqualTo(IdempotencyService.Outcome.CLAIMED);
 
@@ -83,7 +83,8 @@ class IdempotencyServiceTest extends DataLayerTestBase {
         String staleKey = key();
         LocalDateTime staleAt = DatabaseTimeProvider.utcNow().minusMinutes(10);
         records.saveAndFlush(IdempotencyRecord.start(
-                staleKey, "POST /carts", "fp-1", staleAt,
+                IdempotencyService.scopedKey(staleKey, "POST /carts"),
+                "POST /carts", "fp-1", staleAt,
                 staleAt.plus(IdempotencyService.RETENTION)));
 
         assertThat(service.claim(staleKey, "POST /carts", "fp-1").outcome())
@@ -91,14 +92,32 @@ class IdempotencyServiceTest extends DataLayerTestBase {
     }
 
     @Test
+    @DisplayName("同一把 key 用在两个接口：互不干扰，各自首次认领")
+    void scopesKeyPerEndpoint() {
+        String key = key();
+        IdempotencyService.Claim carts = service.claim(key, "POST /carts", "fp-1");
+        IdempotencyService.Claim sessions = service.claim(key, "POST /checkout_sessions", "fp-2");
+        assertThat(carts.outcome()).isEqualTo(IdempotencyService.Outcome.CLAIMED);
+        assertThat(sessions.outcome()).isEqualTo(IdempotencyService.Outcome.CLAIMED);
+
+        service.complete(key, "POST /carts", 201, "{\"id\":\"cart_1\"}");
+        service.complete(key, "POST /checkout_sessions", 201, "{\"id\":\"cs_1\"}");
+        assertThat(service.claim(key, "POST /carts", "fp-1").responseBody())
+                .isEqualTo("{\"id\":\"cart_1\"}");
+        assertThat(service.claim(key, "POST /checkout_sessions", "fp-2").responseBody())
+                .isEqualTo("{\"id\":\"cs_1\"}");
+    }
+
+    @Test
     @DisplayName("到期记录被清理任务删除")
     void purgesExpiredRecords() {
         String key = key();
-        LocalDateTime old = DatabaseTimeProvider.utcNow().minusDays(8);
+        LocalDateTime old = DatabaseTimeProvider.utcNow().minusDays(31);
         records.saveAndFlush(IdempotencyRecord.start(
-                key, "POST /carts", "fp-1", old, old.plusDays(7)));
+                IdempotencyService.scopedKey(key, "POST /carts"),
+                "POST /carts", "fp-1", old, old.plus(IdempotencyService.RETENTION)));
 
         assertThat(service.purgeExpired()).isGreaterThanOrEqualTo(1);
-        assertThat(records.findByKey(key)).isEmpty();
+        assertThat(records.findByKey(IdempotencyService.scopedKey(key, "POST /carts"))).isEmpty();
     }
 }

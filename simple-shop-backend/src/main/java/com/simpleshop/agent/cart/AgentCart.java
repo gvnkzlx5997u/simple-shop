@@ -32,9 +32,18 @@ public class AgentCart {
     @Column(nullable = false, length = 20)
     private AgentCartStatus status;
 
-    /** 平台买家的邮箱元数据，不映射商城买家账号。 */
+    /** 平台买家四字段元数据：与 Checkout 的 buyer 统一，仅追溯，不映射商城账号。 */
+    @Column(name = "buyer_id", length = 50)
+    private String buyerId;
+
+    @Column(name = "buyer_name", length = 100)
+    private String buyerName;
+
     @Column(name = "buyer_email", length = 254)
     private String buyerEmail;
+
+    @Column(name = "buyer_phone", length = 20)
+    private String buyerPhone;
 
     @Column(nullable = false, columnDefinition = "char(3)")
     @JdbcTypeCode(SqlTypes.CHAR)
@@ -56,11 +65,15 @@ public class AgentCart {
     }
 
     public static AgentCart create(
-            String id, String buyerEmail, LocalDateTime now, LocalDateTime expiresAt) {
+            String id, String buyerId, String buyerName, String buyerEmail, String buyerPhone,
+            LocalDateTime now, LocalDateTime expiresAt) {
         AgentCart cart = new AgentCart();
         cart.id = id;
         cart.status = AgentCartStatus.ACTIVE;
+        cart.buyerId = buyerId;
+        cart.buyerName = buyerName;
         cart.buyerEmail = buyerEmail;
+        cart.buyerPhone = buyerPhone;
         cart.currency = CURRENCY;
         cart.createAt = now;
         cart.updateAt = now;
@@ -94,8 +107,20 @@ public class AgentCart {
         return status;
     }
 
+    public String getBuyerId() {
+        return buyerId;
+    }
+
+    public String getBuyerName() {
+        return buyerName;
+    }
+
     public String getBuyerEmail() {
         return buyerEmail;
+    }
+
+    public String getBuyerPhone() {
+        return buyerPhone;
     }
 
     public String getCurrency() {

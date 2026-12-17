@@ -24,8 +24,8 @@ class OpenApiTest extends ApiTestBase {
         String body = result.getResponse().getContentAsString();
         JsonNode document = objectMapper.readTree(body);
 
-        // 端点数量与 simple-shop-doc/阶段四/openapi.json 的快照一致；增删端点时同步改这里与快照
-        assertThat(document.path("paths").size()).isEqualTo(50);
+        // 端点数量与 simple-shop-doc/阶段五/openapi.json 的快照一致；增删端点时同步改这里与快照
+        assertThat(document.path("paths").size()).isEqualTo(51);
         assertThat(document.path("components").path("schemas").path("OrderData")
                 .path("properties").has("pay_deadline")).isTrue();
         assertThat(document.path("components").path("schemas").path("OrderData")
@@ -38,6 +38,10 @@ class OpenApiTest extends ApiTestBase {
                 .path("properties").has("price_min")).isTrue();
         assertThat(document.path("components").path("schemas").path("PlaceOrderItemRequest")
                 .path("properties").has("sku_id")).isTrue();
+        assertThat(document.path("components").path("schemas").path("UpdateOrderAddressRequest")
+                .path("properties").has("address_id")).isTrue();
+        assertThat(document.path("components").path("schemas").path("OrderAddressData")
+                .path("properties").has("receiver_address")).isTrue();
         assertThat(body).contains(
                 // 公共
                 "/api/public/health",
@@ -74,6 +78,7 @@ class OpenApiTest extends ApiTestBase {
                 "/api/buyer/orders/{id}/pay",
                 "/api/buyer/orders/{id}/confirm-receipt",
                 "/api/buyer/orders/{id}/cancel",
+                "/api/buyer/orders/{id}/address",
                 "/api/seller/aftersales",
                 "/api/seller/aftersales/{id}",
                 "/api/seller/orders",

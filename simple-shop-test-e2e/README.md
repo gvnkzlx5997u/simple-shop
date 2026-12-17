@@ -1,7 +1,8 @@
 # simple-shop E2E
 
 > **阶段进度：已按 v1.8.0 商品 SKU 口径改造完成。** `tests/` 为 16 spec / 155 条：01–13 适配 SKU 粒度，新增 `14-sku` 覆盖多规格发布、选规格、缺货、购物车分行、订单快照、库存联动、检索与规格矩阵。`CO-09`（支付失败）与 `CO-13`（超时取消）依赖非默认后端配置，单独成批跑。
-> **智能体接口不在本套件范围内。** feed 已在 v2.0.0 实现、Cart/Checkout 未开始；它们是「服务对服务」的接口，用 [`simple-shop-acp-fixtures.sql`](simple-shop-acp-fixtures.sql) 起一个后端再 curl 自测，口径见[ACP 接口实现说明](../simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §6。v1.7.x 的入口默认拒绝、会话落库与契约包改造已回归；v1.8.0 起加购、收藏、下单都按 `sku_id`。
+> **智能体接口不在本套件范围内。** feed、Cart、Checkout 已在 v2.0.0–v2.0.2 实现（商家智能体待 v2.1.0）；它们是「服务对服务」的接口，用 [`simple-shop-acp-fixtures.sql`](simple-shop-acp-fixtures.sql) 起一个后端再 curl 自测，口径见[ACP 接口实现说明](../simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §6。v1.7.x 的入口默认拒绝、会话落库与契约包改造已回归；v1.8.0 起加购、收藏、下单都按 `sku_id`。
+> **2026-12-17 Web 配套改动未纳入本套件**：买家端订单详情「补/改收货地址」弹窗已用真实后端 + 真实买家端 + Edge 做过一次性冒烟（见实现说明 §11），本目录 `tests/` 仍为 16 spec / 155 条。
 > 用例清单以[阶段四 E2E 用例清单](../simple-shop-doc/阶段四/阶段四-E2E用例清单.md)为唯一口径，本文第三节是与实际套件的对照。
 > 整体进度见[根 README](../README.md)。
 

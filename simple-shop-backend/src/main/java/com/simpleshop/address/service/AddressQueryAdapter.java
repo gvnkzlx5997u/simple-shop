@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.simpleshop.address.api.AddressPort;
 import com.simpleshop.address.api.AddressSnapshot;
+import com.simpleshop.address.entity.Address;
 import com.simpleshop.address.repository.AddressRepository;
 
 /**
@@ -31,10 +32,29 @@ public class AddressQueryAdapter implements AddressPort {
             return Optional.empty();
         }
         return addresses.findByIdAndBuyerId(addressId.trim(), buyerId.trim())
-                .map(address -> new AddressSnapshot(
-                        address.getId(),
-                        address.getReceiverName(),
-                        address.getReceiverPhone(),
-                        address.getDetailAddress()));
+                .map(AddressQueryAdapter::snapshot);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AddressSnapshot> findDefault(String buyerId) {
+        if (buyerId == null || buyerId.isBlank()) {
+            return Optional.empty();
+        }
+        // 仓储按「默认在前」排序，这里仍显式过滤默认标记：没有默认地址时返回空，
+        // 不能拿最近创建的一条冒充默认。
+        return addresses.findByBuyerIdOrderByDefaultFlagDescCreateAtDescIdDesc(buyerId.trim())
+                .stream()
+                .filter(address -> address.isDefault())
+                .findFirst()
+                .map(AddressQueryAdapter::snapshot);
+    }
+
+    private static AddressSnapshot snapshot(Address address) {
+        return new AddressSnapshot(
+                address.getId(),
+                address.getReceiverName(),
+                address.getReceiverPhone(),
+                address.getDetailAddress());
     }
 }

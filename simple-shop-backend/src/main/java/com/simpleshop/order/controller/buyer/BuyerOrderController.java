@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,6 +20,7 @@ import com.simpleshop.common.api.ApiResponse;
 import com.simpleshop.common.api.PageResponse;
 import com.simpleshop.common.auth.AuthPrincipal;
 import com.simpleshop.common.auth.CurrentUser;
+import com.simpleshop.order.dto.OrderAddressData;
 import com.simpleshop.order.dto.OrderData;
 import com.simpleshop.order.dto.OrderItemsData;
 import com.simpleshop.order.dto.OrderPaymentData;
@@ -26,6 +28,7 @@ import com.simpleshop.order.dto.OrderPlacedData;
 import com.simpleshop.order.dto.PayOrderRequest;
 import com.simpleshop.order.dto.OrderStatusData;
 import com.simpleshop.order.dto.PlaceOrderRequest;
+import com.simpleshop.order.dto.UpdateOrderAddressRequest;
 import com.simpleshop.order.service.BuyerOrderQueryService;
 import com.simpleshop.order.service.BuyerOrderService;
 
@@ -79,6 +82,16 @@ public class BuyerOrderController {
             @PathVariable String id, HttpServletRequest httpRequest) {
         AuthPrincipal buyer = CurrentUser.require(httpRequest);
         return ApiResponse.ok(orderService.cancel(buyer.subjectId(), id));
+    }
+
+    @PutMapping("/{id}/address")
+    @Operation(summary = "补/改收货地址：仅未发货订单可改，地址须为本人地址簿条目，不改状态与金额")
+    public ApiResponse<OrderAddressData> updateAddress(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateOrderAddressRequest request,
+            HttpServletRequest httpRequest) {
+        AuthPrincipal buyer = CurrentUser.require(httpRequest);
+        return ApiResponse.ok(orderService.updateAddress(buyer.subjectId(), id, request));
     }
 
     @GetMapping

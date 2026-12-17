@@ -106,7 +106,7 @@ class ApiAccessControlTest extends DataLayerTestBase {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value("invalid_request"))
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMS"))
-                .andExpect(jsonPath("$.param").value("API-Version"))
+                .andExpect(jsonPath("$.param").value("$.headers.API-Version"))
                 .andExpect(jsonPath("$.data").doesNotExist());
     }
 

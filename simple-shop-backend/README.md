@@ -1,13 +1,13 @@
 # simple-shop 后端
 
 > 单卖家在线购物系统的后端：商品两态、订单七态、购物车与收藏、地址簿、支付（Mock）、物流与售后。本文写**结构与业务口径**，接口清单与字段不在这里维护。
-> **当前阶段：v2.0.0 商品发现（feed）+ v2.0.1 智能体购物车（Cart）已实现并自测；v2.0.2 结算会话与 v2.1.0 商家智能体尚未实现。** v1.8.0 把商品拆成 SPU + SKU 两级，Web 接口的加购/下单/收藏改为按 SKU；两端 SPA 与 E2E 已随该版本跟随（E2E 16 spec / 155 条）。
+> **当前阶段：v2.0.0 商品发现（feed）、v2.0.1 智能体购物车（Cart）与 v2.0.2 结算会话（Checkout）已实现并自测；v2.1.0 商家智能体尚未实现。** v1.8.0 把商品拆成 SPU + SKU 两级，Web 接口的加购/下单/收藏改为按 SKU；两端 SPA 与 E2E 已随该版本跟随（E2E 16 spec / 155 条）。
 
 ## 先看哪里
 
 | 要找什么 | 去哪 |
 | --- | --- |
-| 接口清单、请求/响应字段、错误码枚举 | [openapi.json](../simple-shop-doc/阶段五/openapi.json)（v1.8.0 快照，50 路径 / 84 schema）+ 运行时的 `/swagger-ui/index.html`（可试调） |
+| 接口清单、请求/响应字段、错误码枚举 | [openapi.json](../simple-shop-doc/阶段五/openapi.json)（v1.8.0 基线 + 2026-12-17 补/改订单地址，51 路径 / 87 schema）+ 运行时的 `/swagger-ui/index.html`（可试调） |
 | 前端字段契约 | [api-contract](../packages/api-contract/src/index.ts)（`schemas/`、`endpoints.ts`、`codes.ts`，唯一来源） |
 | SKU 模型、可售性、迁移与前端交接 | [商品 SKU 化方案](../simple-shop-doc/阶段五/阶段五-前置任务-商品SKU化方案.md) |
 | 阶段四的状态矩阵、字段语义、错误码含义 | [阶段四契约交接](../simple-shop-doc/阶段四/契约交接.md)（阶段四冻结基线，SKU 相关口径已由上文取代） |
@@ -16,7 +16,7 @@
 | 阶段四范围与任务拆分 | [`simple-shop-doc/阶段四/目录.md`](../simple-shop-doc/阶段四/目录.md) |
 | 代码里的码表 | `common/api/ErrorCode.java`（唯一来源，本文不复述） |
 
-接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及智能体命名空间 `/api/agent/**`（v1.7.3 起开放准入、v2.0.0 起有商品 feed、v2.0.1 起有 Cart；结算会话收在同一前缀下，靠发现文档声明而不是占根路径）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
+接口按调用方分四组，路径前缀即分组：`/api/public/**`（免登录）、`/api/buyer/**`、`/api/seller/**`，以及智能体命名空间 `/api/agent/**`（v1.7.3 起开放准入，v2.0.0 起有商品 feed，v2.0.1 起有 Cart，v2.0.2 起有结算会话 Checkout，chat 待 v2.1.0；智能体接口靠发现文档声明路径而不是占根路径）。业务码的具体编号与文案以 `ErrorCode` 枚举和《契约交接》为准，本文只在讲规则时引用必要的几个。
 
 鉴权是**默认拒绝**：`SecurityConfig` 的路径规则决定谁能进，未登记的路径一律要身份（未登录时先 401，不会走到 404）。两类凭据都走 `Authorization: Bearer`——会话令牌 `ss_`（人）、接入密钥 `sk_live_`（平台智能体）。买家与卖家令牌不能互用，角色用错端返回 401 + `10002` 而不是 403。
 
@@ -38,7 +38,7 @@
 ```text
 src/main/java/com/simpleshop/
   common/      统一响应与错误码、鉴权（过滤器链、会话、接入密钥）、媒体落盘、限流、UTC 时间、主键生成、审计
-  agent/       智能体命名空间：商品 feed、智能体 Cart（v2.0.1）、协议错误外壳、幂等过滤器、发现文档与探活（checkout 待 v2.0.2）
+  agent/       智能体命名空间：商品 feed、智能体 Cart（v2.0.1）、结算会话 Checkout（v2.0.2）、协议错误外壳、幂等过滤器、发现文档与探活
   account/     买家/卖家账号、卖家客户查询
   address/     收货地址簿
   category/    一级/二级类别
@@ -103,6 +103,7 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 | `AGENT_API_KEY` | 空 | 平台智能体的接入密钥（`sk_live_` + 32 字节随机数 base64url）。启动时幂等写入 `simpleshop_agent_api_key`，库里只留摘要；空则智能体接口一律 401，商城不受影响 |
 | `AGENT_CART_TTL` | `24h` | 智能体 Cart 的绝对有效期（`simple-shop.agent.cart-ttl`）；创建时写死，PUT 不续期 |
 | `AGENT_CART_CLEANUP_INTERVAL_MS` / `AGENT_CART_CLEANUP_BATCH_SIZE` | `60000` / `200` | 过期 Cart 清理的扫描间隔与每轮上限；启动即扫一次 |
+| `AGENT_DEFAULT_BUYER_PASSWORD` | `12345678` | 开发期临时口径：手机号自动建号时的统一初始密码（`simple-shop.agent.default-buyer-password`，至少 8 位，启动即校验）；验证码登录接入后停用 |
 | `SESSION_TIMEOUT` / `SESSION_ABSOLUTE_TIMEOUT` | `30m` / `12h` | 会话滑动过期与绝对过期；`SESSION_TOUCH_INTERVAL` 控制续期写库节流（默认 `60s`） |
 
 媒体限制（商品图 / 描述图 5MB、描述视频 20MB、multipart 上限 25MB）与分页默认值都在 `application.yml` 的 `simple-shop.*` 下，改前先读那几行。买家侧上传入口只开放售后凭证图，用途白名单写在服务里，不靠前端自觉。
@@ -130,7 +131,7 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - 每个买家最多 10 条地址，第一条创建即默认；之后只能通过「设为默认」切换，编辑不动默认标记。
 - 同一买家最多一条默认由数据库唯一索引（生成列 `default_key`）兜底；设默认时先清旧默认再置新的，两次 flush 保证不撞索引。
 - 删除默认地址后，由剩余里最新创建的一条补位；全部删光则没有默认。
-- 订单只存下单时的地址快照，地址之后怎么改、删都不影响历史订单。
+- 订单只存下单时的地址快照，之后改、删地址簿都不影响历史订单；买家可在**未发货**订单详情通过 `PUT /api/buyer/orders/{id}/address`（弹窗从地址簿单选）主动补/改收货快照，地址必须属于本人，只替换收货三项，不改订单状态/金额/明细，可反复改（`D-34`）。
 - 归属按令牌主体判定，他人地址一律按不存在返回。
 
 ### 订单
@@ -142,6 +143,7 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - 下单起 24 小时未支付由定时任务自动取消（启动即扫、按批处理、每笔独立事务），不改库存（已扣过的智能体订单会回补，见下节）、不退款。
 - 发货后卖家可以改承运商、单号与备注，订单状态不变。这是高频修正动作，**不写审计**；只有已发货且未取消的订单允许。
 - 下单必须选一个已存在的收货地址，订单存收货人/手机号/地址快照；下单只校验商品在售与库存，不锁库存行、不预占。
+- 发货前买家可补/改订单收货地址：只有待支付/已支付/已确认/备货完成四态可改，已发货及终态回 60002；地址须为本人地址簿条目（否则 80004）；智能体订单的占位地址「待补充收货地址」补上后即可发货，仍为占位时卖家发货回 80004。改地址记 `ORDER_UPDATE_ADDRESS` 审计。
 - 支付走 Mock 网关：四个渠道都成功，失败由 `mock.fail-channels` 注入给测试用；支付失败不写 `payment_channel` / `paid_at`，订单停在待支付。
 - 下单只收明细与数量，同一订单内重复 SKU 按参数错误拒绝，不做数量合并。
 - 列表与详情只回订单头，**不含订单项**；明细按订单 ID 单独查，列表分页、明细不分页，避免一层返回里出现两层分页。
@@ -165,7 +167,7 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - **Web 行为零变化**：`confirmReceipt` 只在 `stock_deducted_at` 为空时走原来的扣减块；三条取消路径统一调 `OrderStockRestorer.restoreIfNeeded`，该方法第一行就判空返回，Web 订单不产生任何额外查询或加锁。
 - **为什么容忍两套时点**：协议要求 `complete` 校验并扣减，而存量口径是成交才扣；改任何一边都要动下单入参、取消回补与全部 E2E。代价是同一字段两种记账方式，所以用门禁 + 测试锁住，而不是靠注释提醒。
 - **门禁**：`PackageDependencyTest` 有 `order → agent`、`agent → order 内部`、`common → agent` 三条规则。想合并两种时点，必须先改门禁，是一次显式决定。
-- **代码位置**：Web 扣减在 `BuyerOrderServiceImpl#confirmReceipt`；回补在 `OrderStockRestorer`；`StockPort#restoreAll` 与 `deductAll` 用同一加锁顺序（按商品 ID 升序）。智能体侧的扣减组件随阶段三的 `complete` 落地，放在 `agent` 包，只经 `inventory.api`。
+- **代码位置**：Web 扣减在 `BuyerOrderServiceImpl#confirmReceipt`；回补在 `OrderStockRestorer`；`StockPort#restoreAll` 与 `deductAll` 用同一加锁顺序（按 SKU 升序）。智能体侧的扣减组件 `AgentStockDeductor` 随 v2.0.2 的 `complete` 落地，放在 `agent` 包，只经 `goods.api` / `inventory.api`。
 
 ### 智能体接口的幂等（阶段五起）
 
@@ -173,8 +175,8 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - 顺序是「鉴权 → 版本头 → 幂等」：没身份先 401、没版本头先 400，最后才认领幂等键。缺 `Idempotency-Key` 直接 400 `INVALID_PARAMS`（`param` 指向该头）。
 - 同 key 同请求体（重试）：回放缓存的状态码与响应体，响应头 `Idempotent-Replayed: true`，业务代码不会再执行一次。
 - 同 key 不同请求体：409，不执行、不覆盖；同一请求仍在处理中：409，等它完成后再重试。
-- 只缓存 **2xx**：失败（4xx/5xx/异常）会删掉记录，允许同一个 key 重试。处理中超过 5 分钟视为上次已崩溃，重新接管；记录保留 7 天，由定时任务清理。
-- 指纹 = 方法 + 路径 + 请求体的 SHA-256；实现是 `agent/idempotency` 下的过滤器，用 `ContentCaching` 两个 Wrapper 在控制器读写前后截住 body。
+- 只缓存 **2xx**：失败（4xx/5xx/异常）会删掉记录，允许同一个 key 重试。处理中超过 5 分钟视为上次已崩溃，重新接管；记录保留 **30 天**，由定时任务清理。幂等键按**商户级 + 接口路径**分作用域：库内键为 `SHA-256(endpoint + "\n" + key)`，同一把 key 用在两个不同 POST 接口互不干扰。
+- 指纹 = 方法 + 路径 + 请求体的 SHA-256；实现是 `agent/idempotency` 下的过滤器，用 `ContentCaching` 两个 Wrapper 在控制器读写前后截住 body。409 `ORDER_ALREADY_EXISTS` 也带 `Idempotent-Replayed: true`。
 
 ### 智能体接入入口（阶段五起）
 
@@ -183,8 +185,8 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 | `GET /.well-known/acp.json` | **公开** | 发现文档：协议版本、能力、四个入口地址。平台在带密钥之前就要读它，所以不要求令牌与版本头 |
 | `GET /api/agent/feed` | AGENT 密钥 + `API-Version` | 商品发现，**v2.0.0 已实现**（见下节） |
 | `/api/agent/carts`、`/api/agent/carts/{id}` | AGENT 密钥 + `API-Version` | 智能体购物车，**v2.0.1 已实现**（见下节） |
-| `/api/agent/checkout_sessions`… | AGENT 密钥 + `API-Version` | 阶段三（同上） |
-| `POST /api/agent/chat` | AGENT 密钥 + `API-Version` | 阶段四 |
+| `/api/agent/checkout_sessions`… | AGENT 密钥 + `API-Version` | 智能体结算会话，**v2.0.2 已实现**（见下节） |
+| `POST /api/agent/chat` | AGENT 密钥 + `API-Version` | 阶段四（v2.1.0） |
 
 - 只有 `/.well-known/` 需要 nginx 显式转后端（协议钉死的地址）；其余智能体路径都在 `/api/agent/**` 下，复用 `/api/` 代理。协议允许自定义资源路径，代价是与示例里的 `/carts` 不同名，靠发现文档与平台登记页消除歧义。
 - 发现文档的入口地址与出站媒体地址都由 `simple-shop.public-base-url` 绝对化；未配置时给相对路径，只适合本地。
@@ -208,6 +210,15 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - 请求只校验 SKU 存在（`id` 非空 ≤50、`quantity` 整数 ≥1、同请求 SKU 不重复；缺 SKU → 404 `PRODUCT_NOT_FOUND`，`param` 指向该行）。**不校验库存与上下架**——缺货/已下架的 SKU 照常写入，权威校验留给 Checkout 的 `complete`。`line_items` 可空，PUT 可传 `[]` 清空。
 - 24h **绝对过期**（`simple-shop.agent.cart-ttl`，PUT 不续期）；不存在/已取消/已过期的 GET、PUT、cancel 一律 404 `CART_NOT_FOUND`。取消返回取消前内容并把状态置 `CANCELED`，之后 404；过期不写状态，由清理任务按批锁行后先删明细再删车。`POST`（建车/取消）走既有幂等过滤器，重放与冲突口径同其它 agent POST；PUT 是全量替换，同 SKU 复用原行项 id，车 id/buyer/expires_at 不变。
 - 控制器 `@Hidden`，不进 springdoc 与 api-contract；`AgentPaths.CARTS` 与发现文档同源。本版不新增迁移，口径、测试与决策见[《ACP 接口实现说明》](../simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §3。
+
+### 智能体结算会话（Checkout，v2.0.2）
+
+- 五个端点都在 `/api/agent/checkout_sessions` 下：`POST`（201 创建）、`POST /{id}`（200 改单）、`GET /{id}`（200 检索）、`POST /{id}/complete`（200 确认下单）、`POST /{id}/cancel`（200 取消）。**没有列表端点，也没有过期与清理任务**——会话靠三态终结，与 Cart 的 24h 绝对过期刻意不同。
+- 响应是完整权威状态：`id, status, currency, line_items, totals, messages, links`，已完成时另带 `order`。行项是**扁平** `{id, name, quantity, unit_price, line_total}`（`id` 即 SKU id），合计 `{label:"subtotal", amount}`；**不要与 Cart 的嵌套行项 / `{type, amount}` 共用 DTO**。`order` 仅 `{id, checkout_session_id, permalink_url}`，不带 status；会话 `completed` 只表示订单已生成，不是已支付。
+- 创建与改单：`line_items` 必填非空（缺或 `[]` → 400）；每行 `id` ≤50、`quantity` ≥1、同请求不重复；缺 SKU → 404 `PRODUCT_NOT_FOUND`；**不校验库存与上下架**（留给 `complete`）。创建时固化名称、规格、单价快照；改单只改数量并保留老行快照，新 SKU 按当下现价拍快照，请求中多余行删除、同 SKU 复用原行项。`currency` 可省固定 `CNY`；`buyer` 四字段均可选（id ≤50 / name ≤100 / email ≤254 / phone 7~20 位数字与 `-` 且至少 7 位数字，空值归 null，格式错 400 指到 `$.buyer.<field>`），存会话追溯且 `phone` 在 `complete` 作身份锚，响应不回显。
+- 状态与错误：`in_progress → completed / canceled`；不存在或已取消 → 404 `SESSION_NOT_FOUND`；终态再取消 → 405 `SESSION_NOT_CANCELABLE`；已完成会话再 `complete` / 再改单 → 409 `ORDER_ALREADY_EXISTS`，在四键错误对象之外额外带原 `order` 并带响应头 `Idempotent-Replayed: true`，其余错误仍严格四键。同 key 重放走既有幂等过滤器（只有 2xx 才缓存）。
+- `complete` 在同一事务内：锁会话行 → 校验 buyer/shipping 并补记 buyer（不覆盖已有）→ 必须取到 `phone`（缺则 400 `$.buyer.phone`）→ 按手机号定位/隐式注册账号（只认 `phone` 列取最早；未注册新建，用户名默认=手机号，撞用户名时为新账号加 `_`+8 位随机后缀、原账号不动；密码用开发期统一初始密码 `AGENT_DEFAULT_BUYER_PASSWORD`，默认 `12345678`）→ 解析收货快照（`shipping_address` 优先 → 账号默认地址 → 占位「待补充收货地址」）→ 按行校验在售并 `StockPort.deductAll` 整单扣减（缺货/已下架 409 `STOCK_NOT_ENOUGH`，`param` 指向该行 quantity，一行不扣）→ 售罄整款自动下架（`SOLD_OUT`）→ 经 `order.api.AgentOrderPort` 落单 → 会话置 `completed`。订单 `source=AGENT`、`status=PENDING_PAYMENT`、`fk_buyer_id` 为真实买家账号、`agent_buyer_ref` 取会话平台买家、`checkout_session_id` 指向会话、写 `stock_deducted_at`；失败整体回滚，会话仍 `in_progress`。订单后续被取消或超时由 `OrderStockRestorer` 按 `stock_deducted_at` 回补库存。
+- 并发：改单、`complete`、取消都在会话行锁（`findByIdForUpdate`）上串行；同会话并发 `complete` 只成功一次、多个会话抢最后一件不超卖。控制器 `@Hidden`，不进 springdoc 与 api-contract。**V9 迁移**新增会话 `agent_buyer_email`/`agent_buyer_phone`、Cart `buyer_id/buyer_name/buyer_phone`、买家表 `idx_buyer_phone` 普通索引（不加唯一约束，表数仍 24）；口径、测试与 D-10～D-35 决策见[《ACP 接口实现说明》](../simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §4。
 
 ### 售后
 
@@ -238,12 +249,12 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 ## 数据库
 
 - 开发库 `simple_shop`、测试库 `simple_shop_test`、E2E 库 `simple_shop_e2e` 互相隔离，不要混用。
-- 活动迁移脚本：V1 基线（12 张表）、V2 种子（卖家账号）、V3 阶段三（删意向与归档四表、商品加下架原因与时间、建订单/订单项/购物车/收藏）、V4 阶段四（订单加收货/支付/物流字段并转七态、删买家默认交易地点、建地址与售后四表）、V5 支付宝退款状态、V6 会话与接入密钥（`simpleshop_session` + `simpleshop_agent_api_key`）、V7 交易底座（幂等记录、agent 购物车两表、结算会话两表、订单加来源与库存时间戳、系统 agent 账号与默认地址种子）、V8 商品 SKU 化（`goods` 改名 `goods_spu`、新建 `goods_sku`、每个旧商品复制成一个单变体、加 `description_text`/`attributes`/`search_text` 并删款上价格、库存与图片/描述块/购物车/收藏/订单项/agent 两表改指）。迁移后共 **24 张表**。
+- 活动迁移脚本：V1 基线（12 张表）、V2 种子（卖家账号）、V3 阶段三（删意向与归档四表、商品加下架原因与时间、建订单/订单项/购物车/收藏）、V4 阶段四（订单加收货/支付/物流字段并转七态、删买家默认交易地点、建地址与售后四表）、V5 支付宝退款状态、V6 会话与接入密钥（`simpleshop_session` + `simpleshop_agent_api_key`）、V7 交易底座（幂等记录、agent 购物车两表、结算会话两表、订单加来源与库存时间戳、系统 agent 账号与默认地址种子）、V8 商品 SKU 化（`goods` 改名 `goods_spu`、新建 `goods_sku`、每个旧商品复制成一个单变体、加 `description_text`/`attributes`/`search_text` 并删款上价格、库存与图片/描述块/购物车/收藏/订单项/agent 两表改指）、V9 智能体买家身份（2026-12-17 补充澄清：会话加 `agent_buyer_email/phone`，Cart 加 `buyer_id/name/phone`，买家表加 `idx_buyer_phone` 普通索引）。迁移后共 **24 张表**。
 - `V3` 归档在 `db/阶段三/`，与执行版本保持一致；**已发布的迁移脚本不得修改**，只能追加新版本。
 - `V4` 要求订单表为空：开发库与 E2E 库按「备份 → 删库 → 启动由 Flyway 跑到当前版本」重建，旧订单不迁移。**V6/V7 只新增表与可空列，从 v1.6.1 升级不需要重建库。**
 - `V8` 用「继承旧商品 id」的原地迁移，购物车/收藏/订单项/库存/agent 两表的引用值一条都不用改，历史订单零改写；SPU 与迁移行 SKU 的 id 相同，新发布的数据用 `SPU`/`SKU` 前缀区分。id 是不透明主键，任何代码不得按前缀判断类型。
-- 数据库按阶段重建，旧数据卷不能跨阶段复用。种子账号：卖家 `seller`（口令 `Abcd@1234`）、智能体 `platform-agent`（口令 `Agent@1234`，手机号占位，带一条默认占位地址），首次登录后请修改。
-- v2.0.1 已落地 `simpleshop_agent_cart` / `_item` 的实体、服务与过期清理（V7 建表、V8 改指 SKU，无新迁移）；`simpleshop_checkout_session` 两张表仍待 v2.0.2 的结算会话。
+- 数据库按阶段重建，旧数据卷不能跨阶段复用。种子账号：卖家 `seller`（口令 `Abcd@1234`）、智能体 `platform-agent`（口令 `Agent@1234`，手机号占位，带一条默认占位地址；V9 补充澄清后智能体新订单不再挂它，改挂按手机号定位/新建的真实买家账号），首次登录后请修改。
+- v2.0.1 已落地 `simpleshop_agent_cart` / `_item` 的实体、服务与过期清理（V7 建表、V8 改指 SKU，无新迁移）；v2.0.2 已落地 `simpleshop_checkout_session` / `_item` 的实体、服务与五个 Checkout 端点（同为 V7 建表、V8 改指 SKU，无新迁移）。
 
 ## 代码约定
 

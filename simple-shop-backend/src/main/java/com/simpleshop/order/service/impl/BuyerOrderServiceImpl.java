@@ -26,12 +26,14 @@ import com.simpleshop.goods.api.SkuSnapshot;
 import com.simpleshop.goods.enums.GoodsStatus;
 import com.simpleshop.inventory.api.StockPort;
 import com.simpleshop.inventory.api.StockShortage;
+import com.simpleshop.order.dto.OrderAddressData;
 import com.simpleshop.order.dto.OrderPaymentData;
 import com.simpleshop.order.dto.OrderPlacedData;
 import com.simpleshop.order.dto.OrderStatusData;
 import com.simpleshop.order.dto.PayOrderRequest;
 import com.simpleshop.order.dto.PlaceOrderItemRequest;
 import com.simpleshop.order.dto.PlaceOrderRequest;
+import com.simpleshop.order.dto.UpdateOrderAddressRequest;
 import com.simpleshop.order.entity.Order;
 import com.simpleshop.order.entity.OrderItem;
 import com.simpleshop.order.entity.OrderLine;
@@ -262,6 +264,32 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
         // 智能体订单在 complete 时扣过库存，取消要还回去；WEB 订单没扣过，这里空操作。
         stockRestorer.restoreIfNeeded(order);
         return persistCancellation(order);
+    }
+
+    /**
+     * 补/改收货地址：锁订单行后校验归属与状态，再把买家自己地址簿里的条目快照进订单。
+     *
+     * <p>状态判定先于地址读取：已发货的单无论传什么地址都只回「状态不允许」，
+     * 不会因为地址无效而给出另一条错误路径。零库存/金额/明细都不动。
+     */
+    @Transactional
+    public OrderAddressData updateAddress(
+            String buyerId, String orderId, UpdateOrderAddressRequest request) {
+        Order order = orders.findWithLockById(orderId == null ? "" : orderId.trim())
+                .filter(candidate -> candidate.belongsTo(buyerId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+        if (!order.canUpdateAddressByBuyer()) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_INVALID,
+                    "order " + order.getOrderNo() + " cannot change address in status "
+                            + order.getStatus());
+        }
+        ReceiverSnapshot receiver = resolveReceiver(
+                buyerId, request == null ? null : request.addressId());
+        order.updateReceiver(receiver);
+        orders.saveAndFlush(order);
+        audit.log(OperationLogService.ORDER_UPDATE_ADDRESS,
+                OperationLogService.TARGET_ORDER, order.getId());
+        return assembler.address(order);
     }
 
     /**

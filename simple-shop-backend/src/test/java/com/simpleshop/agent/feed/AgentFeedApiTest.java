@@ -58,7 +58,7 @@ class AgentFeedApiTest extends DataLayerTestBase {
         mockMvc.perform(get("/api/agent/feed").header("Authorization", "Bearer " + RAW_KEY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMS"))
-                .andExpect(jsonPath("$.param").value("API-Version"));
+                .andExpect(jsonPath("$.param").value("$.headers.API-Version"));
     }
 
     @Test

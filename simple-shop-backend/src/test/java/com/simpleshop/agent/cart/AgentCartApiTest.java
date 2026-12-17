@@ -54,7 +54,7 @@ class AgentCartApiTest extends DataLayerTestBase {
         MvcResult noVersion = mockMvc.perform(get("/api/agent/carts/cart_missing")
                         .header("Authorization", "Bearer " + RAW_KEY))
                 .andReturn();
-        assertError(noVersion, 400, "invalid_request", "INVALID_PARAMS", "API-Version");
+        assertError(noVersion, 400, "invalid_request", "INVALID_PARAMS", "$.headers.API-Version");
     }
 
     @Test
@@ -298,6 +298,38 @@ class AgentCartApiTest extends DataLayerTestBase {
 
         assertError(createRequest(Map.of("buyer", Map.of("email", "a".repeat(255))), newKey()),
                 400, "invalid_request", "INVALID_PARAMS", "$.buyer.email");
+    }
+
+    @Test
+    @DisplayName("buyer 四字段统一：id/name/email/phone 全部收下、落库并在响应回显")
+    void acceptsUnifiedBuyerFields() throws Exception {
+        authorize();
+
+        MvcResult result = mockMvc.perform(createRequest(Map.of(
+                        "line_items", List.of(),
+                        "buyer", Map.of(
+                                "id", "buyer-01",
+                                "name", "顾客",
+                                "email", EMAIL,
+                                "phone", "13800000001")),
+                        newKey()))
+                .andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(201);
+        JsonNode buyer = body(result).path("buyer");
+        assertThat(buyer.path("id").asText()).isEqualTo("buyer-01");
+        assertThat(buyer.path("name").asText()).isEqualTo("顾客");
+        assertThat(buyer.path("email").asText()).isEqualTo(EMAIL);
+        assertThat(buyer.path("phone").asText()).isEqualTo("13800000001");
+        assertThat(jdbcTemplate.queryForObject("""
+                select concat(ifnull(buyer_id, 'NULL'), '|', ifnull(buyer_name, 'NULL'), '|',
+                              ifnull(buyer_email, 'NULL'), '|', ifnull(buyer_phone, 'NULL'))
+                  from simpleshop_agent_cart
+                """, String.class)).isEqualTo("buyer-01|顾客|buyer@example.com|13800000001");
+
+        assertError(createRequest(Map.of("line_items", List.of(),
+                        "buyer", Map.of("phone", "abc")), newKey()),
+                400, "invalid_request", "INVALID_PARAMS", "$.buyer.phone");
     }
 
     @Test

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import com.simpleshop.common.text.UtcIso8601;
 import com.simpleshop.order.dto.BuyerRefData;
+import com.simpleshop.order.dto.OrderAddressData;
 import com.simpleshop.order.dto.OrderData;
 import com.simpleshop.order.dto.OrderItemData;
 import com.simpleshop.order.dto.OrderPaymentData;
@@ -56,6 +57,15 @@ public class OrderAssembler {
                 order.getId(),
                 order.getOrderNo(),
                 order.getStatus(),
+                UtcIso8601.of(order.getUpdateAt()));
+    }
+
+    public OrderAddressData address(Order order) {
+        return new OrderAddressData(
+                order.getId(),
+                order.getReceiverName(),
+                order.getReceiverPhone(),
+                order.getReceiverAddress(),
                 UtcIso8601.of(order.getUpdateAt()));
     }
 

@@ -5,8 +5,10 @@ import {
   aftersaleApplyRequest,
   cartItemData,
   goodsSummaryData,
+  orderAddressData,
   orderData,
   pageResponse,
+  updateOrderAddressRequest,
 } from '../src/schemas'
 
 const orderFixture = {
@@ -36,6 +38,23 @@ describe('web schemas', () => {
     expect(orderData.safeParse(orderFixture).success).toBe(true)
     expect(
       orderData.safeParse({ ...orderFixture, receiver_name: null }).success,
+    ).toBe(false)
+  })
+
+  it('补/改订单地址：请求只带 address_id，响应是收货快照', () => {
+    expect(updateOrderAddressRequest.safeParse({ address_id: 'AD-1' }).success).toBe(true)
+    expect(updateOrderAddressRequest.safeParse({}).success).toBe(false)
+    expect(
+      orderAddressData.safeParse({
+        order_id: 'ORD-1',
+        receiver_name: '张三',
+        receiver_phone: '13800000000',
+        receiver_address: '某路 1 号',
+        update_at: '2026-12-17T00:00:00Z',
+      }).success,
+    ).toBe(true)
+    expect(
+      orderAddressData.safeParse({ order_id: 'ORD-1', receiver_name: null }).success,
     ).toBe(false)
   })
 

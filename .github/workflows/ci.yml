@@ -49,11 +49,28 @@ jobs:
           cache-dependency-path: simple-shop-backend/pom.xml
       - name: Verify
         working-directory: simple-shop-backend
+        shell: bash
         env:
           TEST_DB_URL: "jdbc:mysql://127.0.0.1:3306/simple_shop_test?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&connectionTimeZone=UTC&rewriteBatchedStatements=true&createDatabaseIfNotExist=true"
           TEST_DB_USERNAME: root
           TEST_DB_PASSWORD: '123456'
-        run: mvn -B -ntp -Plocal-mysql clean verify
+        # Maven Central 偶尔会对共享 runner 返回 429。只对依赖解析类失败做退避重试；
+        # 真正跑进测试后的失败立即退出，避免把一次测试失败拖成三轮重跑。
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            mvn -B -ntp -Plocal-mysql clean verify 2>&1 | tee maven-verify.log
+            status=${PIPESTATUS[0]}
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eq 'status code: 429|Too Many Requests|Could not transfer artifact|Could not resolve dependencies|Non-resolvable parent POM' maven-verify.log; then
+              exit "$status"
+            fi
+            echo "Maven dependency resolution was throttled (attempt $attempt); retrying..."
+            sleep $((attempt * 15))
+          done
+          exit "$status"
       - name: Upload surefire reports
         if: failure()
         uses: actions/upload-artifact@v4

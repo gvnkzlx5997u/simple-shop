@@ -68,6 +68,23 @@ export type OrderItemData = z.infer<typeof orderItemData>
 export const orderItemsData = z.object({ items: z.array(orderItemData) })
 export type OrderItemsData = z.infer<typeof orderItemsData>
 
+/**
+ * 买家给未发货订单补/改收货地址。只传地址簿条目的 address_id，
+ * 不是直接传收货三项；地址必须属于当前买家。
+ */
+export const updateOrderAddressRequest = z.object({ address_id: z.string() })
+export type UpdateOrderAddressRequest = z.infer<typeof updateOrderAddressRequest>
+
+/** 补/改地址后的收货快照与更新时间；订单状态、金额、明细不变。 */
+export const orderAddressData = z.object({
+  order_id: z.string(),
+  receiver_name: z.string(),
+  receiver_phone: z.string(),
+  receiver_address: z.string(),
+  update_at: z.string(),
+})
+export type OrderAddressData = z.infer<typeof orderAddressData>
+
 export const orderStatusData = z.object({
   order_id: z.string(),
   order_no: z.string(),

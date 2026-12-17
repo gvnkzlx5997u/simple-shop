@@ -57,6 +57,19 @@ export function canCancelByBuyer(status: OrderStatus): boolean {
   )
 }
 
+/**
+ * 发货前可以补/改收货地址（与可取消同一段边界，含待支付）。
+ * 已发货、交易完成、已取消不允许，改了也只替换收货快照。
+ */
+export function canUpdateAddressByBuyer(status: OrderStatus): boolean {
+  return (
+    status === 'PENDING_PAYMENT' ||
+    status === 'PAID' ||
+    status === 'CONFIRMED' ||
+    status === 'PREPARED'
+  )
+}
+
 /** 确认收货是交易完成的唯一入口，只在已发货出现；成交扣库存也在这一步。 */
 export function canConfirmReceipt(status: OrderStatus): boolean {
   return status === 'SHIPPED'

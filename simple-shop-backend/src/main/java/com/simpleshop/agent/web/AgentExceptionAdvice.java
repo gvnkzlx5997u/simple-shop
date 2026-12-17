@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -16,6 +17,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.simpleshop.agent.api.AgentException;
+import com.simpleshop.agent.checkout.AgentOrderExistsException;
+import com.simpleshop.agent.checkout.AgentOrderExistsResponse;
+import com.simpleshop.agent.idempotency.IdempotencyFilter;
 import com.simpleshop.common.protocol.AgentErrorCodes;
 import com.simpleshop.common.protocol.ApiError;
 import com.simpleshop.common.web.RequestIdFilter;
@@ -45,6 +49,22 @@ public class AgentExceptionAdvice {
     @ExceptionHandler(AgentException.class)
     public ResponseEntity<ApiError> handleAgent(AgentException ex) {
         return ResponseEntity.status(ex.status()).body(ex.toApiError());
+    }
+
+    /**
+     * 已完成会话上再次 complete / 改清单属于幂等冲突：四键错误对象之外附带原订单引用，
+     * 并带 Idempotent-Replayed 响应头。
+     */
+    @ExceptionHandler(AgentOrderExistsException.class)
+    public ResponseEntity<AgentOrderExistsResponse> handleOrderExists(AgentOrderExistsException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .header(IdempotencyFilter.REPLAYED_HEADER, "true")
+                .body(new AgentOrderExistsResponse(
+                        ApiError.REQUEST_NOT_IDEMPOTENT,
+                        AgentErrorCodes.ORDER_ALREADY_EXISTS,
+                        ex.getMessage(),
+                        null,
+                        ex.order()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
