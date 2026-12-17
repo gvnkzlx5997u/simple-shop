@@ -9,7 +9,8 @@
 # 用法：cd deploy && cp .env.example .env && 填口令 && docker compose build --pull && docker compose up -d
 # 前置：Docker 23+ / Compose v2；构建需要能访问 Docker Hub、Maven 源与 npmmirror
 #
-# ⚠️ 数据库按阶段重建：阶段四升 V4 需订单表为空；v1.6.1 → v1.7.x 不需要重建。
+# ⚠️ 数据库按阶段重建：阶段四升 V4 需订单表为空；v1.6.1 → v1.8.0 不需要重建。
+#    v2.0.3 的 V10 把手机号升为唯一键：旧库若有重复手机号会迁移失败，需先清理或重建。
 #    跨阶段升级先备份，再 docker compose down -v（或换项目名/卷名）后首次启动。
 # =============================================================================
 name: simple-shop
@@ -68,6 +69,13 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       # 发现文档里的商城名称；不填用默认值。
       AGENT_MERCHANT_NAME: ${AGENT_MERCHANT_NAME:-simple-shop 商城}
+      # v2.0.3 手机验证码：默认值即可。验证码只打印到容器日志（docker compose logs backend），人工发送；
+      # 不要给生产注入 PHONE_CODE_FIXED_CODE（它仅供自动化测试，这里有意不声明该变量）。
+      PHONE_CODE_TTL: ${PHONE_CODE_TTL:-10m}
+      PHONE_CODE_RESEND_INTERVAL: ${PHONE_CODE_RESEND_INTERVAL:-60s}
+      PHONE_CODE_MAX_ATTEMPTS: ${PHONE_CODE_MAX_ATTEMPTS:-5}
+      RATE_LIMIT_PHONE_CODE_SEND: ${RATE_LIMIT_PHONE_CODE_SEND:-10}
+      RATE_LIMIT_PHONE_CODE_VERIFY: ${RATE_LIMIT_PHONE_CODE_VERIFY:-20}
       TZ: UTC
     volumes:
       # ⚠️ 商品图片必须持久化：归档不搬迁图片文件（DEC-09）

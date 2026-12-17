@@ -79,6 +79,21 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - 测试控制台只留结果与失败摘要：各测试类的 stdout / 日志在 `target/surefire-reports/*-output.txt`，失败堆栈已裁剪；排查失败先看同目录的 `*.txt` 报告，不要把整段启动日志贴回来。
 - 构建产物为 `target/simple-shop.war`，可 `java -jar` 启动。镜像由本工程 `Dockerfile` 构建，编排见 [`deploy/`](../deploy/README.md)。
 
+### 开发期启动脚本
+
+本地启动需要 `DB_URL`、`DB_PASSWORD`、`AGENT_API_KEY`、验证码策略等多个环境变量，推荐用根目录的 `dev-run.ps1`（Windows 也可运行 `dev-run.cmd`）：
+
+```powershell
+cd simple-shop-backend
+Copy-Item dev.env.example dev.env   # 第一次复制；按本机情况修改 dev.env（已 gitignore）
+.\dev-run.ps1                       # 读取 dev.env 后执行 mvn -DskipTests spring-boot:run
+```
+
+- 模板 [`dev.env.example`](dev.env.example) 已带本地开发默认值：本地 `simple_shop` 库、Mock 支付、关闭限流、`PHONE_CODE` 默认随机等；不复制也能启动（脚本会回退到该模板并提示）。
+- 优先级：当前终端已导出的环境变量 > `dev.env` > `application.yml` 默认值；不会用文件覆盖你临时 `$env:XXX=...` 的值。
+- `.\dev-run.ps1 -EnvFile .\other.env` 可切换配置文件；脚本只打印端口/限流/验证码模式，不打印口令或密钥。
+- v2.0.3 的验证码默认随机并打印到当前终端；只有自动化联调才在 `dev.env` 里临时写 `PHONE_CODE_FIXED_CODE=246810`（生产/部署不要设置）。
+
 ## 配置
 
 | 环境变量 | 默认值 | 说明 |

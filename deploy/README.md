@@ -61,6 +61,7 @@ docker compose up -d
 - 应用连库用最小权限账号 `simpleshop`，root 口令只给初始化与备份用。
 - 阶段五起多一个可选变量 `AGENT_API_KEY`（平台智能体的接入密钥，**整串包含 `sk_live_` 前缀**，后端不会自动补）：启动时幂等写入 `simpleshop_agent_api_key`，库里只留摘要。**不填也能正常启动**，只是智能体接口一律 401，商城不受影响。生成方式见 `.env.example`。
 - 阶段五再加两个变量：`PUBLIC_BASE_URL`（出站绝对 URL 前缀，云端填 `http://<EIP>`；留空则出站给相对路径，只适合本地）与 `AGENT_MERCHANT_NAME`（发现文档里的商城名称）。换了 EIP 记得同步改这里与平台登记页。
+- **v2.0.3 手机验证码**：不填新变量也能启动（默认随机 6 位、10 分钟有效、60 秒重发间隔、单码最多 5 次尝试）。验证码只打印到后端容器日志，部署后在宿主机执行 `docker compose logs -f backend` 查看并人工发送；接口响应不含明文。可选调优变量已透传：`PHONE_CODE_TTL`、`PHONE_CODE_RESEND_INTERVAL`、`PHONE_CODE_MAX_ATTEMPTS`、`RATE_LIMIT_PHONE_CODE_SEND`、`RATE_LIMIT_PHONE_CODE_VERIFY`。**生产不要设置 `PHONE_CODE_FIXED_CODE`**（仅自动化测试；两份 compose 都不声明它）。
 
 ## 阶段五接入自检（公网）
 
@@ -97,7 +98,7 @@ cd deploy
 docker compose build --pull
 
 REG=registry.cn-hangzhou.aliyuncs.com/<命名空间>
-TAG=v1.8.0
+TAG=v2.0.3
 docker tag simple-shop-backend:latest  $REG/simple-shop-backend:$TAG
 docker tag simple-shop-frontend:latest $REG/simple-shop-frontend:$TAG
 docker push --platform linux/amd64 $REG/simple-shop-backend:$TAG
@@ -111,6 +112,7 @@ docker push --platform linux/amd64 $REG/simple-shop-frontend:$TAG
 ## 升级与回滚
 
 - **数据库按阶段重建**：旧数据卷不能跨阶段复用。先备份，再 `docker compose down -v`（或换项目名/卷名）后首次启动。**`down -v` 会删数据，执行前必须与人类确认。**
+- **v2.0.3 的 V10 对手机号建唯一键**：脚本会先去掉历史手机号里的短横，若旧库仍存在同一手机号的多条买家账号，迁移会因 `uk_buyer_phone` 冲突失败（不会静默删号）。先备份并清理/合并重复账号，或按上一行重建数据库；干净库无此问题，Flyway 会自动追加 V10 并建验证码表（25 张表）。
 - **v1.6.1 → v1.8.0 不需要重建库**：V6 只新增 `simpleshop_session` 与 `simpleshop_agent_api_key` 两张表；V7 只新增表与可空列；V8 原地把 `goods` 改名 `goods_spu`、复制出 `goods_sku` 并改指引用。Flyway 启动时自动追加。下面这条「按 V4 重建」只属于阶段四那一次升级。
 - 阶段四要求按 V4 重建：V4 给订单加的是 `NOT NULL` 无默认值的收货快照列，**订单表必须为空**才能执行；旧库会启动失败，不要关 Flyway 校验硬绕。
 - 云端升级/回滚要**同时**改 `BACKEND_IMAGE` 与 `FRONTEND_IMAGE`，只换一个会出现前后端契约错版。
@@ -118,7 +120,7 @@ docker push --platform linux/amd64 $REG/simple-shop-frontend:$TAG
 ## 构建约定
 
 - 基础镜像统一用 Docker Hub 官方源；不要再引入 `IMAGE_PREFIX` / `REGISTRY` 前缀机制。构建网络受限时配置 Docker 代理，而不是改镜像名前缀。
-- **构建必须带 `--pull`**（`docker compose build --pull`）。JDK 用 `eclipse-temurin:21-jre`、nginx 用 `nginx:1.30-alpine`，都是分支滚动 tag；不加 `--pull` 会复用缓存层，继续跑带 CVE-2026-114938 的 21.0.13。发布前用 `docker run --rm --entrypoint java <镜像> -version` 复核（期望 ≥ 21.0.13.1+2），结果记进交付说明。版本现状、推送参数与升级口径见[阶段四 安装与部署手册](../simple-shop-doc/阶段四/阶段四-安装与部署手册.md) §3 与 §11；v1.8.0 只改业务与 V8 迁移，构建与推送口径不变。
+- **构建必须带 `--pull`**（`docker compose build --pull`）。JDK 用 `eclipse-temurin:21-jre`、nginx 用 `nginx:1.30-alpine`，都是分支滚动 tag；不加 `--pull` 会复用缓存层，继续跑带 CVE-2026-114938 的 21.0.13。发布前用 `docker run --rm --entrypoint java <镜像> -version` 复核（期望 ≥ 21.0.13.1+2），结果记进交付说明。版本现状、推送参数与升级口径见[阶段四 安装与部署手册](../simple-shop-doc/阶段四/阶段四-安装与部署手册.md) §3 与 §11；v2.0.3 只改业务与新增 V10 迁移，构建与推送口径不变。
 - 前端唯一锁文件是根 `pnpm-lock.yaml`，镜像用 `--frozen-lockfile` 安装；改了任何 `package.json` 后必须先在仓库根 `pnpm install` 并提交锁文件，否则镜像构建会在安装阶段失败。
 - 后端运行阶段的 apt 层是「基础镜像已带 curl 就跳过，缺失才安装」，不要改回无条件 `apt-get update`。
 - 前端镜像由 `deploy/frontend/Dockerfile` 用仓库根上下文构建，同时产出买家 `/` 与卖家 `/seller/` 两个产物；卖家工程只保留 `pnpm preview`，不再有独立 Dockerfile/nginx.conf。

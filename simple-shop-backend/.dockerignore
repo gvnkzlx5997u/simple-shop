@@ -10,3 +10,4 @@ docs/
 *.iml
 .git/
 README.md
+dev.env
