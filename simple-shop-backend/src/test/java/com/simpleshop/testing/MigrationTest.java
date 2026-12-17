@@ -37,7 +37,7 @@ import com.simpleshop.order.entity.OrderItem;
 import com.simpleshop.payment.entity.PaymentRefund;
 
 /**
- * 空库迁移验证：在一次性 MySQL 里跑 V1→V10，再用 Hibernate 的 validate 校验实体与表结构。
+ * 空库迁移验证：在一次性 MySQL 里跑 V1→V11，再用 Hibernate 的 validate 校验实体与表结构。
  *
  * <p>默认在 Testcontainers 容器里执行；{@code -Plocal-mysql} 时在本机 MySQL 上创建
  * 一个随机命名的临时库，验证完立即删除，不碰 {@code simple_shop} / {@code simple_shop_test}。
@@ -111,7 +111,7 @@ class MigrationTest {
                 .load();
         flyway.migrate();
 
-        assertThat(flyway.info().applied()).hasSize(10);
+        assertThat(flyway.info().applied()).hasSize(11);
         assertSchema(url, user, password);
         validateWithHibernate(url, user, password);
     }
@@ -206,17 +206,17 @@ class MigrationTest {
             assertThat(count(statement,
                     "select count(*) from simpleshop_order where source not in ('WEB', 'AGENT')"))
                     .isZero();
+            // V11：V7 旧口径的 platform-agent 与默认地址已删除；新口径只挂真实买家。
             assertThat(count(statement,
                     "select count(*) from simpleshop_buyer_account where username = 'platform-agent'"))
-                    .isEqualTo(1);
+                    .isZero();
             assertThat(count(statement,
                     "select count(*) from simpleshop_address "
-                            + "where fk_buyer_id = 'BA0000000-0000-4000-8000-000000000001' "
-                            + "and is_default = 1"))
-                    .isEqualTo(1);
+                            + "where fk_buyer_id = 'BA0000000-0000-4000-8000-000000000001'"))
+                    .isZero();
             assertThat(count(statement,
                     "select count(*) from flyway_schema_history where success = 1"))
-                    .isEqualTo(10);
+                    .isEqualTo(11);
             // V8：商品两级化。款表、变体表、SKU 价格与规格、订单项规格快照。
             assertThat(count(statement,
                     "select count(*) from information_schema.tables "

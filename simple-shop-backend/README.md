@@ -51,7 +51,7 @@ src/main/java/com/simpleshop/
   aftersale/   售后单、处理结果、售后退款
 src/main/resources/
   application.yml      配置（全部可用环境变量覆盖）
-  db/migration/        Flyway：V1 基线 → V2 种子 → V3 阶段三 → V4 阶段四 → V5 支付宝退款 → V6 会话与接入密钥 → V7 交易底座 → V8 商品 SKU 化 → V9 智能体买家身份 → V10 手机号唯一与验证码表
+  db/migration/        Flyway：V1 基线 → V2 种子 → V3 阶段三 → V4 阶段四 → V5 支付宝退款 → V6 会话与接入密钥 → V7 交易底座 → V8 商品 SKU 化 → V9 智能体买家身份 → V10 手机号唯一与验证码表 → V11 删除 platform-agent
 db/阶段三/              阶段三迁移归档（不参与运行，仅供对照）
 ```
 
@@ -75,7 +75,7 @@ mvn spring-boot:run            # 启动，需要 MySQL；默认使用 simple_sho
 - 默认测试镜像为 `mysql:8.0`，与部署使用同一 tag；容器只存在于测试 JVM。首次运行需拉取 `mysql:8.0` 与 `testcontainers/ryuk`，之后走本机镜像缓存。
 - `-Plocal-mysql` 用 `TEST_DB_URL`（默认 `jdbc:mysql://localhost:3306/simple_shop_test`），迁移测试会创建随机命名临时库并删除；账号取 `TEST_DB_USERNAME`/`TEST_DB_PASSWORD`，缺省回退 `DB_USERNAME`/`DB_PASSWORD`。
 - Testcontainers/JUnit/ArchUnit 都是 `test` scope，不进 `target/simple-shop.war`，生产部署无需 Docker。
-- 应用启动时 Flyway 依次执行 V1→V10，随后由 `ddl-auto=validate` 校验实体与表结构。
+- 应用启动时 Flyway 依次执行 V1→V11，随后由 `ddl-auto=validate` 校验实体与表结构。
 - 测试控制台只留结果与失败摘要：各测试类的 stdout / 日志在 `target/surefire-reports/*-output.txt`，失败堆栈已裁剪；排查失败先看同目录的 `*.txt` 报告，不要把整段启动日志贴回来。
 - 构建产物为 `target/simple-shop.war`，可 `java -jar` 启动。镜像由本工程 `Dockerfile` 构建，编排见 [`deploy/`](../deploy/README.md)。
 
@@ -278,12 +278,12 @@ Copy-Item dev.env.example dev.env   # 第一次复制；按本机情况修改 de
 ## 数据库
 
 - 开发库 `simple_shop`、测试库 `simple_shop_test`、E2E 库 `simple_shop_e2e` 互相隔离，不要混用。
-- 活动迁移脚本：V1 基线（12 张表）、V2 种子（卖家账号）、V3 阶段三（删意向与归档四表、商品加下架原因与时间、建订单/订单项/购物车/收藏）、V4 阶段四（订单加收货/支付/物流字段并转七态、删买家默认交易地点、建地址与售后四表）、V5 支付宝退款状态、V6 会话与接入密钥（`simpleshop_session` + `simpleshop_agent_api_key`）、V7 交易底座（幂等记录、agent 购物车两表、结算会话两表、订单加来源与库存时间戳、系统 agent 账号与默认地址种子）、V8 商品 SKU 化（`goods` 改名 `goods_spu`、新建 `goods_sku`、每个旧商品复制成一个单变体、加 `description_text`/`attributes`/`search_text` 并删款上价格、库存与图片/描述块/购物车/收藏/订单项/agent 两表改指）、V9 智能体买家身份（2026-12-17 补充澄清：会话加 `agent_buyer_email/phone`，Cart 加 `buyer_id/name/phone`，买家表加 `idx_buyer_phone` 普通索引）、V10 手机号唯一与验证码（2026-12-17 v2.0.3：历史手机号去短横后加 `uk_buyer_phone` 唯一键并删旧普通索引，新建 `simpleshop_phone_verification_code`）。迁移后共 **25 张表**。
+- 活动迁移脚本：V1 基线（12 张表）、V2 种子（卖家账号）、V3 阶段三（删意向与归档四表、商品加下架原因与时间、建订单/订单项/购物车/收藏）、V4 阶段四（订单加收货/支付/物流字段并转七态、删买家默认交易地点、建地址与售后四表）、V5 支付宝退款状态、V6 会话与接入密钥（`simpleshop_session` + `simpleshop_agent_api_key`）、V7 交易底座（幂等记录、agent 购物车两表、结算会话两表、订单加来源与库存时间戳、系统 agent 账号与默认地址种子）、V8 商品 SKU 化（`goods` 改名 `goods_spu`、新建 `goods_sku`、每个旧商品复制成一个单变体、加 `description_text`/`attributes`/`search_text` 并删款上价格、库存与图片/描述块/购物车/收藏/订单项/agent 两表改指）、V9 智能体买家身份（2026-12-17 补充澄清：会话加 `agent_buyer_email/phone`，Cart 加 `buyer_id/name/phone`，买家表加 `idx_buyer_phone` 普通索引）、V10 手机号唯一与验证码（2026-12-17 v2.0.3：历史手机号去短横后加 `uk_buyer_phone` 唯一键并删旧普通索引，新建 `simpleshop_phone_verification_code`）、V11 删除旧口径的 `platform-agent` 买家种子及默认地址（新订单只挂真实买家账号，遗留占位手机号会与隐式注册冲突）。迁移后共 **25 张表**。
 - `V3` 归档在 `db/阶段三/`，与执行版本保持一致；**已发布的迁移脚本不得修改**，只能追加新版本。
 - `V4` 要求订单表为空：开发库与 E2E 库按「备份 → 删库 → 启动由 Flyway 跑到当前版本」重建，旧订单不迁移。**V6/V7 只新增表与可空列，从 v1.6.1 升级不需要重建库。**
 - `V8` 用「继承旧商品 id」的原地迁移，购物车/收藏/订单项/库存/agent 两表的引用值一条都不用改，历史订单零改写；SPU 与迁移行 SKU 的 id 相同，新发布的数据用 `SPU`/`SKU` 前缀区分。id 是不透明主键，任何代码不得按前缀判断类型。
 - **v2.0.3 的 V10 要求手机号唯一**：脚本先把历史手机号去掉短横再加唯一键；如果旧库里仍有同一手机号的多条账号，迁移会因 `uk_buyer_phone` 冲突失败（不静默删除/合并账号）。本次允许并需要重建开发、测试与 E2E 库（至少清理重复手机号后再迁移），旧数据卷不能直接跨到 v2.0.3。
-- 数据库按阶段重建，旧数据卷不能跨阶段复用。种子账号：卖家 `seller`（口令 `Abcd@1234`）、智能体 `platform-agent`（口令 `Agent@1234`，手机号占位，带一条默认占位地址；V9 补充澄清后智能体新订单不再挂它，改挂按手机号定位/新建的真实买家账号），首次登录后请修改。
+- 数据库按阶段重建，旧数据卷不能跨阶段复用。种子账号只有卖家 `seller`（口令 `Abcd@1234`，首次登录后请修改）；V7 曾种下的智能体 `platform-agent` 买家账号及默认地址已由 V11 删除，不再有可用旧账号承接新订单。
 - v2.0.1 已落地 `simpleshop_agent_cart` / `_item` 的实体、服务与过期清理（V7 建表、V8 改指 SKU，无新迁移）；v2.0.2 已落地 `simpleshop_checkout_session` / `_item` 的实体、服务与五个 Checkout 端点（同为 V7 建表、V8 改指 SKU，无新迁移）。v2.0.3 的 V10 建验证码表并收紧手机号唯一，账号与验证码逻辑仍在 `account/`。
 
 ## 代码约定

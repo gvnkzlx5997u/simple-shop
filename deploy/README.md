@@ -89,6 +89,25 @@ curl -i http://<EIP>/goods
 
 > `/api/agent/feed`、`/api/agent/carts`、`/api/agent/checkout_sessions` 均已落地真实控制器（v2.0.0–v2.0.3）；带密钥访问未定义路径或方法仍应得到 JSON 错误而不是 HTML——只要不是 HTML 就说明 `/api/agent/**` 已正确反代到后端。v2.0.3 的验证码打印在后端容器日志（`docker compose logs backend`），人工查看发送；`PHONE_CODE_FIXED_CODE` 仅自动化测试使用，部署不要设置。
 
+## 平台「测试连接」返回 HTTP 400 时
+
+验收期间 `/api/agent/feed` 返回 400 会在**后端容器控制台**额外打一行 WARN，前缀为 `agent feed 400 diagnostic:`。它由 `AgentFeedDiagnosticFilter` 在最外层按最终响应状态统一记录，覆盖版本头、参数解析与异常翻译等所有 400 分支，不改响应。平台点一次「测试连接」后，在部署机执行：
+
+```bash
+cd deploy   # 云端部署改为 deploy-cloud
+docker compose logs --since 10m backend | grep 'agent feed 400 diagnostic:'
+```
+
+这行包含 `requestId`、方法、URI、原始查询串、请求头（`Authorization` / `Cookie` 等敏感头只留名字，值打码）、请求的 Content-Type/Length、响应 Content-Type 与后端错误 JSON。优先看：
+
+- `query=`：有没有平台实际发出的 `page` / `size`，值是否为空、非整数或越界；
+- `headers=` 中的 `API-Version=`：缺失会显示为没有这个键；值不是 `2026-11-19` 会被判为不支持；
+- `responseBody=` 中的 `code` / `message` / `param`：直接指出后端哪一步拒绝（例如 `param="$.headers.API-Version"` 或 `param="size"`）。
+
+如果一条都没有，说明该 400 不是后端产生的或没有到达后端，先确认登记地址确实是 `…/api/agent/feed`，再看 `docker compose logs frontend` 中的 nginx 访问记录。日志里的值是外部输入，可能被截断，不要把整行原样贴进公开群。
+
+这行是**临时排障日志**；定位后删除 `AgentFeedDiagnosticFilter` 与 `AgentWebConfig` 中它的注册即可，避免长期把请求参数留在生产控制台。
+
 ## 构建与发布
 
 `deploy/frontend/Dockerfile` 用仓库根上下文（`context: ..`）一次产出买家 `/` 与卖家 `/seller/`。发布时两个镜像必须使用同一个 tag：
@@ -113,6 +132,7 @@ docker push --platform linux/amd64 $REG/simple-shop-frontend:$TAG
 
 - **数据库按阶段重建**：旧数据卷不能跨阶段复用。先备份，再 `docker compose down -v`（或换项目名/卷名）后首次启动。**`down -v` 会删数据，执行前必须与人类确认。**
 - **v2.0.3 的 V10 对手机号建唯一键**：脚本会先去掉历史手机号里的短横，若旧库仍存在同一手机号的多条买家账号，迁移会因 `uk_buyer_phone` 冲突失败（不会静默删号）。先备份并清理/合并重复账号，或按上一行重建数据库；干净库无此问题，Flyway 会自动追加 V10 并建验证码表（25 张表）。
+- **v2.1.0 的 V11 删除旧 `platform-agent` 买家种子及默认地址**：新订单只挂按手机号定位/隐式创建的真实买家账号，遗留种子已无业务作用，还会占用占位手机号 `00000000000` 导致平台测试请求被误认成旧账号。本部署确认没有历史引用后可迁移；外键仍为 RESTRICT，若别的库有旧订单等引用，V11 会明确失败而不是静默删除，需先核对数据。
 - **v1.6.1 → v1.8.0 不需要重建库**：V6 只新增 `simpleshop_session` 与 `simpleshop_agent_api_key` 两张表；V7 只新增表与可空列；V8 原地把 `goods` 改名 `goods_spu`、复制出 `goods_sku` 并改指引用。Flyway 启动时自动追加。下面这条「按 V4 重建」只属于阶段四那一次升级。
 - 阶段四要求按 V4 重建：V4 给订单加的是 `NOT NULL` 无默认值的收货快照列，**订单表必须为空**才能执行；旧库会启动失败，不要关 Flyway 校验硬绕。
 - 云端升级/回滚要**同时**改 `BACKEND_IMAGE` 与 `FRONTEND_IMAGE`，只换一个会出现前后端契约错版。

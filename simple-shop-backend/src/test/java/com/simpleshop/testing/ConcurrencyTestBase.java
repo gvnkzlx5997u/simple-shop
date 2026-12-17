@@ -70,12 +70,6 @@ import com.simpleshop.payment.repository.PaymentRefundRepository;
 @ActiveProfiles("test")
 public abstract class ConcurrencyTestBase {
 
-    /**
-     * V7 迁移种下的系统智能体账号：它是迁移契约，不是用例数据。
-     * 清理时按 id 排除——删掉后 Flyway 不会重跑，种子就再也回不来。
-     */
-    private static final String SYSTEM_AGENT_BUYER_ID = "BA0000000-0000-4000-8000-000000000001";
-
     /** 夹具统一价。 */
     protected static final BigDecimal DEFAULT_PRICE = new BigDecimal("99.99");
 
@@ -114,9 +108,7 @@ public abstract class ConcurrencyTestBase {
         // 先删引用商品与买家的行：购物车、收藏、订单项、订单都通过外键 RESTRICT 指向它们。
         cartItems.deleteAllInBatch();
         favorites.deleteAllInBatch();
-        // 系统 agent 的账号与默认地址属于 V7 种子：按 id 保留，避免后续用例随执行顺序变化。
-        jdbcTemplate.update("delete from simpleshop_address where fk_buyer_id <> ?",
-                SYSTEM_AGENT_BUYER_ID);
+        jdbcTemplate.update("delete from simpleshop_address");
         // 售后单引用订单项与订单，必须先删，否则外键会拦住下面的删除
         aftersaleImages.deleteAllInBatch();
         aftersales.deleteAllInBatch();
@@ -128,8 +120,7 @@ public abstract class ConcurrencyTestBase {
         stockItems.deleteAllInBatch();
         goodsSkus.deleteAllInBatch();
         goodsSpus.deleteAllInBatch();
-        jdbcTemplate.update("delete from simpleshop_buyer_account where id <> ?",
-                SYSTEM_AGENT_BUYER_ID);
+        jdbcTemplate.update("delete from simpleshop_buyer_account");
         categoryL2s.deleteAllInBatch();
         categoryL1s.deleteAllInBatch();
     }
