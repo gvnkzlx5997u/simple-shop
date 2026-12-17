@@ -9,6 +9,7 @@ import {
   canCancelByBuyer,
   canConfirmReceipt,
   canPayByBuyer,
+  canUpdateAddressByBuyer,
   isTerminal,
   orderStatusText,
   paymentChannelText,
@@ -53,6 +54,18 @@ describe('买家动作矩阵', () => {
 
   it('发货前四态可取消（含待支付）', () => {
     expect(ALL.map(canCancelByBuyer)).toEqual([true, true, true, true, false, false, false])
+  })
+
+  it('发货前四态可补/改收货地址，已发货后不可', () => {
+    expect(ALL.map(canUpdateAddressByBuyer)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ])
   })
 
   it('只有已发货能确认收货', () => {

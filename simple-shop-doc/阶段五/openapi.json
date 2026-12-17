@@ -1200,6 +1200,52 @@
         ]
       }
     },
+    "/api/buyer/orders/{id}/address": {
+      "put": {
+        "tags": [
+          "买家订单"
+        ],
+        "summary": "补/改收货地址：仅未发货订单可改，地址须为本人地址簿条目，不改状态与金额",
+        "operationId": "updateAddress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrderAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOrderAddressData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/buyer/media": {
       "post": {
         "tags": [
@@ -2474,6 +2520,27 @@
           }
         }
       },
+      "ApiResponseOrderAddressData": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OrderAddressData"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldErrorData"
+            }
+          }
+        }
+      },
       "FieldErrorData": {
         "type": "object",
         "properties": {
@@ -2505,6 +2572,26 @@
               "COMPLETED",
               "CANCELED"
             ]
+          },
+          "update_at": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderAddressData": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "receiver_name": {
+            "type": "string"
+          },
+          "receiver_phone": {
+            "type": "string"
+          },
+          "receiver_address": {
+            "type": "string"
           },
           "update_at": {
             "type": "string"
@@ -4386,6 +4473,18 @@
             }
           }
         }
+      },
+      "UpdateOrderAddressRequest": {
+        "type": "object",
+        "properties": {
+          "address_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "address_id"
+        ]
       }
     },
     "securitySchemes": {

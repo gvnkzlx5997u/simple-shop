@@ -80,6 +80,12 @@ public class SellerOrderServiceImpl implements SellerOrderService {
             throw new BusinessException(ErrorCode.ORDER_STATUS_INVALID,
                     "order " + order.getOrderNo() + " is not prepared");
         }
+        // complete 未收到 shipping_address 时订单仍可生成（待支付），但发货前必须有有效收货地址；
+        // 占位地址（待补充收货地址）不让发货，直到买家补上有效地址。
+        if (!order.hasValidShippingAddress()) {
+            throw new BusinessException(ErrorCode.ADDRESS_REQUIRED,
+                    "order " + order.getOrderNo() + " requires a valid shipping address before shipping");
+        }
         order.ship(request.carrier(), request.trackingNo(), request.logisticsRemark());
         return persist(order, OperationLogService.ORDER_SHIP);
     }

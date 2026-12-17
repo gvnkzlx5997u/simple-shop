@@ -4,13 +4,15 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { fetchAftersales } from '../api/aftersale'
 import { ApiError } from '../api/http'
-import { cancelOrder, confirmReceipt, fetchOrder, fetchOrderItems } from '../api/order'
+import { cancelOrder, confirmReceipt, fetchOrder, fetchOrderItems, updateOrderAddress } from '../api/order'
 import { ApiCode } from '../api/types'
 import type { AftersaleData, OrderData, OrderItemData } from '../api/types'
 import EmptyState from '../components/common/EmptyState.vue'
+import FormModal from '../components/common/FormModal.vue'
 import StatusTag from '../components/common/StatusTag.vue'
 import OrderItemsTable from '../components/order/OrderItemsTable.vue'
 import { useCountdown } from '../composables/useCountdown'
+import { useAddressStore } from '../stores/address'
 import {
   AFTERSALE_STATUS_TONES,
   aftersaleResultText,
@@ -24,6 +26,7 @@ import {
   canCancelByBuyer,
   canConfirmReceipt,
   canPayByBuyer,
+  canUpdateAddressByBuyer,
   isTerminal,
   orderStatusText,
   paymentChannelText,
@@ -64,6 +67,88 @@ const receivable = computed(() => !!order.value && canConfirmReceipt(order.value
 const finished = computed(() => !!order.value && isTerminal(order.value.status))
 /** 已支付的单取消要全额退款，确认文案要说清楚，待支付的没有这回事。 */
 const paid = computed(() => !!order.value?.paid_at)
+
+/** 补/改收货地址的弹窗：只在未发货状态露出入口，选的是地址簿里的已有条目。 */
+const addresses = useAddressStore()
+const addressDialogOpen = ref(false)
+const selectedAddressId = ref('')
+const savingAddress = ref(false)
+const addressError = ref('')
+const addressEditable = computed(
+  () => !!order.value && canUpdateAddressByBuyer(order.value.status),
+)
+
+function closeAddressDialog(): void {
+  if (savingAddress.value) return
+  addressDialogOpen.value = false
+  addressError.value = ''
+}
+
+/** 快照恰好来自某条地址就选它，否则用默认地址；不在本地推算地址内容，只按地址簿当前数据选。 */
+function preselectAddress(): void {
+  const snapshot = order.value
+  if (!snapshot) return
+  const current = addresses.items.find(
+    (item) =>
+      item.receiver_name === snapshot.receiver_name &&
+      item.receiver_phone === snapshot.receiver_phone &&
+      item.detail_address === snapshot.receiver_address,
+  )
+  selectedAddressId.value =
+    current?.id ?? addresses.defaultAddress?.id ?? addresses.items[0]?.id ?? ''
+}
+
+/** 打开时重拉地址簿；已有缓存就先预选，避免弹窗先亮出空选项再跳变。 */
+async function openAddressDialog(): Promise<void> {
+  if (!order.value || !addressEditable.value) return
+  actionError.value = ''
+  notice.value = ''
+  addressError.value = ''
+  selectedAddressId.value = ''
+  addressDialogOpen.value = true
+  if (addresses.loaded) preselectAddress()
+  await addresses.load()
+  if (!addressDialogOpen.value) return
+  preselectAddress()
+}
+
+/** 地址簿首次加载失败后重试：加载成功照常预选，不要用户再手选一次。 */
+async function retryAddressDialog(): Promise<void> {
+  await addresses.load()
+  if (addressDialogOpen.value && addresses.loaded) preselectAddress()
+}
+
+async function submitAddressChange(): Promise<void> {
+  if (!order.value || !selectedAddressId.value || savingAddress.value) return
+  savingAddress.value = true
+  addressError.value = ''
+  try {
+    await updateOrderAddress(order.value.order_id, selectedAddressId.value)
+    addressDialogOpen.value = false
+    notice.value = '收货地址已更新'
+    actionError.value = ''
+    await loadOrder()
+  } catch (err) {
+    addressError.value = describeError(err)
+    if (err instanceof ApiError && err.code === ApiCode.ADDRESS_REQUIRED) {
+      // 选中的地址可能刚被删掉：重拉地址簿并重新预选，不用关弹窗重来。
+      await addresses.load()
+      preselectAddress()
+    }
+    if (
+      err instanceof ApiError &&
+      (err.code === ApiCode.ORDER_STATUS_INVALID || err.code === ApiCode.ORDER_NOT_FOUND)
+    ) {
+      // 订单可能已在别处发货或取消：收起弹窗、把原因放到详情页，并刷新订单真实状态。
+      addressDialogOpen.value = false
+      actionError.value = addressError.value
+      addressError.value = ''
+      await loadOrder()
+    }
+  } finally {
+    savingAddress.value = false
+  }
+}
 
 const deadline = computed(() => order.value?.pay_deadline ?? null)
 const { text: countdown, expired } = useCountdown(deadline)
@@ -340,7 +425,17 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="panel">
-        <h2 class="mb-2.5 text-[15px]">收货信息</h2>
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-[15px]">收货信息</h2>
+          <button
+            v-if="addressEditable"
+            class="btn btn-outline btn-sm"
+            data-testid="order-address-edit"
+            @click="openAddressDialog"
+          >
+            补/改收货地址
+          </button>
+        </div>
         <div class="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
           <span class="muted">收货人</span>
           <span>{{ order.receiver_name }}</span>
@@ -349,7 +444,13 @@ onBeforeUnmount(() => {
           <span class="muted">详细地址</span>
           <span>{{ order.receiver_address }}</span>
         </div>
-        <p class="muted mt-2 text-xs">这是下单时填写的地址，之后改地址簿不会影响这笔订单。</p>
+        <p class="muted mt-2 text-xs">
+          {{
+            addressEditable
+              ? '订单只保留下单时的收货快照，改地址簿不会影响本单；发货前可在这里从地址簿重新选一条。'
+              : '这是下单时的收货信息快照，改地址簿不会影响这张订单。'
+          }}
+        </p>
       </div>
 
       <div v-if="order.paid_at" class="panel">
@@ -487,5 +588,87 @@ onBeforeUnmount(() => {
         </span>
       </div>
     </template>
+
+    <FormModal :open="addressDialogOpen" title="补/改收货地址" @close="closeAddressDialog">
+      <p v-if="addresses.loading && !addresses.loaded" class="muted py-3 text-sm">
+        地址加载中…
+      </p>
+      <div v-else-if="addresses.errorText" class="space-y-2 py-2">
+        <p class="text-sm text-error">{{ addresses.errorText }}</p>
+        <div class="modal-action">
+          <button class="btn btn-ghost btn-sm" @click="closeAddressDialog">关闭</button>
+          <button class="btn btn-outline btn-sm" @click="retryAddressDialog">重试</button>
+        </div>
+      </div>
+      <div v-else-if="!addresses.items.length" class="space-y-3 py-2">
+        <p class="muted text-sm">
+          地址簿里还没有收货地址。先去地址管理新建一条，再回来补到这张订单上。
+        </p>
+        <div class="modal-action">
+          <button class="btn btn-ghost btn-sm" @click="closeAddressDialog">关闭</button>
+          <RouterLink
+            to="/addresses"
+            class="btn btn-primary btn-sm"
+            data-testid="order-address-manage"
+          >
+            去地址管理
+          </RouterLink>
+        </div>
+      </div>
+      <template v-else>
+        <p class="muted mb-2 text-xs">
+          只能从地址簿里已有地址选一条；要新建或修改地址，请去
+          <RouterLink to="/addresses" class="link">地址管理</RouterLink>。
+        </p>
+        <div class="max-h-[320px] space-y-2 overflow-y-auto pr-0.5">
+          <label
+            v-for="item in addresses.items"
+            :key="item.id"
+            class="flex cursor-pointer items-start gap-2.5 rounded-field border border-base-300 px-3 py-2"
+          >
+            <input
+              v-model="selectedAddressId"
+              type="radio"
+              name="order-address"
+              class="radio radio-sm mt-0.5"
+              :value="item.id"
+              data-testid="order-address-option"
+            />
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold">{{ item.receiver_name }}</span>
+                <span class="muted text-sm">{{ item.receiver_phone }}</span>
+                <StatusTag v-if="item.is_default" label="默认" tone="info" />
+              </span>
+              <span class="mt-0.5 block text-sm">{{ item.detail_address }}</span>
+            </span>
+          </label>
+        </div>
+        <p
+          v-if="addressError"
+          class="mt-2 text-sm text-error"
+          data-testid="order-address-error"
+        >
+          {{ addressError }}
+        </p>
+        <div class="modal-action">
+          <button
+            class="btn btn-ghost btn-sm"
+            :disabled="savingAddress"
+            @click="closeAddressDialog"
+          >
+            取消
+          </button>
+          <button
+            class="btn btn-primary btn-sm"
+            data-testid="order-address-confirm"
+            :disabled="savingAddress || !selectedAddressId"
+            @click="submitAddressChange"
+          >
+            {{ savingAddress ? '保存中…' : '确认修改' }}
+          </button>
+        </div>
+      </template>
+    </FormModal>
   </div>
 </template>

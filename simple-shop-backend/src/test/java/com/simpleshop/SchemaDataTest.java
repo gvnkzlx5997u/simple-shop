@@ -12,7 +12,7 @@ import com.simpleshop.testing.DataLayerTestBase;
 class SchemaDataTest extends DataLayerTestBase {
 
     @Test
-    @DisplayName("迁移到 V8 后正好 24 张表：商品拆成款与变体两表，其余阶段四、阶段五表都在")
+    @DisplayName("迁移到 V9 后正好 24 张表：商品拆成款与变体两表，其余阶段四、阶段五表都在")
     void migratesToTwentyFourTables() {
         List<String> tables = jdbcTemplate.queryForList(
                 "select table_name from information_schema.tables "

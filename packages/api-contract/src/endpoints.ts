@@ -33,6 +33,8 @@ export const ENDPOINTS = {
   buyerOrderPay: (id: string) => '/api/buyer/orders/' + encodeURIComponent(id) + '/pay',
   buyerOrderConfirmReceipt: (id: string) => '/api/buyer/orders/' + encodeURIComponent(id) + '/confirm-receipt',
   buyerOrderCancel: (id: string) => '/api/buyer/orders/' + encodeURIComponent(id) + '/cancel',
+  buyerOrderAddress: (id: string) =>
+    '/api/buyer/orders/' + encodeURIComponent(id) + '/address',
 
   // 地址
   buyerAddresses: '/api/buyer/addresses',

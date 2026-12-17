@@ -16,7 +16,7 @@ import org.hibernate.type.SqlTypes;
  * 智能体 POST 的幂等记录。主键就是调用方给的 key：命中即回放或冲突，不需要再查一次。
  *
  * <p>{@code response_body} 用 LONGVARCHAR 映射库里的 mediumtext：Checkout / Cart 的响应是
- * 完整权威状态，几百字节到几 KB，留足余量；记录 7 天后清理，不会膨胀。
+ * 完整权威状态，几百字节到几 KB，留足余量；记录保留 30 天后清理，不会膨胀。
  */
 @Entity
 @Table(name = "simpleshop_idempotency_record")

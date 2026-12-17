@@ -28,7 +28,7 @@ import com.simpleshop.common.protocol.ApiVersionFilter;
  * <p>{@code endpoints.merchant_agent} 是协议之外扩展字段：协议 §1 只列三个服务，但注册表
  * §8 有 {@code agent_url}，平台排障时也需要知道答疑入口，所以一并给出。
  *
- * <p>{@code @Hidden}：不能让 springdoc 收进文档，否则 {@code OpenApiTest} 的 50 条路径断言会挂。
+ * <p>{@code @Hidden}：不能让 springdoc 收进文档，否则 {@code OpenApiTest} 的 51 条路径断言会挂。
  */
 @Hidden
 @RestController

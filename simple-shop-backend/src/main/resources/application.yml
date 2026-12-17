@@ -73,6 +73,10 @@ simple-shop:
     merchant-name: ${AGENT_MERCHANT_NAME:simple-shop 商城}
     # 智能体购物车绝对有效期：创建时写死，PUT 不续期。
     cart-ttl: ${AGENT_CART_TTL:24h}
+    # 开发期临时口径：手机号自动建号时统一使用的初始密码（至少 8 位），
+    # 让未注册的智能体顾客也能在 Web 端用「用户名=手机号 + 该密码」登录；
+    # 后续接入验证码登录后应停用，不要当作生产方案。
+    default-buyer-password: ${AGENT_DEFAULT_BUYER_PASSWORD:12345678}
     # 过期车清理：启动即扫一次，之后按该间隔扫描；每轮最多处理 batch-size 辆。
     cart-cleanup-interval-ms: ${AGENT_CART_CLEANUP_INTERVAL_MS:60000}
     cart-cleanup-batch-size: ${AGENT_CART_CLEANUP_BATCH_SIZE:200}

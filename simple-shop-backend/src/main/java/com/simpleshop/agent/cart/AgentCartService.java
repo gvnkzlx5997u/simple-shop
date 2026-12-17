@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.simpleshop.agent.api.AgentException;
 import com.simpleshop.agent.money.Cents;
+import com.simpleshop.agent.support.AgentBuyerFields;
 import com.simpleshop.agent.support.PublicUrlBuilder;
 import com.simpleshop.common.config.AppProperties;
 import com.simpleshop.common.id.Ids;
@@ -61,14 +62,19 @@ public class AgentCartService {
     public AgentCartResponse create(AgentCartCreateRequest request) {
         List<DesiredLine> desired = lines(request == null ? null : request.lineItems(), false);
         requireSkus(desired);
-        String buyerEmail = buyerEmail(request == null ? null : request.buyer());
+        AgentCartBuyerRequest rawBuyer = request == null ? null : request.buyer();
+        AgentBuyerFields.Values buyer = rawBuyer == null
+                ? AgentBuyerFields.Values.EMPTY
+                : AgentBuyerFields.parse(
+                        rawBuyer.id(), rawBuyer.name(), rawBuyer.email(), rawBuyer.phone());
         Duration ttl = properties.getAgent().getCartTtl();
         if (ttl == null || ttl.isZero() || ttl.isNegative()) {
             throw new IllegalStateException("simple-shop.agent.cart-ttl must be positive");
         }
 
         LocalDateTime now = DatabaseTimeProvider.utcNow();
-        AgentCart cart = AgentCart.create(Ids.next("cart_"), buyerEmail, now, now.plus(ttl));
+        AgentCart cart = AgentCart.create(Ids.next("cart_"),
+                buyer.id(), buyer.name(), buyer.email(), buyer.phone(), now, now.plus(ttl));
         carts.saveAndFlush(cart);
         for (DesiredLine line : desired) {
             items.save(AgentCartItem.create(
@@ -179,9 +185,14 @@ public class AgentCartService {
         List<AgentCartTotal> totals = List.of(
                 new AgentCartTotal("subtotal", subtotal),
                 new AgentCartTotal("total", subtotal));
-        AgentCartBuyer buyer = cart.getBuyerEmail() == null
+        AgentCartBuyer buyer = cart.getBuyerId() == null
+                && cart.getBuyerName() == null
+                && cart.getBuyerEmail() == null
+                && cart.getBuyerPhone() == null
                 ? null
-                : new AgentCartBuyer(cart.getBuyerEmail());
+                : new AgentCartBuyer(
+                        cart.getBuyerId(), cart.getBuyerName(),
+                        cart.getBuyerEmail(), cart.getBuyerPhone());
         return new AgentCartResponse(
                 cart.getId(),
                 lineItems,
@@ -230,21 +241,6 @@ public class AgentCartService {
             lines.add(new DesiredLine(skuId, quantity));
         }
         return List.copyOf(lines);
-    }
-
-    private static String buyerEmail(AgentCartBuyerRequest buyer) {
-        if (buyer == null || buyer.email() == null) {
-            return null;
-        }
-        String email = buyer.email().trim();
-        if (email.isEmpty()) {
-            return null;
-        }
-        if (email.length() > 254) {
-            throw AgentException.invalidParams(
-                    "buyer.email must be at most 254 characters", "$.buyer.email");
-        }
-        return email;
     }
 
     private static AgentException cartNotFound() {

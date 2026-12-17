@@ -51,6 +51,8 @@ public class OperationLogService {
     public static final String ORDER_CONFIRM_RECEIPT = "ORDER_CONFIRM_RECEIPT";
     public static final String ORDER_CANCEL = "ORDER_CANCEL";
     public static final String ORDER_TIMEOUT_CANCEL = "ORDER_TIMEOUT_CANCEL";
+    /** 发货前买家补/改收货地址；改动的是履约对象，需要可追溯。 */
+    public static final String ORDER_UPDATE_ADDRESS = "ORDER_UPDATE_ADDRESS";
 
     public static final String AFTERSALE_APPLY = "AFTERSALE_APPLY";
     public static final String AFTERSALE_COMPLETE = "AFTERSALE_COMPLETE";

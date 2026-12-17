@@ -23,6 +23,9 @@ public final class AgentPaths {
     /** 智能体购物车；控制器路径注解要用编译期常量。 */
     public static final String CARTS = PREFIX + "/carts";
 
+    /** 智能体结算会话；控制器路径注解要用编译期常量。 */
+    public static final String CHECKOUT_SESSIONS = PREFIX + "/checkout_sessions";
+
     private AgentPaths() {
     }
 
@@ -40,7 +43,7 @@ public final class AgentPaths {
     }
 
     public static String checkoutSessions() {
-        return PREFIX + "/checkout_sessions";
+        return CHECKOUT_SESSIONS;
     }
 
     public static String feed() {

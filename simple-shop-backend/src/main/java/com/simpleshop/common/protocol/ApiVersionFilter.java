@@ -71,7 +71,9 @@ public class ApiVersionFilter extends OncePerRequestFilter {
         String message = version == null || version.isBlank()
                 ? "API-Version header is required"
                 : "API-Version is not supported";
-        ApiError body = new ApiError(ApiError.INVALID_REQUEST, AgentErrorCodes.INVALID_PARAMS, message, HEADER);
+        ApiError body = new ApiError(
+                ApiError.INVALID_REQUEST, AgentErrorCodes.INVALID_PARAMS, message,
+                "$.headers." + HEADER);
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
