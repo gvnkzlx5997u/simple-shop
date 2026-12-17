@@ -64,6 +64,11 @@ services:
       # 平台智能体接入密钥（sk_live_...）：启动时幂等写入库，库里只留摘要。
       # 留空则智能体接口一律 401，商城照常营业。
       AGENT_API_KEY: ${AGENT_API_KEY:-}
+      # v2.1.0 商家智能体：backend 作为网关，只在内网调用 agent；共享服务间 token 不对外。
+      AGENT_CHAT_SERVICE_URL: http://agent:3000
+      AGENT_INTERNAL_TOKEN: ${AGENT_INTERNAL_TOKEN:?set AGENT_INTERNAL_TOKEN in deploy/.env}
+      AGENT_CHAT_CONNECT_TIMEOUT: ${AGENT_CHAT_CONNECT_TIMEOUT:-1s}
+      AGENT_CHAT_READ_TIMEOUT: ${AGENT_CHAT_READ_TIMEOUT:-9s}
       # 出站绝对 URL 的前缀：智能体响应里的图片、links、permalink_url，以及发现文档的入口地址。
       # 云端必须填公网地址（如 http://1.2.3.4）；留空则出站给相对路径（本地开发可用）。
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
@@ -85,6 +90,44 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    networks: [shop-net]
+
+  # ---------------------------------------------------------------------------
+  # 商家智能体（NestJS + Pi SDK + DeepSeek API；仅内网，不映射宿主端口）
+  # ---------------------------------------------------------------------------
+  agent:
+    image: simple-shop-agent:latest
+    build:
+      context: ..
+      dockerfile: simple-shop-agent/Dockerfile
+    environment:
+      PORT: 3000
+      TZ: UTC
+      # 独立于平台 AGENT_API_KEY 的 back↔agent token，两容器必须同值。
+      AGENT_INTERNAL_TOKEN: ${AGENT_INTERNAL_TOKEN:?set AGENT_INTERNAL_TOKEN in deploy/.env}
+      SIMPLE_SHOP_BACKEND_URL: http://backend:8080
+      # 只进 agent 容器；不要写进仓库、不要提交到 .env.example。
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?set DEEPSEEK_API_KEY in deploy/.env}
+      AGENT_LLM_MODEL: ${AGENT_LLM_MODEL:-deepseek-flash}
+      AGENT_CHAT_TIMEOUT_MS: ${AGENT_CHAT_TIMEOUT_MS:-8000}
+      AGENT_TOOL_TIMEOUT_MS: ${AGENT_TOOL_TIMEOUT_MS:-2000}
+      AGENT_MAX_CONCURRENT_CHATS: ${AGENT_MAX_CONCURRENT_CHATS:-4}
+      NODE_OPTIONS: --max-old-space-size=192
+    depends_on:
+      backend:
+        condition: service_started
+    # 初始闸门（需在真实部署机量 RSS 后调整）；Windows Docker 不能代表目标机内存。
+    mem_limit: 320m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/internal/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
     logging:
       driver: json-file

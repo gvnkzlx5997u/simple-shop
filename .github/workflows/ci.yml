@@ -1,8 +1,8 @@
-# v1.8.0 起的持续集成：PR、main 推送与版本 tag 都跑后端与 Web 两条检查。
+# v1.8.0 起的持续集成：PR、main 推送与版本 tag 都跑后端、Web 与商家智能体检查。
 # E2E 要重建数据库并起三端，保持手动执行：
 #   pnpm --filter simple-shop-test-e2e test
 # 本地等价命令：后端 mvn -Plocal-mysql clean verify；
-# Web 依次跑 typecheck、test:contract、test:unit、build。
+# Web 依次跑 typecheck、test:contract、test:unit、build；agent 不调用真实模型、不需要 API key。
 name: CI
 
 on:
@@ -81,7 +81,7 @@ jobs:
           retention-days: 7
 
   web:
-    name: web typecheck, contract, unit, build
+    name: web + agent typecheck, unit, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -105,3 +105,9 @@ jobs:
         run: pnpm run test:unit
       - name: Build
         run: pnpm run build
+      - name: Agent typecheck
+        run: pnpm run typecheck:agent
+      - name: Agent unit tests
+        run: pnpm run test:unit:agent
+      - name: Agent build
+        run: pnpm run build:agent

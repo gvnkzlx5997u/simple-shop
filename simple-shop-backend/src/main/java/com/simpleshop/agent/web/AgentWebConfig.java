@@ -32,6 +32,19 @@ public class AgentWebConfig {
     }
 
     /**
+     * 验收排障用，位于 RequestIdFilter 之后、Security 链之前，才能看到最终 400 与响应体。
+     * 定位平台「测试连接」的 400 后，连同 AgentFeedDiagnosticFilter 一起删除。
+     */
+    @Bean
+    FilterRegistrationBean<AgentFeedDiagnosticFilter> agentFeedDiagnosticFilter() {
+        FilterRegistrationBean<AgentFeedDiagnosticFilter> registration =
+                new FilterRegistrationBean<>(new AgentFeedDiagnosticFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registration.setName("agentFeedDiagnosticFilter");
+        return registration;
+    }
+
+    /**
      * 幂等过滤器排在版本头之后：Security 链（含鉴权与版本校验）默认 order = -100，
      * 这里用 0 就能保证「先 401、再 400、最后才认领幂等键」。
      */
