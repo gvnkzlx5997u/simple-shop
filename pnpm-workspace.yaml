@@ -3,8 +3,16 @@ packages:
   - "simple-shop-buyer-frontend"
   - "simple-shop-seller-frontend"
   - "simple-shop-test-e2e"
+  - "simple-shop-agent"
   - "packages/*"
 
-# pnpm 12 把依赖构建脚本白名单放在 workspace 配置里；目前只有 tsup 的 esbuild 需要。
+# pnpm 12 把依赖构建脚本白名单放在 workspace 配置里：tsup 的 esbuild；
+# protobufjs 的 postinstall 只检查依赖版本并把警告写到 stderr（被 pi-ai 的 Google provider 间接带入）。
 allowBuilds:
   esbuild: true
+  protobufjs: true
+
+minimumReleaseAgeExclude:
+  - "@nestjs/common@12.7.2"
+  - "@nestjs/core@12.7.2"
+  - "@nestjs/platform-express@12.7.2"

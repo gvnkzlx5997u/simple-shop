@@ -197,6 +197,16 @@ public class AppProperties {
         /** 每轮最多清理多少辆过期购物车。 */
         private int cartCleanupBatchSize = 200;
 
+        /** 商家智能体 Node 服务的内网地址；chat 入口只转给它，不能由公网直达。 */
+        private String chatServiceUrl = "http://localhost:3000";
+
+        /** backend 与 agent 服务之间的独立共享密钥；只走环境变量，空值使工具接口不可用。 */
+        private String internalToken = "";
+
+        /** Spring → Node 的建连与整体等待上限；整体预算低于协议建议的 10 秒。 */
+        private Duration chatConnectTimeout = Duration.ofSeconds(1);
+        private Duration chatReadTimeout = Duration.ofSeconds(9);
+
         public String getApiKeyBootstrap() {
             return apiKeyBootstrap;
         }
@@ -243,6 +253,38 @@ public class AppProperties {
 
         public void setCartCleanupBatchSize(int cartCleanupBatchSize) {
             this.cartCleanupBatchSize = cartCleanupBatchSize;
+        }
+
+        public String getChatServiceUrl() {
+            return chatServiceUrl;
+        }
+
+        public void setChatServiceUrl(String chatServiceUrl) {
+            this.chatServiceUrl = chatServiceUrl;
+        }
+
+        public String getInternalToken() {
+            return internalToken;
+        }
+
+        public void setInternalToken(String internalToken) {
+            this.internalToken = internalToken;
+        }
+
+        public Duration getChatConnectTimeout() {
+            return chatConnectTimeout;
+        }
+
+        public void setChatConnectTimeout(Duration chatConnectTimeout) {
+            this.chatConnectTimeout = chatConnectTimeout;
+        }
+
+        public Duration getChatReadTimeout() {
+            return chatReadTimeout;
+        }
+
+        public void setChatReadTimeout(Duration chatReadTimeout) {
+            this.chatReadTimeout = chatReadTimeout;
         }
     }
 

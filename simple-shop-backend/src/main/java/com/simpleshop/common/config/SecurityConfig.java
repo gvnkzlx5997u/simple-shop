@@ -17,6 +17,8 @@ import org.springframework.security.web.header.writers.DelegatingRequestMatcherH
 
 import com.simpleshop.common.auth.AuthErrorWriter;
 import com.simpleshop.common.auth.BearerAuthenticationFilter;
+import com.simpleshop.common.auth.AgentPaths;
+import com.simpleshop.common.auth.InternalAgentTokenFilter;
 import com.simpleshop.common.protocol.ApiVersionFilter;
 
 /**
@@ -59,11 +61,22 @@ public class SecurityConfig {
         return registration;
     }
 
+    /** 服务间 token 过滤器只应出现在 Security 链里，不能被容器再注册一次。 */
+    @Bean
+    FilterRegistrationBean<InternalAgentTokenFilter> internalAgentTokenFilterRegistration(
+            InternalAgentTokenFilter filter) {
+        FilterRegistrationBean<InternalAgentTokenFilter> registration =
+                new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
     @Bean
     SecurityFilterChain apiSecurity(
             HttpSecurity http,
             BearerAuthenticationFilter bearerFilter,
             ApiVersionFilter apiVersionFilter,
+            InternalAgentTokenFilter internalAgentTokenFilter,
             AuthErrorWriter errorWriter) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -97,8 +110,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/seller/**").hasRole("SELLER")
                         .requestMatchers("/api/buyer/**").hasRole("BUYER")
                         .requestMatchers("/api/agent/**").hasRole("AGENT")
+                        .requestMatchers(AgentPaths.INTERNAL_AGENT_TOOLS + "/**").hasRole("INTERNAL_AGENT")
                         .anyRequest().authenticated())
                 .addFilterBefore(bearerFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(internalAgentTokenFilter, UsernamePasswordAuthenticationFilter.class)
                 // 顺序有意：授权在前（无身份/无权限先 401/403），版本校验在授权之后、业务之前。
                 // 若挂在 Bearer 之后就校验，匿名请求会因缺版本头得到 400，把「你是谁」和
                 // 「请求合不合规」混在一起。

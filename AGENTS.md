@@ -2,24 +2,25 @@
 
 > 面向接手 simple-shop 的 AI 协作者：先读本文件确认硬约束与去处，再按任务读对应目录的 README 与当期文档。
 > 本文件只写跨模块约定与「去哪里找」；业务规则在当期文档与各端 README，工程细节在各目录 README，阶段进度在根 README。
-> 修改日期：2026-12-15
+> 修改日期：2026-12-17
 
 ## 1. 项目与入口
 
 - 课程项目，单卖家在线购物系统：买家浏览在售商品、加购物车或收藏、结算下单、支付、确认收货、申请售后；卖家维护商品与类别、履约发货、处理售后。不承载真实支付与物流。
 - 后端只提供 REST 与 `/media`；买家端与卖家端是两个互不依赖的 SPA，共用一套接口。
 - **阶段状态与完成进度登记在根 `README.md` 与各端 README，本文件不记录。**
-- 当前口径以当期文档目录为准（现为 `simple-shop-doc/阶段五/`：需求、接入协议、状态模型与需求澄清、鉴权与前端契约共享设计、v1.8.0 商品 SKU 化方案、v2.0.X ACP 接口实现说明；阶段四是已交付基线，其 `openapi.json` 冻结）；更早阶段的文档已失去时效性，只作追溯。
+- 当前口径以当期文档目录为准（现为 `simple-shop-doc/阶段五/`：需求、接入协议、状态模型与需求澄清、鉴权与前端契约共享设计、v1.8.0 商品 SKU 化方案、v2.0.X ACP 接口实现说明、v2.1.X 商家智能体实现说明；阶段四是已交付基线，其 `openapi.json` 冻结）；更早阶段的文档已失去时效性，只作追溯。
 
 | 目录 | 职责 | 先读 |
 | --- | --- | --- |
 | `simple-shop-backend/` | Spring Boot，REST + 媒体 | `README.md`：构建与配置、业务口径、数据库、代码约定；存量接口清单见 `simple-shop-doc/阶段五/openapi.json`（v1.8.0 SKU 快照），SKU 口径见《商品 SKU 化方案》，智能体接口见《ACP 接口实现说明》（不在快照里） |
+| `simple-shop-agent/` | v2.1.0 商家智能体 Node/NestJS 微服务（Pi SDK + DeepSeek，仅内网） | `README.md`：环境变量、本地跑法、只读工具与内存/安全边界；决策见《v2.1.X 商家智能体实现说明》 |
 | `simple-shop-buyer-frontend/` | 买家 SPA（挂 `/`） | `README.md`：功能域、本地存储、订单与售后口径、样式约定；路由与接口见 `src/` |
 | `simple-shop-seller-frontend/` | 卖家 SPA（挂 `/seller/`） | `README.md`：订单/售后/物流口径、发布流程、样式约定；路由与接口见 `src/` |
 | `simple-shop-test-e2e/` | Playwright 端到端 | `README.md`：环境、跑法、用例清单与现状 |
 | `packages/api-contract/` | 三端共享契约（路径/码表/schema） | `目录.md`；只放契约与纯函数，不放 Vue/Pinia/axios 实例 |
 | `simple-shop-doc/` | 分阶段文档 | `阶段五/目录.md` |
-| `deploy/`、`deploy-cloud/` | 三容器 Compose（本地构建 / 云端镜像） | `deploy/README.md` |
+| `deploy/`、`deploy-cloud/` | 四容器 Compose（mysql/backend/frontend/agent；本地构建 / 云端镜像） | `deploy/README.md` |
 
 ## 2. 跨模块硬约束
 
@@ -36,6 +37,7 @@
 - **库存两条扣减路径**：商城「成交才扣」、智能体「`complete` 即扣」，各自成包，由 `PackageDependencyTest` 拦跨包合并；改这条要同时改门禁与状态模型，属显式决策。
 - **商品以 SKU 为可下单单位**（v1.8.0 起）：`goods_spu` + `goods_sku` 两级，变体必须拆独立 SKU，不得塞进 `attributes`。
 - **智能体路径统一收在 `/api/agent/**`**：feed、carts、checkout_sessions、chat 都在这一个前缀下（协议允许自定义路径，靠发现文档与平台登记页声明）；只有 `/.well-known/` 是协议钉死的根路径，需要 nginx 显式转后端。发现文档公开，其余要求 `AGENT` 密钥 + `API-Version`。
+- **v2.1.0 商家智能体入口与数据面分开**：公网入口仍是 Spring 的 `POST /api/agent/chat`（复用 AGENT 鉴权/版本/幂等/错误对象）；Node 服务只在 Compose 内网，Spring 调 Node 的 `/internal/chat`；Node 的只读工具走 `/api/internal/agent-tools/**`，只认与 `AGENT_API_KEY` 独立的 `X-Agent-Internal-Token`，nginx 对外拒绝 `/api/internal/`。v2.1.0 只做「规格细节」，必须真实调用国产大模型，不做向量 RAG，不提供写工具、不直连 MySQL；不持久化聊天会话，未来若需要优先复用 MySQL（由 Spring 拥有并代查或独立库）。
 - **两端互不依赖**：买家端与卖家端不互相 import；共享契约只经 `@simple-shop/api-contract`，该包只放 DTO、路径、码表与纯函数，不放 Vue/Pinia/axios 实例。
 - **时间**：库内、接口、日志统一 UTC；实体时间字段保留 `@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)`，连接串的 `connectionTimeZone=UTC` 不能删。
 - **迁移只增不改**：已发布的 Flyway 脚本不可修改（改注释也会 checksum 失配）；`ddl-auto=validate` 不要改成 `update`/`create`，应用能启动本身就是实体与表结构一致的断言。
@@ -45,10 +47,11 @@
 
 | 目标 | 命令 | 说明 |
 | --- | --- | --- |
-| 前端依赖（一次） | 在仓库根执行 `pnpm install` | 三端 + `packages/*` 共用一份 `pnpm-lock.yaml`；增删依赖后重跑 |
+| 全部 Node 依赖（一次） | 在仓库根执行 `pnpm install` | Web、E2E、v2.1.0 `simple-shop-agent/` 与 `packages/*` 共用一份 `pnpm-lock.yaml`；增删依赖后重跑 |
 | 后端 | `cd simple-shop-backend && mvn spring-boot:run` | 默认连本机 `simple_shop` |
 | 买家端 | 仓库根 `pnpm --filter simple-shop-buyer-frontend dev` | `localhost:5174` |
 | 卖家端 | 仓库根 `pnpm --filter simple-shop-seller-frontend dev` | `localhost:5173` |
+| 商家智能体 | 仓库根 `pnpm --filter simple-shop-agent typecheck` / `test` / `build` | Node 24；本地启动与必填环境变量见 `simple-shop-agent/README.md`（真实 key 不进仓库） |
 | E2E | 仓库根 `pnpm --filter simple-shop-test-e2e test` | 需先起三个服务并连独立 E2E 库 |
 | 本地部署 | `cd deploy && docker compose build --pull && docker compose up -d` | 云端镜像见 `deploy-cloud/` |
 
@@ -58,11 +61,12 @@
 
 - **后端**：提交前跑一次后端测试，`mvn clean verify`（有 Docker）或 `mvn -Plocal-mysql clean verify`（无 Docker）**任选一条**，并在交付说明里写清用了哪条。不必为「保险」两条都跑。完整测试日志记录见`target/surefire-reports`，终端结果建议只确认最后几十行防止污染上下文。
 - **后端测试命名**：`@Test` 方法名只写被测动作或条件（短 camelCase，不超过 32 个字符，最多 3–4 个英文词），不要把完整场景、输入与预期写成句子；场景与预期写在 `@DisplayName`（每个 `@Test` 必填），必要背景写注释。测试套件按被测域聚合，不为单条规则或单次修复另起小套件；同一断言已在接口层覆盖时，数据层不再重复。
-- **CI**：`.github/workflows/ci.yml` 在 PR、`main` 推送与 `v*` tag 上跑后端 verify 与 Web 的 typecheck / 契约测试 / 单测 / 构建；E2E 要重建库并起三端，保持手动，不进 CI。合并前以 CI 结果为准，不要只看本地。
+- **CI**：`.github/workflows/ci.yml` 在 PR、`main` 推送与 `v*` tag 上跑后端 verify 与 Web/agent 的 typecheck / 契约测试 / 单测 / 构建；E2E 要重建库并起三端，保持手动，不进 CI。合并前以 CI 结果为准，不要只看本地。
 - **不断言日志**：不用 appender 抓日志，也不断言条数或文案。日志是排查手段，不是契约；要验证副作用就断言业务状态、返回码与库内数据。
 - **前端测试（单元 / E2E）一律不直连数据库**：造数走接口、断言看接口返回与页面。`simple-shop-test-e2e/scripts/db.js` 只用于重建 E2E 库与手工联调夹具，不被任何测试脚本引用。
 - **前端**：仓库根跑 `pnpm run build`（两端）；涉及逻辑再跑 `pnpm run test:unit`。**包管理器统一 pnpm**（版本见根 `package.json` 的 `packageManager`），不要再用 `npm ci`，也不要提交 `package-lock.json`。
 - **契约包**：改 `packages/api-contract` 的端点、码表或 schema 后跑 `pnpm run test:contract`；它不依赖后端。
+- **商家智能体**：`pnpm --filter simple-shop-agent typecheck && pnpm --filter simple-shop-agent test && pnpm --filter simple-shop-agent build`。单测不调用真实模型/不持有 API key；真实 DeepSeek 只在部署联调时用当前环境密钥验证。内存必须量目标 Linux 部署机，Windows Docker 的数字只当悲观估计；初始 320MiB 闸门未经验证不可写成已达标。
 - **E2E**：`workers: 1` 串行、默认系统 Edge；跑测试前用 `pnpm --filter simple-shop-test-e2e typecheck` 过类型（Playwright 只转译不查类型）；准备步骤、批次与用例清单见 `simple-shop-test-e2e/README.md`。
 - 历史用例在 `archive/`，**不要移回 `tests/`**（会被 Playwright 误跑）；归档里的选择器与接口都已失效，只作追溯。
 - 不要声称「测试通过」而没有实际执行；环境不具备时，说明哪些没跑、原因是什么。

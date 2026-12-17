@@ -26,6 +26,12 @@ public final class AgentPaths {
     /** 智能体结算会话；控制器路径注解要用编译期常量。 */
     public static final String CHECKOUT_SESSIONS = PREFIX + "/checkout_sessions";
 
+    /** 商家智能体答疑；控制器路径注解要用编译期常量。 */
+    public static final String CHAT = PREFIX + "/chat";
+
+    /** 商家智能体服务专用的只读商品工具接口；只认服务间 token，不对外叫 AGENT 协议端点。 */
+    public static final String INTERNAL_AGENT_TOOLS = "/api/internal/agent-tools";
+
     private AgentPaths() {
     }
 
@@ -51,6 +57,13 @@ public final class AgentPaths {
     }
 
     public static String chat() {
-        return PREFIX + "/chat";
+        return CHAT;
+    }
+
+    public static boolean isInternalAgentToolsPath(String uri) {
+        if (uri == null || uri.isEmpty()) {
+            return false;
+        }
+        return uri.equals(INTERNAL_AGENT_TOOLS) || uri.startsWith(INTERNAL_AGENT_TOOLS + "/");
     }
 }

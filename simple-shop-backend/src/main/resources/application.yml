@@ -76,6 +76,12 @@ simple-shop:
     # 过期车清理：启动即扫一次，之后按该间隔扫描；每轮最多处理 batch-size 辆。
     cart-cleanup-interval-ms: ${AGENT_CART_CLEANUP_INTERVAL_MS:60000}
     cart-cleanup-batch-size: ${AGENT_CART_CLEANUP_BATCH_SIZE:200}
+    # v2.1.0 商家智能体：Spring 只做网关，Node 服务仅在内网。
+    chat-service-url: ${AGENT_CHAT_SERVICE_URL:http://localhost:3000}
+    # 与 agent 容器共享的独立 token；为空时 Spring 的只读工具接口一律拒绝。
+    internal-token: ${AGENT_INTERNAL_TOKEN:}
+    chat-connect-timeout: ${AGENT_CHAT_CONNECT_TIMEOUT:1s}
+    chat-read-timeout: ${AGENT_CHAT_READ_TIMEOUT:9s}
 
   verification-code:
     # 手机验证码短时有效；同一手机号+用途在重发间隔内重复申请会被拒绝。
