@@ -18,6 +18,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.simpleshop.account.entity.BuyerAccount;
 import com.simpleshop.address.entity.Address;
@@ -84,6 +86,21 @@ public abstract class DataLayerTestBase {
         return prefix + UUID.randomUUID();
     }
 
+    /** 手机号现在是账号唯一身份锚：每次造买家都要给新号码，不能共用一个常量。 */
+    protected String uniqueBuyerPhone() {
+        return "139" + String.format("%08d",
+                Math.abs(UUID.randomUUID().getLeastSignificantBits() % 100_000_000L));
+    }
+
+    /**
+     * 测试类默认包在回滚事务里，afterCommit 不会自动触发；需要观察提交后副作用的用例
+     * 显式调用本方法，模拟真实提交。测试结束仍会回滚业务数据。
+     */
+    protected void runAfterCommit() {
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(TransactionSynchronization::afterCommit);
+    }
+
     protected CategoryL2 createCategory() {
         CategoryL1 l1 = categoryL1s.saveAndFlush(CategoryL1.create(unique("L1-")));
         return categoryL2s.saveAndFlush(CategoryL2.create(l1, unique("L2-")));
@@ -91,7 +108,7 @@ public abstract class DataLayerTestBase {
 
     protected BuyerAccount createBuyer() {
         BuyerAccount buyer = BuyerAccount.register(
-                unique("buyer-"), PasswordHasher.hash("Buyer@1234"), "13800000000");
+                unique("buyer-"), PasswordHasher.hash("Buyer@1234"), uniqueBuyerPhone());
         return buyerAccounts.saveAndFlush(buyer);
     }
 

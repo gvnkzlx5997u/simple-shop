@@ -86,7 +86,7 @@ curl -i http://<EIP>/goods
 
 判据：第 1 条能直接看到 `endpoints` 里四个公网 URL；第 2 条是 JSON 而不是 `<!DOCTYPE html>`；第 3 条 `{"status":"ok"}`；第 4 条 400；第 5 条 HTML。
 
-> `/api/agent/feed`、`/api/agent/carts`、`/api/agent/checkout_sessions` 均已落地真实控制器（v2.0.0–v2.0.2）；带密钥访问未定义路径或方法仍应得到 JSON 错误而不是 HTML——只要不是 HTML 就说明 `/api/agent/**` 已正确反代到后端。
+> `/api/agent/feed`、`/api/agent/carts`、`/api/agent/checkout_sessions` 均已落地真实控制器（v2.0.0–v2.0.3）；带密钥访问未定义路径或方法仍应得到 JSON 错误而不是 HTML——只要不是 HTML 就说明 `/api/agent/**` 已正确反代到后端。v2.0.3 的验证码打印在后端容器日志（`docker compose logs backend`），人工查看发送；`PHONE_CODE_FIXED_CODE` 仅自动化测试使用，部署不要设置。
 
 ## 构建与发布
 

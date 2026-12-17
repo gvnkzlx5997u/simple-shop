@@ -8,8 +8,10 @@ import { loadCartLocal, saveCartLocal } from '../../src/utils/cartStorage'
 
 vi.mock('../../src/api/buyer', () => ({
   login: vi.fn(),
+  loginByPhone: vi.fn(),
   register: vi.fn(),
   logout: vi.fn(),
+  changePassword: vi.fn(),
 }))
 
 let auth: ReturnType<typeof useAuthStore>
@@ -19,8 +21,14 @@ beforeEach(() => {
   setActivePinia(createPinia())
   auth = useAuthStore()
   vi.mocked(buyerApi.login).mockResolvedValue({ token: 't', expire_at: '2026-12-01T00:00:00Z' })
+  vi.mocked(buyerApi.loginByPhone).mockResolvedValue({
+    token: 'tp',
+    expire_at: '2026-12-01T00:00:00Z',
+    new_account: false,
+  })
   vi.mocked(buyerApi.register).mockResolvedValue(null)
   vi.mocked(buyerApi.logout).mockResolvedValue(null)
+  vi.mocked(buyerApi.changePassword).mockResolvedValue(null)
 })
 
 describe('login / setSession', () => {
@@ -68,5 +76,38 @@ describe('registerAndLogin', () => {
     expect(buyerApi.login).toHaveBeenCalledWith({ username: 'bob', password: 'p' })
     expect(auth.token).toBe('t2')
     expect(auth.username).toBe('bob')
+  })
+})
+
+describe('loginByPhone', () => {
+  it('手机验证码登录写入会话、以手机号显示，并回传是否新账号', async () => {
+    vi.mocked(buyerApi.loginByPhone).mockResolvedValue({
+      token: 'tp',
+      expire_at: '2026-12-01T00:00:00Z',
+      new_account: true,
+    })
+    const data = await auth.loginByPhone({ phone: ' 13800138000 ', code: '123456' })
+    expect(buyerApi.loginByPhone).toHaveBeenCalledWith({
+      phone: ' 13800138000 ',
+      code: '123456',
+    })
+    expect(data.new_account).toBe(true)
+    expect(auth.token).toBe('tp')
+    expect(auth.username).toBe('13800138000')
+    expect(auth.isLoggedIn).toBe(true)
+  })
+})
+
+describe('changePassword', () => {
+  it('改密成功后清除本地会话', async () => {
+    await auth.login({ username: 'alice', password: 'p' })
+    await auth.changePassword('old-password', 'new-password')
+    expect(buyerApi.changePassword).toHaveBeenCalledWith({
+      old_password: 'old-password',
+      new_password: 'new-password',
+    })
+    expect(auth.token).toBeNull()
+    expect(auth.username).toBeNull()
+    expect(auth.isLoggedIn).toBe(false)
   })
 })

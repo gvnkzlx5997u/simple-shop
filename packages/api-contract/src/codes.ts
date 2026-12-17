@@ -1,5 +1,5 @@
 /**
- * 后端 ErrorCode 的全集（61 个，含 OK），与 Java 枚举逐字对应。
+ * 后端 ErrorCode 的全集（65 个，含 OK），与 Java 枚举逐字对应。
  * 码位只增不改，停用码位不复用；前端各自的文案表仍留在各端。
  */
 export const ApiCode = {
@@ -15,6 +15,10 @@ export const ApiCode = {
   PHONE_INVALID: 10007,
   ACCOUNT_NOT_FOUND: 10009,
   ACCOUNT_INVALID: 10010,
+  PHONE_TAKEN: 10011,
+  VERIFICATION_CODE_INVALID: 10012,
+  VERIFICATION_CODE_TOO_FREQUENT: 10013,
+  VERIFICATION_CODE_PURPOSE_INVALID: 10014,
 
   // 2xxxx 类别、商品与媒体
   CATEGORY_NOT_FOUND: 20001,
@@ -92,6 +96,10 @@ export const ERROR_HTTP_STATUS: Record<ApiCodeValue, number> = {
   [ApiCode.PHONE_INVALID]: 200,
   [ApiCode.ACCOUNT_NOT_FOUND]: 404,
   [ApiCode.ACCOUNT_INVALID]: 200,
+  [ApiCode.PHONE_TAKEN]: 200,
+  [ApiCode.VERIFICATION_CODE_INVALID]: 200,
+  [ApiCode.VERIFICATION_CODE_TOO_FREQUENT]: 200,
+  [ApiCode.VERIFICATION_CODE_PURPOSE_INVALID]: 200,
   [ApiCode.CATEGORY_NOT_FOUND]: 404,
   [ApiCode.CATEGORY_NOT_LEAF]: 200,
   [ApiCode.CATEGORY_NAME_INVALID]: 200,

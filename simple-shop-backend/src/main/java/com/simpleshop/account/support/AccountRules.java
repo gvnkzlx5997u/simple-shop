@@ -11,7 +11,8 @@ import com.simpleshop.common.text.TextRules;
  *
  * <p>用户名/账号：去首尾空白后 1~50 字符，不允许空白、控制字符、换行和尖括号。
  * 密码：注册/改密至少 8 字符，且 UTF-8 不超过 72 字节（BCrypt 的有效输入上限）。
- * 电话：7~20 位数字与 "-"，且数字至少 7 位；格式在这里校验，数据库不限制。
+ * 电话：7~20 位数字与 "-"，且数字至少 7 位；作为账号身份时去掉短横、统一按纯数字存与比对，
+ * 避免同一号码换个写法绕过唯一性，也让验证码只认一个号码。
  *
  * <p>收货地址不在这里校验：它属于地址簿（见 address 包的 AddressRules），
  * 注册流程已经不收这个字段。
@@ -52,7 +53,7 @@ public final class AccountRules {
                 || value.chars().filter(Character::isDigit).count() < 7) {
             throw new BusinessException(ErrorCode.PHONE_INVALID);
         }
-        return value;
+        return value.replace("-", "");
     }
 
     private static String loginName(String raw, ErrorCode errorCode) {

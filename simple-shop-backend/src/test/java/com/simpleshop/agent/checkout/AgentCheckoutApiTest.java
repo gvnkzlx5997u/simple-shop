@@ -49,6 +49,8 @@ class AgentCheckoutApiTest extends DataLayerTestBase {
     private static final String RAW_KEY = "sk_live_checkout_api_test_0123456789";
     private static final String VERSION = "2026-11-19";
     private static final String BASE_URL = "http://cdn.test";
+    /** application-test.yml 的固定验证码；正常环境走随机并打印终端日志。 */
+    private static final String PHONE_CODE = "246810";
 
     @Autowired
     private AgentKeyStore agentKeys;
@@ -812,8 +814,8 @@ class AgentCheckoutApiTest extends DataLayerTestBase {
     }
 
     @Test
-    @DisplayName("未注册手机号建号：可用统一初始密码登录并查看自己的订单")
-    void autoAccountUsesDefaultPassword() throws Exception {
+    @DisplayName("未注册手机号建号：初始密码随机不可猜，验证码登录后可改密并查看订单")
+    void autoAccountCanLoginByPhoneAndResetPassword() throws Exception {
         authorize();
         SkuFixture sku = addSku("商品-", null, "12.34", 5);
         String sessionId = createOk(createBody(List.of(line(sku.skuId(), 1)), null))
@@ -829,16 +831,34 @@ class AgentCheckoutApiTest extends DataLayerTestBase {
                 select username, password from simpleshop_buyer_account where phone = ?
                 """, phone);
         assertThat(account.get("username")).isEqualTo(phone);
-        assertThat(PasswordHasher.matches("12345678", (String) account.get("password"))).isTrue();
+        String passwordHash = (String) account.get("password");
+        assertThat(PasswordHasher.matches("12345678", passwordHash)).isFalse();
+        assertThat(PasswordHasher.matches(phone, passwordHash)).isFalse();
 
-        MvcResult login = mockMvc.perform(post("/api/buyer/auth/session")
+        // 统一初始密码已经停用：不知道随机占位口令，只能走手机验证码。
+        MvcResult passwordLogin = mockMvc.perform(post("/api/buyer/auth/session")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 Map.of("username", phone, "password", "12345678"))))
                 .andReturn();
+        assertThat(body(passwordLogin).path("code").asInt()).isEqualTo(10001);
+
+        MvcResult sent = mockMvc.perform(post("/api/buyer/auth/phone-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("phone", phone, "purpose", "LOGIN"))))
+                .andReturn();
+        assertThat(body(sent).path("code").asInt()).isZero();
+        String code = PHONE_CODE;
+        MvcResult login = mockMvc.perform(post("/api/buyer/auth/session/phone-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("phone", phone, "code", code))))
+                .andReturn();
         assertThat(login.getResponse().getStatus()).isEqualTo(200);
         JsonNode loginBody = body(login);
         assertThat(loginBody.path("code").asInt()).isZero();
+        assertThat(loginBody.path("data").path("new_account").asBoolean()).isFalse();
         String token = loginBody.path("data").path("token").asText();
 
         MvcResult detail = mockMvc.perform(get("/api/buyer/orders/" + orderId)
@@ -846,6 +866,37 @@ class AgentCheckoutApiTest extends DataLayerTestBase {
                 .andReturn();
         assertThat(body(detail).path("code").asInt()).isZero();
         assertThat(body(detail).path("data").path("order_id").asText()).isEqualTo(orderId);
+
+        // 智能体隐式建号的用户通过手机验证码设置新密码，随后可用用户名+新密码登录。
+        MvcResult resetSent = mockMvc.perform(post("/api/buyer/auth/phone-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("phone", phone, "purpose", "RESET_PASSWORD"))))
+                .andReturn();
+        String resetCode = PHONE_CODE;
+        MvcResult reset = mockMvc.perform(post("/api/buyer/auth/password/reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "phone", phone, "code", resetCode,
+                                "new_password", "Changed@1234"))))
+                .andReturn();
+        assertThat(body(reset).path("code").asInt()).isZero();
+        runAfterCommit();
+        assertThat(mockMvc.perform(get("/api/buyer/orders/" + orderId)
+                        .header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getStatus()).isEqualTo(401);
+
+        MvcResult relogin = mockMvc.perform(post("/api/buyer/auth/session")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("username", phone, "password", "Changed@1234"))))
+                .andReturn();
+        assertThat(body(relogin).path("code").asInt()).isZero();
+        String newToken = body(relogin).path("data").path("token").asText();
+        MvcResult reloginDetail = mockMvc.perform(get("/api/buyer/orders/" + orderId)
+                        .header("Authorization", "Bearer " + newToken))
+                .andReturn();
+        assertThat(body(reloginDetail).path("data").path("order_id").asText()).isEqualTo(orderId);
     }
 
     @Test
@@ -881,10 +932,20 @@ class AgentCheckoutApiTest extends DataLayerTestBase {
                 "select phone from simpleshop_buyer_account where id = ?", squatter.getId()))
                 .isNotEqualTo(phone);
 
-        MvcResult login = mockMvc.perform(post("/api/buyer/auth/session")
+        assertThat(PasswordHasher.matches("12345678", queryString(
+                "select password from simpleshop_buyer_account where id = ?", newBuyerId)))
+                .isFalse();
+        MvcResult sent = mockMvc.perform(post("/api/buyer/auth/phone-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                Map.of("username", username, "password", "12345678"))))
+                                Map.of("phone", phone, "purpose", "LOGIN"))))
+                .andReturn();
+        assertThat(body(sent).path("code").asInt()).isZero();
+        String code = PHONE_CODE;
+        MvcResult login = mockMvc.perform(post("/api/buyer/auth/session/phone-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("phone", phone, "code", code))))
                 .andReturn();
         assertThat(body(login).path("code").asInt()).isZero();
         String token = body(login).path("data").path("token").asText();

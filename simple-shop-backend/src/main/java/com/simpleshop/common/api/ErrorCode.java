@@ -30,6 +30,12 @@ public enum ErrorCode {
     PHONE_INVALID(10007, "phone number is invalid", HttpStatus.OK),
     /** 10008 原为「默认交易地点非法」，阶段四删除该字段后停用，码位不复用。 */
     ACCOUNT_NOT_FOUND(10009, "account not found", HttpStatus.NOT_FOUND),
+    /** 手机号是账号唯一身份锚：注册与隐式建号都不允许重复。 */
+    PHONE_TAKEN(10011, "phone number already taken", HttpStatus.OK),
+    /** 验证码错误、过期、已使用或尝试次数过多统一按同一业务码拒绝，避免泄露细节。 */
+    VERIFICATION_CODE_INVALID(10012, "verification code is invalid or expired", HttpStatus.OK),
+    VERIFICATION_CODE_TOO_FREQUENT(10013, "verification code requested too frequently", HttpStatus.OK),
+    VERIFICATION_CODE_PURPOSE_INVALID(10014, "verification code purpose is invalid", HttpStatus.OK),
 
     // 2xxxx 类别与商品
     CATEGORY_NOT_FOUND(20001, "category not found", HttpStatus.NOT_FOUND),

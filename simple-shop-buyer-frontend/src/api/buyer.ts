@@ -1,12 +1,18 @@
-import { del, get, post } from './http'
+import { del, get, post, put } from './http'
 import type {
   CategoryNode,
+  ChangePasswordRequest,
   GoodsDetail,
   GoodsSummary,
   LoginData,
   LoginRequest,
   PageData,
+  PhoneCodeData,
+  PhoneCodeSendRequest,
+  PhoneLoginData,
+  PhoneLoginRequest,
   RegisterRequest,
+  ResetPasswordByPhoneRequest,
 } from './types'
 
 /**
@@ -47,4 +53,24 @@ export function login(payload: LoginRequest): Promise<LoginData> {
 /** 退出登录。 */
 export function logout(): Promise<null> {
   return del<null>('/buyer/auth/session')
+}
+
+/** 发送手机验证码；验证码打印在后端终端，接口响应不回明文。 */
+export function sendPhoneCode(payload: PhoneCodeSendRequest): Promise<PhoneCodeData> {
+  return post<PhoneCodeData>('/buyer/auth/phone-code', payload)
+}
+
+/** 手机号 + 验证码登录；未注册手机号验证通过后自动建号。 */
+export function loginByPhone(payload: PhoneLoginRequest): Promise<PhoneLoginData> {
+  return post<PhoneLoginData>('/buyer/auth/session/phone-code', payload)
+}
+
+/** 登录后凭原密码修改；成功后后端吊销该账号全部会话。 */
+export function changePassword(payload: ChangePasswordRequest): Promise<null> {
+  return put<null>('/buyer/auth/password', payload)
+}
+
+/** 用手机验证码设置/重置密码；成功后后端吊销该账号全部会话。 */
+export function resetPassword(payload: ResetPasswordByPhoneRequest): Promise<null> {
+  return post<null>('/buyer/auth/password/reset', payload)
 }

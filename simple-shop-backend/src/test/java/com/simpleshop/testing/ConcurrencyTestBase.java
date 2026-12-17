@@ -138,6 +138,11 @@ public abstract class ConcurrencyTestBase {
         return prefix + UUID.randomUUID();
     }
 
+    protected String uniquePhone() {
+        return "137" + String.format("%08d",
+                Math.abs(UUID.randomUUID().getLeastSignificantBits() % 100_000_000L));
+    }
+
     protected CategoryL2 createCategory() {
         CategoryL1 l1 = categoryL1s.saveAndFlush(CategoryL1.create(unique("L1-")));
         return categoryL2s.saveAndFlush(CategoryL2.create(l1, unique("L2-")));
@@ -145,7 +150,7 @@ public abstract class ConcurrencyTestBase {
 
     protected BuyerAccount createBuyer() {
         BuyerAccount buyer = BuyerAccount.register(
-                unique("buyer-"), PasswordHasher.hash("Buyer@1234"), "13800000000");
+                unique("buyer-"), PasswordHasher.hash("Buyer@1234"), uniquePhone());
         return buyerAccounts.saveAndFlush(buyer);
     }
 

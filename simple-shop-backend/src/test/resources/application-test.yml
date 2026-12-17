@@ -18,6 +18,9 @@ simple-shop:
   agent:
     # 购物车清理同理：用例显式调用清理服务，不让后台任务抢数据。
     cart-cleanup-interval-ms: 3600000
+  verification-code:
+    # 后端 API 测试用固定验证码，避免从日志/响应里找随机码；生产环境默认走随机。
+    fixed-code: "246810"
 
 logging:
   # 测试不断言日志：启动、连接池、SQL 之类的 INFO 只增加噪声，

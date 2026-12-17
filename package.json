@@ -1,6 +1,6 @@
 {
   "name": "simple-shop",
-  "version": "1.8.0",
+  "version": "2.0.3",
   "private": true,
   "packageManager": "pnpm@12.26.0",
   "engines": {

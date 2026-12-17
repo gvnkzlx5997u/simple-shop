@@ -4,7 +4,12 @@ import { computed, ref } from 'vue'
 import * as api from '../api/buyer'
 import { onUnauthorized } from '../api/http'
 import { clearToken, getToken, saveToken } from '../api/token'
-import type { LoginRequest, RegisterRequest } from '../api/types'
+import type {
+  LoginRequest,
+  PhoneLoginData,
+  PhoneLoginRequest,
+  RegisterRequest,
+} from '../api/types'
 import { clearCartLocal } from '../utils/cartStorage'
 
 /**
@@ -48,6 +53,19 @@ export const useAuthStore = defineStore('auth', () => {
     await login({ username: payload.username, password: payload.password })
   }
 
+  /** 手机号 + 验证码登录；未注册手机号由后端自动建号并回报 new_account。 */
+  async function loginByPhone(payload: PhoneLoginRequest): Promise<PhoneLoginData> {
+    const data = await api.loginByPhone(payload)
+    setSession(data.token, data.expire_at, payload.phone.trim())
+    return data
+  }
+
+  /** 改密成功后全部会话立即失效（含本次），因此本地状态必须同步清空。 */
+  async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
+    await api.changePassword({ old_password: oldPassword, new_password: newPassword })
+    clearSession()
+  }
+
   async function logout(): Promise<void> {
     try {
       await api.logout()
@@ -62,5 +80,15 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession()
   })
 
-  return { token, username, isLoggedIn, login, registerAndLogin, logout, clearSession }
+  return {
+    token,
+    username,
+    isLoggedIn,
+    login,
+    loginByPhone,
+    registerAndLogin,
+    changePassword,
+    logout,
+    clearSession,
+  }
 })

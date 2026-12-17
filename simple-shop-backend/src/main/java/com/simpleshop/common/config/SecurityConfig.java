@@ -88,6 +88,8 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // 登录与注册：无身份时也必须可用
                         .requestMatchers("/api/buyer/auth/register", "/api/buyer/auth/session",
+                                "/api/buyer/auth/session/phone-code",
+                                "/api/buyer/auth/phone-code", "/api/buyer/auth/password/reset",
                                 "/api/seller/auth/session").permitAll()
                         // 支付渠道的服务器回调：支付宝不会带我们的令牌，鉴权由它自己的 RSA2 验签承担。
                         // 这条漏了，真实支付的成功通知会被 401 挡掉，订单永远停在待支付。

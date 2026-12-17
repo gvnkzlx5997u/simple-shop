@@ -40,5 +40,13 @@ export const SELLER_ACCOUNT = process.env.SELLER_ACCOUNT || 'seller';
  */
 export const SELLER_PASSWORD = process.env.SELLER_PASSWORD || 'Abcd@1234';
 
+/**
+ * 验证码登录/改密用例使用的固定验证码。
+ *
+ * 后端默认把随机验证码打印到终端日志；自动化跑这批用例时需要用
+ * PHONE_CODE_FIXED_CODE 启动后端，并把同一个值放在 E2E_PHONE_CODE（默认 246810）。
+ */
+export const PHONE_CODE = process.env.E2E_PHONE_CODE || '246810';
+
 /** 本次运行的数据后缀：所有账号/商品都带它，避免历史残留互相干扰 */
 export const RUN_ID = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

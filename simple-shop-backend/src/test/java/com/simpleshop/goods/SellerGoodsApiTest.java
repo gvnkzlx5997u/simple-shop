@@ -550,7 +550,7 @@ class SellerGoodsApiTest extends ApiTestBase {
         assertApiStatusAndCode(anonymous, 401, 10002);
 
         String buyer = unique("buyer-");
-        registerBuyer(buyer, "Buyer@1234", "13800000000");
+        registerBuyer(buyer, "Buyer@1234", uniqueBuyerPhone());
         String buyerToken = loginBuyer(buyer, "Buyer@1234");
         MvcResult buyerAttempt = mockMvc.perform(get("/api/seller/goods")
                         .header("Authorization", bearer(buyerToken)))
