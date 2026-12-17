@@ -21,6 +21,7 @@ public class AppProperties {
     private final Session session = new Session();
     private final Agent agent = new Agent();
     private final RateLimit rateLimit = new RateLimit();
+    private final VerificationCode verificationCode = new VerificationCode();
     private final Pagination pagination = new Pagination();
     private final Payment payment = new Payment();
     private final Order order = new Order();
@@ -45,6 +46,10 @@ public class AppProperties {
 
     public RateLimit getRateLimit() {
         return rateLimit;
+    }
+
+    public VerificationCode getVerificationCode() {
+        return verificationCode;
     }
 
     public Pagination getPagination() {
@@ -241,6 +246,48 @@ public class AppProperties {
         }
     }
 
+    /** 手机验证码策略：有效期、重发间隔与单码最大尝试次数。 */
+    public static class VerificationCode {
+
+        private Duration ttl = Duration.ofMinutes(10);
+        private Duration resendInterval = Duration.ofSeconds(60);
+        private int maxAttempts = 5;
+        /** 仅自动化测试固定验证码用；生产留空，走随机 6 位并打印到终端日志。 */
+        private String fixedCode = "";
+
+        public Duration getTtl() {
+            return ttl;
+        }
+
+        public void setTtl(Duration ttl) {
+            this.ttl = ttl;
+        }
+
+        public Duration getResendInterval() {
+            return resendInterval;
+        }
+
+        public void setResendInterval(Duration resendInterval) {
+            this.resendInterval = resendInterval;
+        }
+
+        public int getMaxAttempts() {
+            return maxAttempts;
+        }
+
+        public void setMaxAttempts(int maxAttempts) {
+            this.maxAttempts = maxAttempts;
+        }
+
+        public String getFixedCode() {
+            return fixedCode;
+        }
+
+        public void setFixedCode(String fixedCode) {
+            this.fixedCode = fixedCode;
+        }
+    }
+
     public static class RateLimit {
 
         /** 保护性限流总开关：开发与测试直接关掉，而不是把阈值调大。 */
@@ -248,6 +295,8 @@ public class AppProperties {
         private int registerPerMinute = 50;
         private int loginPerMinute = 50;
         private int orderPerMinute = 1000;
+        private int phoneCodeSendPerMinute = 10;
+        private int phoneCodeVerifyPerMinute = 20;
 
         public boolean isEnabled() {
             return enabled;
@@ -279,6 +328,22 @@ public class AppProperties {
 
         public void setOrderPerMinute(int orderPerMinute) {
             this.orderPerMinute = orderPerMinute;
+        }
+
+        public int getPhoneCodeSendPerMinute() {
+            return phoneCodeSendPerMinute;
+        }
+
+        public void setPhoneCodeSendPerMinute(int phoneCodeSendPerMinute) {
+            this.phoneCodeSendPerMinute = phoneCodeSendPerMinute;
+        }
+
+        public int getPhoneCodeVerifyPerMinute() {
+            return phoneCodeVerifyPerMinute;
+        }
+
+        public void setPhoneCodeVerifyPerMinute(int phoneCodeVerifyPerMinute) {
+            this.phoneCodeVerifyPerMinute = phoneCodeVerifyPerMinute;
         }
     }
 

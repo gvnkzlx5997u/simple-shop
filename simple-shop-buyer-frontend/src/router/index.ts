@@ -90,6 +90,18 @@ const router = createRouter({
       component: () => import('../views/Register.vue'),
       meta: { title: '注册' },
     },
+    {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: () => import('../views/ResetPassword.vue'),
+      meta: { title: '设置 / 重置密码' },
+    },
+    {
+      path: '/password',
+      name: 'password',
+      component: () => import('../views/PasswordSettings.vue'),
+      meta: { title: '修改密码', requiresAuth: true },
+    },
     { path: '/:pathMatch(.*)*', redirect: '/goods' },
   ],
 })

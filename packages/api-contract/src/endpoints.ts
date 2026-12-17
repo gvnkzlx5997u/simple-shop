@@ -17,6 +17,10 @@ export const ENDPOINTS = {
   // 买家账号与媒体
   buyerRegister: '/api/buyer/auth/register',
   buyerSession: '/api/buyer/auth/session',
+  buyerPhoneCode: '/api/buyer/auth/phone-code',
+  buyerPhoneSession: '/api/buyer/auth/session/phone-code',
+  buyerPassword: '/api/buyer/auth/password',
+  buyerPasswordReset: '/api/buyer/auth/password/reset',
   buyerMedia: '/api/buyer/media',
 
   // 购物车与收藏（都按 SKU）

@@ -36,14 +36,13 @@ class AccountDataTest extends DataLayerTestBase {
     }
 
     @Test
-    @DisplayName("买家手机号允许重复")
-    void buyerPhoneMayRepeat() {
+    @DisplayName("买家手机号唯一")
+    void buyerPhoneIsUnique() {
         BuyerAccount first = createBuyer();
         BuyerAccount second = BuyerAccount.register(
                 unique("buyer-"), PasswordHasher.hash("Other@1234"), first.getPhone());
 
-        buyerAccounts.saveAndFlush(second);
-
-        assertThat(buyerAccounts.countByPhone(first.getPhone())).isEqualTo(2);
+        assertThatThrownBy(() -> buyerAccounts.saveAndFlush(second))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

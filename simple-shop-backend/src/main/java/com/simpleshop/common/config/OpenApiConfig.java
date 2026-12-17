@@ -21,10 +21,12 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("simple-shop API")
-                        .version("1.8.0")
+                        .version("2.0.3")
                         .description("""
-                                v1.8.0 REST 接口：商品分款（SPU）与变体（SKU）两级，加购、下单、收藏与库存都以 SKU 为单位；
+                                v2.0.3 REST 接口：商品分款（SPU）与变体（SKU）两级，加购、下单、收藏与库存都以 SKU 为单位；
                                 买家与卖家令牌按角色隔离，不能互用。
+                                买家支持用户名+密码与手机号+验证码登录（手机号唯一），可用原密码改密，
+                                或用手机验证码设置/重置密码；成功后该账号全部会话失效。
 
                                 全局约定：
                                 - 统一响应体 {code, message, data}；业务拒绝返回 HTTP 200 + 业务码，

@@ -274,7 +274,7 @@ class CartApiTest extends ApiTestBase {
 
     private String buyerToken() throws Exception {
         String username = unique("cart-buyer-");
-        assertApiCode(registerBuyer(username, BUYER_PASSWORD, "13800000000"), 0);
+        assertApiCode(registerBuyer(username, BUYER_PASSWORD, uniqueBuyerPhone()), 0);
         return loginBuyer(username, BUYER_PASSWORD);
     }
 

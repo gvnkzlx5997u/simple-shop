@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 卖家修改密码请求。
+ * 卖家与买家修改密码请求（校验原密码）。
  */
 public record ChangePasswordRequest(
         @JsonProperty("old_password")

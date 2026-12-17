@@ -9,11 +9,26 @@
 import { RUN_ID } from './config';
 
 let seq = 0;
+let phoneSeq = 0;
 
 /** 生成本次运行内唯一的名字：prefix-<运行号>-<序号> */
 export function uniqueName(prefix: string): string {
   seq += 1;
   return `${prefix}-${RUN_ID}-${seq}`;
+}
+
+/**
+ * 手机号是买家账号唯一身份锚，不能像早期那样所有夹具共用 13800000000。
+ * 由 RUN_ID 做种、再叠加本次运行内的序号，同一次运行内绝不重复。
+ */
+export function uniquePhone(): string {
+  let hash = 2166136261;
+  for (const ch of RUN_ID) {
+    hash ^= ch.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  phoneSeq += 1;
+  return '166' + String(((hash >>> 0) + phoneSeq) % 100_000_000).padStart(8, '0');
 }
 
 /** 一个买家账号（电话 11 位数字，满足"至少 7 位数字"）；注册不再收默认交易地点 */
@@ -22,7 +37,7 @@ export function buyerFixture(prefix = 'buyer') {
   return {
     username: name,
     password: 'Buyer@12345',
-    phone: '13800000000',
+    phone: uniquePhone(),
   };
 }
 

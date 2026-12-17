@@ -1,14 +1,14 @@
 # simple-shop E2E
 
-> **阶段进度：已按 v1.8.0 商品 SKU 口径改造完成。** `tests/` 为 16 spec / 155 条：01–13 适配 SKU 粒度，新增 `14-sku` 覆盖多规格发布、选规格、缺货、购物车分行、订单快照、库存联动、检索与规格矩阵。`CO-09`（支付失败）与 `CO-13`（超时取消）依赖非默认后端配置，单独成批跑。
+> **阶段进度：v2.0.3 阶段五第一部分最终验收版。** `tests/` 为 16 spec / 158 条：01–13 适配 SKU 粒度，`14-sku` 覆盖多规格发布、选规格、缺货、购物车分行、订单快照、库存联动、检索与规格矩阵；v2.0.3 在 `01-auth` 新增 3 条（手机验证码登录自动建号并引导设置密码、买家原密码改密、手机号唯一）。`CO-09`（支付失败）与 `CO-13`（超时取消）依赖非默认后端配置，单独成批跑。
 > **智能体接口不在本套件范围内。** feed、Cart、Checkout 已在 v2.0.0–v2.0.2 实现（商家智能体待 v2.1.0）；它们是「服务对服务」的接口，用 [`simple-shop-acp-fixtures.sql`](simple-shop-acp-fixtures.sql) 起一个后端再 curl 自测，口径见[ACP 接口实现说明](../simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §6。v1.7.x 的入口默认拒绝、会话落库与契约包改造已回归；v1.8.0 起加购、收藏、下单都按 `sku_id`。
-> **2026-12-17 Web 配套改动未纳入本套件**：买家端订单详情「补/改收货地址」弹窗已用真实后端 + 真实买家端 + Edge 做过一次性冒烟（见实现说明 §11），本目录 `tests/` 仍为 16 spec / 155 条。
+> **v2.0.3 认证用例需要后端固定验证码**：启动 E2E 后端时加 `PHONE_CODE_FIXED_CODE=246810`（E2E 侧默认读 `E2E_PHONE_CODE=246810`）。`buyerFixture` 的手机号已按 RUN_ID 生成唯一号码（手机号现在是账号唯一身份锚），不再共用 `13800000000`。
 > 用例清单以[阶段四 E2E 用例清单](../simple-shop-doc/阶段四/阶段四-E2E用例清单.md)为唯一口径，本文第三节是与实际套件的对照。
 > 整体进度见[根 README](../README.md)。
 
 Playwright 驱动**系统已装的 Edge**（不下载 Chromium），对真实运行中的前后端做端到端验收。
 
-- 现状规模：**16 个 spec / 155 条用例**（v1.8.0 SKU 口径，全量约 **2.1 分钟**）
+- 现状规模：**16 个 spec / 158 条用例**（v2.0.3 口径，全量约 **3.3 分钟**）
 - 稳定性：`workers:1` 串行；空库重建后按批执行，`CO-09` / `CO-13` 因需改后端配置单独成批
 - 历史套件都在 `archive/`，**不要放回 `tests/`**，否则会被 `playwright test` 误跑；对应关系见 `archive/目录.md`，注意旧套件的状态口径可能过时
 
@@ -34,6 +34,7 @@ cp .env.example .env     # Windows: copy .env.example .env
 | `E2E_FIXTURE_DB_NAME` | **手工联调夹具库**（阶段F 起测试不再连库），与主库分开 | `simple_shop_d1` |
 | `API_URL` / `BUYER_URL` / `SELLER_URL` | 三个服务地址 | 8080 / 5174 / 5173 |
 | `SELLER_ACCOUNT` / `SELLER_PASSWORD` | 种子卖家账号 | `seller` / `Abcd@1234` |
+| `E2E_PHONE_CODE` | 验证码用例使用的固定验证码（需与后端 `PHONE_CODE_FIXED_CODE` 相同） | `246810` |
 
 `scripts/db.js` 与 `helpers/config.ts` 各自在加载时读一次 `.env`，所以**不用在终端 export，也不用在 .bat 里 set**。
 
@@ -51,6 +52,7 @@ cp .env.example .env     # Windows: copy .env.example .env
 cd simple-shop-backend
 DB_PASSWORD=<你的 MySQL 口令> \
 DB_URL="jdbc:mysql://localhost:3306/simple_shop_e2e?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&connectionTimeZone=UTC&rewriteBatchedStatements=true" \
+PHONE_CODE_FIXED_CODE=246810 \
 java -Dserver.port=8080 \
      -DRATE_LIMIT_ENABLED=false \
      -jar target/simple-shop.war
@@ -58,7 +60,7 @@ java -Dserver.port=8080 \
 
 后端添加了环境变量配置，可以通过环境变量一行启动：
 ```powershell
-$env:RATE_LIMIT_ENABLED="false";$env:DB_PASSWORD=<你的 MySQL 口令>;$env:DB_URL="jdbc:mysql://localhost:3306/simple_shop_e2e?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&connectionTimeZone=UTC&rewriteBatchedStatements=true";java -jar .\target\simple-shop.war
+$env:RATE_LIMIT_ENABLED="false";$env:PHONE_CODE_FIXED_CODE="246810";$env:DB_PASSWORD=<你的 MySQL 口令>;$env:DB_URL="jdbc:mysql://localhost:3306/simple_shop_e2e?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&connectionTimeZone=UTC&rewriteBatchedStatements=true";java -jar .\target\simple-shop.war
 ```
 
 阶段四联调还要注意：`MEDIA_DIR=./target/test-media`（售后凭证图落盘，**每轮跑前清空**）、`PAYMENT_MOCK_ENABLED=true`（默认就开）；要复现「支付失败仍待支付」用 `PAYMENT_MOCK_FAIL_CHANNELS=ALIPAY` 重启后端，不要改请求参数。完整的环境清单与批次划分见[阶段四 E2E 用例清单](../simple-shop-doc/阶段四/阶段四-E2E用例清单.md) §1.1 与 §6。
@@ -123,7 +125,7 @@ pnpm install
 ```bash
 # 以下命令在仓库根执行
 pnpm e2e:clean                               # 清掉上一轮的 report/ evidence/ test-results/（只删生成物）
-pnpm --filter simple-shop-test-e2e test:main   # A 批：140 条，约 2 分钟（脚本内已排除 CO-09/CO-13）
+pnpm --filter simple-shop-test-e2e test:main   # A 批：156 条，约 3 分钟（脚本内已排除 CO-09/CO-13）
 E2E_PAYMENT_FAIL_BATCH=1 pnpm --filter simple-shop-test-e2e exec playwright test -g "CO-09"   # B 批
 E2E_TIMEOUT_BATCH=1 pnpm --filter simple-shop-test-e2e exec playwright test -g "CO-13"        # C 批
 pnpm --filter simple-shop-test-e2e exec playwright test --headed         # 看着它点
@@ -189,13 +191,13 @@ pnpm --filter simple-shop-test-e2e test
 
 ---
 
-## 三、用例清单（155 条）
+## 三、用例清单（158 条）
 
 > 下表是**现有套件**的实际覆盖，已按阶段四口径（七态、买家确认收货、结算选地址、地址/售后/物流）与 v1.8.0 SKU 口径（按规格加购、订单规格快照、按变体库存）改造。验收以[用例清单](../simple-shop-doc/阶段四/阶段四-E2E用例清单.md)为准；两者冲突时按清单改，不要把这里的简述当契约。
 
 | Spec | 条数 | 覆盖 |
 | --- | :---: | --- |
-| `01-auth.spec.ts` | 9 | 卖家未登录跳转、登录成功/失败、买家注册即登录、买家登录、**买卖家令牌互调被拒**、错误口令、**买家退出登录入口消失可重登** |
+| `01-auth.spec.ts` | 12 | 卖家未登录跳转、登录成功/失败、买家注册即登录、买家登录、**买卖家令牌互调被拒**、错误口令、**买家退出登录入口消失可重登**、**手机验证码登录自动建号→引导设置密码→密码登录**、**买家原密码改密后旧密码失效**、**手机号重复注册被拒** |
 | `02-buyer.spec.ts` | 5 | 匿名看列表、**搜索命中名称与描述**、两级类别筛选、详情价格（两位小数）/库存/描述、**搜索无结果空态** |
 | `02b-buyer-cart.spec.ts` | 17 | 未登录拦截、重复加购仍一行、改数量/夹库存/合计、移除、**数量与勾选不落库/刷新保持**、失效行置灰不可结算、结算生成一笔两明细+回购物车空态、收藏与取消、收藏失效不可进详情、转收藏、**未登录加购/收藏回跳、空车引导、勾选全选合计、下单瞬间下架/缺货被拦并自动刷新、收藏刷新回显** |
 | `02c-buyer-orders.spec.ts` | 4 | **单件经购物车下单跳详情、订单分页与翻页、切筛选回第 1 页+空态清筛选、订单头与明细独立请求+明细失败单独重试** |
@@ -215,7 +217,7 @@ pnpm --filter simple-shop-test-e2e test
 
 ### 数据策略
 
-- 所有账号/商品名带 `RUN_ID` 后缀（时间戳+随机），同一台库反复跑不撞名；
+- 所有账号/商品名带 `RUN_ID` 后缀（时间戳+随机），同一台库反复跑不撞名；买家手机号也按 RUN_ID 生成唯一号码；
 - **造数走接口、被测流程走 UI**；
 - 用例之间不依赖上一次运行的残留；`06`（改密）与 `07`（客户订单）内部有状态依赖，用 `describe.serial` 固定顺序。
 
@@ -252,7 +254,7 @@ simple-shop-test-e2e/
 │  ├─ data.ts               # 唯一后缀 + 商品/买家/地址/售后工厂
 │  ├─ ui.ts                 # 登录、确认弹窗、卡片/状态/提示定位
 │  └─ files.ts              # 生成 1×1 PNG，供售后凭证上传用例
-├─ tests/                   # 16 个 spec（155 条，阶段三/F 基线 + 阶段四新增 09–13 + v1.8.0 的 14）
+├─ tests/                   # 16 个 spec（158 条，阶段三/F 基线 + 阶段四 09–13 + v1.8.0 的 14 + v2.0.3 的 01 新增 3 条）
 ├─ scripts/
 │  ├─ db.js                 # MySQL 访问层（仅重建库 + 手工联调夹具；测试不连库）
 │  ├─ reset-e2e-db.js       # 重建独立 E2E 库（跨平台，pnpm --filter simple-shop-test-e2e db:reset）

@@ -23,6 +23,14 @@ export function describeError(err: unknown): string {
         return '用户名不符合要求：不能为空，不能含空格或尖括号，最长 50 字'
       case ApiCode.PHONE_INVALID:
         return '电话格式不对：请填 7~20 位数字，可含短横'
+      case ApiCode.PHONE_TAKEN:
+        return '该手机号已注册，请直接登录或更换手机号'
+      case ApiCode.VERIFICATION_CODE_INVALID:
+        return '验证码不正确或已失效，请重新获取'
+      case ApiCode.VERIFICATION_CODE_TOO_FREQUENT:
+        return '验证码发送太频繁，请稍后再试'
+      case ApiCode.VERIFICATION_CODE_PURPOSE_INVALID:
+        return '验证码用途不正确，请刷新页面重试'
       case ApiCode.ACCOUNT_INVALID:
         return '账号信息不符合要求'
       case ApiCode.ACCOUNT_NOT_FOUND:

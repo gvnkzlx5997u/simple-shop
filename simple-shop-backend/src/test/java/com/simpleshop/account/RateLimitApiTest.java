@@ -67,7 +67,7 @@ class RateLimitApiTest extends ApiTestBase {
         Map<String, Object> body = new HashMap<>();
         body.put("username", username);
         body.put("password", PASSWORD);
-        body.put("phone", "13800000000");
+        body.put("phone", uniqueBuyerPhone());
         MvcResult result = mockMvc.perform(post("/api/buyer/auth/register")
                         .header("X-Forwarded-For", clientIp)
                         .contentType(MediaType.APPLICATION_JSON)

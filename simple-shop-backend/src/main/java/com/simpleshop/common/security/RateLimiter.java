@@ -40,7 +40,9 @@ public class RateLimiter {
     public enum Scope {
         REGISTER,
         LOGIN,
-        ORDER
+        ORDER,
+        PHONE_CODE_SEND,
+        PHONE_CODE_VERIFY
     }
 
     private final Map<Scope, Integer> limits;
@@ -72,6 +74,8 @@ public class RateLimiter {
         limits.put(Scope.REGISTER, properties.getRateLimit().getRegisterPerMinute());
         limits.put(Scope.LOGIN, properties.getRateLimit().getLoginPerMinute());
         limits.put(Scope.ORDER, properties.getRateLimit().getOrderPerMinute());
+        limits.put(Scope.PHONE_CODE_SEND, properties.getRateLimit().getPhoneCodeSendPerMinute());
+        limits.put(Scope.PHONE_CODE_VERIFY, properties.getRateLimit().getPhoneCodeVerifyPerMinute());
         return limits;
     }
 

@@ -15,7 +15,7 @@ import com.simpleshop.common.id.Ids;
 import com.simpleshop.common.time.DatabaseTimeProvider;
 
 /**
- * 买家账号。用户名唯一，手机号允许重复。
+ * 买家账号。用户名与手机号都唯一；手机号是隐式注册与验证码登录的身份锚。
  *
  * <p>收货地址不在账号上：阶段四起地址由地址簿维护，账号只保留身份信息。
  */
@@ -77,5 +77,9 @@ public class BuyerAccount {
 
     public LocalDateTime getCreateAt() {
         return createAt;
+    }
+
+    public void changePassword(String passwordHash) {
+        this.password = passwordHash;
     }
 }

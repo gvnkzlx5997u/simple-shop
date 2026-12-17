@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { ApiCode, ENDPOINTS, ERROR_HTTP_STATUS } from '../src'
 
 describe('endpoints', () => {
-  it('51 条路径互不重复且都是根路径', () => {
+  it('55 条路径互不重复且都是根路径', () => {
     const paths = Object.values(ENDPOINTS).map((value) =>
       typeof value === 'function' ? value('ID', 'SKU') : value,
     )
-    expect(paths).toHaveLength(51)
-    expect(new Set(paths).size).toBe(51)
+    expect(paths).toHaveLength(55)
+    expect(new Set(paths).size).toBe(55)
     for (const path of paths) {
       expect(path.startsWith('/api/')).toBe(true)
     }
@@ -24,10 +24,10 @@ describe('endpoints', () => {
 })
 
 describe('codes', () => {
-  it('61 个码位唯一，且每个都有 HTTP 状态', () => {
+  it('65 个码位唯一，且每个都有 HTTP 状态', () => {
     const values = Object.values(ApiCode)
-    expect(values).toHaveLength(61)
-    expect(new Set(values).size).toBe(61)
+    expect(values).toHaveLength(65)
+    expect(new Set(values).size).toBe(65)
     for (const value of values) {
       expect(ERROR_HTTP_STATUS[value]).toBeTypeOf('number')
     }

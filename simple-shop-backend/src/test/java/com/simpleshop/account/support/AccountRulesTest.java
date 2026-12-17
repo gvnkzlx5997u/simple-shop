@@ -57,9 +57,10 @@ class AccountRulesTest {
     }
 
     @Test
-    @DisplayName("电话只允许 7~20 位数字与 -，且数字至少 7 位")
+    @DisplayName("电话只允许 7~20 位数字与 -，且至少 7 位数字；作为账号身份时去短横")
     void validatesPhone() {
-        assertThat(AccountRules.phone(" 010-12345678 ")).isEqualTo("010-12345678");
+        assertThat(AccountRules.phone(" 010-12345678 ")).isEqualTo("01012345678");
+        assertThat(AccountRules.phone("138-0013-8000")).isEqualTo("13800138000");
         assertThat(AccountRules.phone("1234567")).isEqualTo("1234567");
 
         assertInvalid(() -> AccountRules.phone(null), ErrorCode.PHONE_INVALID);

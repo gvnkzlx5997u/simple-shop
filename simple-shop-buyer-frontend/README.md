@@ -2,13 +2,13 @@
 
 在线购物系统 · 买家端前端（前后端分离）。本工程只包含买家端，卖家端是独立的 `simple-shop-seller-frontend` 工程，两端不互相依赖。
 
-> **当前阶段：v1.8.0 商品 SKU 化已发布；阶段五《补充澄清》（2026-12-17）已跟进入口。** 本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片。购物车、收藏、下单的单位从「商品」改为「变体（SKU）」，详情页新增规格选择器；2026-12-17 起订单详情对未发货订单增加「补/改收货地址」弹窗入口；不接入验证码登录。
+> **当前阶段：v2.0.3（阶段五第一部分最终验收版）。** 本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片。购物车、收藏、下单的单位从「商品」改为「变体（SKU）」；2026-12-17 起订单详情对未发货订单增加「补/改收货地址」弹窗入口；v2.0.3 接入手机号验证码登录、原密码修改与手机验证码设置/重置密码。
 
 ## 先看哪里
 
 | 要找什么 | 去哪 |
 | --- | --- |
-| 接口清单、字段、错误码 | [openapi.json](../simple-shop-doc/阶段五/openapi.json)（51 路径 / 87 schema，含订单改地址）+ 本工程 `src/api/types.ts`（与 `@simple-shop/api-contract` 逐字对应） |
+| 接口清单、字段、错误码 | [openapi.json](../simple-shop-doc/阶段五/openapi.json)（v2.0.3：55 路径 / 94 schema，含订单改地址、手机验证码登录与改密）+ 本工程 `src/api/types.ts`（与 `@simple-shop/api-contract` 逐字对应） |
 | 页面与登录要求 | `src/router/index.ts`（`meta.requiresAuth`） |
 | 业务码 → 界面文案 | `src/utils/errorText.ts`（唯一来源） |
 | 订单动作矩阵 | `src/utils/orderStatus.ts` |
@@ -24,7 +24,7 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 | 功能域 | 能力 | 是否需要登录 |
 | --- | --- | --- |
 | 商品浏览 | 列表（12 条/页）、关键词搜索、按类别筛选、详情（**选规格**后加购/收藏） | 否 |
-| 账号 | 注册、登录、退出；登录后顶栏显示用户名（无验证码登录入口） | 否（注册/登录本身） |
+| 账号 | 注册、用户名+密码登录、**手机号+验证码登录**（未注册自动建号并引导设置密码）、退出；顶栏显示用户名/手机号；登录后「修改密码」可凭原密码改密，或去「设置/重置密码」用手机验证码改密 | 否（注册/登录/重置本身）；修改密码需登录 |
 | 购物车 | 加购（**一行一个规格**）、改数量、勾选/全选、移除、失效行、合计、转收藏、去结算 | 是 |
 | 收藏 | 详情页按规格收藏/取消、收藏列表（12 条/页）、失效标注、单条取消 | 是 |
 | 地址簿 | 列表（默认在前、上限 10）、新建、编辑、删除、设为默认 | 是 |
@@ -55,6 +55,13 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 - **凭证图先上传再申请**：只提交买家上传接口返回的 URL，外链与商品图目录地址会被拒。
 - **下单必须选已有地址**：结算页不支持新建地址；订单存收货快照，之后改地址簿不影响历史订单。
 - **未发货订单可补/改收货地址**：订单详情「收货信息」面板在待支付/已支付/已确认/备货完成四态显示「补/改收货地址」按钮；复用 `FormModal` 弹窗，打开时重拉地址簿并从自己地址簿里单选（快照匹配某条则预选该条，否则默认/首条），空地址簿引导去 `/addresses` 新建；提交 `PUT /api/buyer/orders/{id}/address`。成功后刷新订单并提示；80004 重拉地址簿，60002/60001 收起弹窗并把原因放详情页。已发货、交易完成、已取消不显示入口；改地址只替换订单收货快照，不改状态、金额与明细。
+
+## v2.0.3 账号与验证码口径
+
+- 登录页两种方式：默认「用户名密码登录」，可切到「手机验证码登录」；手机号+验证码校验通过后，未注册手机号由后端自动建号并返回 `new_account=true`，前端跳 `/reset-password?phone=…&first=1` 引导设置登录密码。
+- 验证码接口 `POST /api/buyer/auth/phone-code` 的 `purpose` 分 `LOGIN` 与 `RESET_PASSWORD`，两种码不通用；后端默认有效 10 分钟，响应不返回明文，**验证码打印在后端终端日志**，页面提示人工查看日志。前端有 60 秒重发倒计时（以后端 `resend_after` 为准）。
+- `/reset-password`（公开）：手机号 + `RESET_PASSWORD` 验证码 + 新密码；`/password`（需登录）：原密码 + 新密码，下方提供去重置页的链接（适合 ACP 自动建号、不知道随机初始密码的用户）。改密或重置成功后后端吊销该账号全部会话，前端同步清空本地登录态并回登录页。
+- 错误码映射新增：`10011 PHONE_TAKEN`、`10012 VERIFICATION_CODE_INVALID`、`10013 VERIFICATION_CODE_TOO_FREQUENT`、`10014 VERIFICATION_CODE_PURPOSE_INVALID`；手机号在服务端统一去短横后存与比对。
 
 ## 本地存储约定
 
@@ -88,10 +95,10 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 src/
   api/           axios 封装与按域拆分的接口模块（http / token / types + 商品、购物车、订单、地址、售后…）
   stores/        auth（登录态）、cart（服务端行 + 本地数量勾选）、address
-  views/         14 个页面（路由表见 router/index.ts）
+  views/         16 个页面（含 Login / Register / ResetPassword / PasswordSettings，路由表见 router/index.ts）
   components/    common（AppIcon / StatusTag / Pagination / EmptyState / FormModal）与按域分包
   composables/   usePagedList（分页列表）、useCountdown（支付倒计时）、useTheme
-  validation/    注册、地址、售后表单校验
+  validation/    注册、账号/验证码/密码、地址、售后表单校验
   utils/         金额与时间格式化、订单与售后状态、错误码文案、购物车本地存储、规格匹配
   router/        路由与登录守卫
   assets/base.css  Tailwind + daisyUI 唯一 CSS 入口
@@ -112,6 +119,8 @@ mvn spring-boot:run
 > ⚠️ **阶段四要按 V4 重建库**：V4 给订单加的是 `NOT NULL` 无默认值的收货快照列，订单表必须为空才能执行。
 > 旧库会因校验和或列约束启动失败。**不要关闭 Flyway 校验硬绕**，而是新建干净库并用 `DB_URL` 指过去；
 > 删库属破坏性操作，执行前先确认。
+
+> v2.0.3 的 V10 把买家手机号升级为唯一键并新增验证码表；旧库若存在重复手机号需清理或重建（本次允许重建）。验证码登录联调时请查看后端终端日志，或给后端设置 `PHONE_CODE_FIXED_CODE` 用于自动化测试。
 
 后端起来后：接口文档 <http://localhost:8080/swagger-ui/index.html>。
 
@@ -193,8 +202,10 @@ pnpm --filter simple-shop-buyer-frontend test:watch # watch 模式
 
 ## 买家端不做的事
 
-改资料、改密码、找回密码、客服；
+改资料、修改手机号、客服；
 真实支付网关与支付宝沙箱、物流轨迹与状态枚举、地址省市区结构化；
 售后按数量部分退款、买家撤销售后、申请时选售后类型；
 超时自动确认收货、运费/优惠/发票/支付流水明细页；
 卖家端的任何功能。
+
+真实短信网关不在本轮范围：验证码只打印到后端终端日志由管理员人工发送，接口不返回明文。

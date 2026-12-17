@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 import { buyerLogin, call, newApi, newBuyer, sellerLogin } from '../helpers/api';
-import { buyerFixture, uniqueName } from '../helpers/data';
-import { BUYER_URL, SELLER_URL } from '../helpers/config';
+import { buyerFixture, uniqueName, uniquePhone } from '../helpers/data';
+import { BUYER_URL, PHONE_CODE, SELLER_URL } from '../helpers/config';
 import { buyerLoginUi, buyerRegisterUi, sellerLoginUi } from '../helpers/ui';
 
 /**
@@ -61,7 +61,7 @@ test.describe('01 认证与令牌隔离', () => {
     const extra = await call(ctx, 'POST', '/api/buyer/auth/register', {
       username: uniqueName('reg-extra'),
       password: 'Buyer@12345',
-      phone: '13800000000',
+      phone: fixture.phone,
       default_location: '不该被接收',
     });
     expect(extra.status).toBe(400);
@@ -144,5 +144,82 @@ test.describe('01 认证与令牌隔离', () => {
 
     await buyerLoginUi(page, fixture.username, fixture.password);
     await expect(page.getByRole('link', { name: '购物车', exact: true })).toBeVisible();
+  });
+
+  test('T01-10 手机验证码登录自动建号 → 引导设置密码 → 新密码可登录', async ({ page }) => {
+    const phone = uniquePhone();
+    await page.goto(`${BUYER_URL}/login`);
+
+    await page.getByRole('tab', { name: '手机验证码登录' }).click();
+    await page.getByLabel('手机号').fill(phone);
+    await page.getByRole('button', { name: '获取验证码' }).click();
+    await expect(page.getByText('验证码已发送，')).toBeVisible();
+    await page.getByLabel('验证码').fill(PHONE_CODE);
+    await page.getByRole('button', { name: '登录', exact: true }).click();
+
+    // 未注册手机号首次验证码登录会自动建号，并引导设置登录密码。
+    await page.waitForURL(/\/reset-password/);
+    await expect(page.getByRole('heading', { name: '设置 / 重置密码' })).toBeVisible();
+    await expect(page.getByText('账号已创建。请用手机号获取验证码，设置登录密码。')).toBeVisible();
+    await expect(page.getByLabel('手机号')).toHaveValue(phone);
+
+    await page.getByRole('button', { name: '获取验证码' }).click();
+    await expect(page.getByText('验证码已发送，')).toBeVisible();
+    await page.getByLabel('验证码').fill(PHONE_CODE);
+    await page.getByLabel('新密码', { exact: true }).fill('Phone@New123');
+    await page.getByLabel('确认新密码', { exact: true }).fill('Phone@New123');
+    await page.getByRole('button', { name: '设置新密码' }).click();
+    await expect(page.getByText('密码已设置，请使用新密码登录。')).toBeVisible();
+
+    await page.getByRole('link', { name: '去登录' }).click();
+    await page.waitForURL(/\/login/);
+    await expect(page.getByText('密码已设置，请使用新密码登录')).toBeVisible();
+    await page.getByLabel('用户名').fill(phone);
+    await page.getByLabel('密码').fill('Phone@New123');
+    await page.getByRole('button', { name: '登录', exact: true }).click();
+    await page.waitForURL(/\/goods/);
+    await expect(page.getByRole('link', { name: '修改密码', exact: true })).toBeVisible();
+  });
+
+  test('T01-11 买家凭原密码改密 → 旧密码失效、新密码可登录', async ({ page }) => {
+    const ctx = await newApi();
+    const fixture = buyerFixture('changepw');
+    await newBuyer(ctx, fixture);
+    await ctx.dispose();
+
+    await buyerLoginUi(page, fixture.username, fixture.password);
+    await page.getByRole('link', { name: '修改密码', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '修改密码' })).toBeVisible();
+
+    await page.getByLabel('原密码').fill(fixture.password);
+    await page.getByLabel('新密码', { exact: true }).fill('Changed@12345');
+    await page.getByLabel('确认新密码', { exact: true }).fill('Changed@12345');
+    await page.getByRole('button', { name: '修改密码', exact: true }).click();
+    await page.waitForURL(/\/login/);
+    await expect(page.getByText('密码已修改，请使用新密码重新登录')).toBeVisible();
+
+    await page.getByLabel('用户名').fill(fixture.username);
+    await page.getByLabel('密码').fill(fixture.password);
+    await page.getByRole('button', { name: '登录', exact: true }).click();
+    await expect(page.getByText('用户名或密码不正确')).toBeVisible();
+
+    await page.getByLabel('密码').fill('Changed@12345');
+    await page.getByRole('button', { name: '登录', exact: true }).click();
+    await page.waitForURL(/\/goods/);
+  });
+
+  test('T01-12 手机号唯一：已注册手机号不能再注册另一个账号', async ({ page }) => {
+    const ctx = await newApi();
+    const fixture = buyerFixture('phonedup');
+    await newBuyer(ctx, fixture);
+    await ctx.dispose();
+
+    await page.goto(`${BUYER_URL}/register`);
+    await page.getByLabel('用户名').fill(uniqueName('phonedup2'));
+    await page.getByLabel('密码').fill('Buyer@12345');
+    await page.getByLabel('电话').fill(fixture.phone);
+    await page.getByRole('button', { name: '注册并登录' }).click();
+    await expect(page.getByText('该手机号已注册，请直接登录或更换手机号')).toBeVisible();
+    await expect(page).toHaveURL(/\/register/);
   });
 });

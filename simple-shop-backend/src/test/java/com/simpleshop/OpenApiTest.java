@@ -25,7 +25,7 @@ class OpenApiTest extends ApiTestBase {
         JsonNode document = objectMapper.readTree(body);
 
         // 端点数量与 simple-shop-doc/阶段五/openapi.json 的快照一致；增删端点时同步改这里与快照
-        assertThat(document.path("paths").size()).isEqualTo(51);
+        assertThat(document.path("paths").size()).isEqualTo(55);
         assertThat(document.path("components").path("schemas").path("OrderData")
                 .path("properties").has("pay_deadline")).isTrue();
         assertThat(document.path("components").path("schemas").path("OrderData")
@@ -50,6 +50,10 @@ class OpenApiTest extends ApiTestBase {
                 // 账号
                 "/api/buyer/auth/register",
                 "/api/buyer/auth/session",
+                "/api/buyer/auth/session/phone-code",
+                "/api/buyer/auth/phone-code",
+                "/api/buyer/auth/password",
+                "/api/buyer/auth/password/reset",
                 "/api/seller/auth/session",
                 "/api/seller/auth/password",
                 // 媒体

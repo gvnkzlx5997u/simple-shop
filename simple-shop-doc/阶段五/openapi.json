@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "simple-shop API",
-    "description": "v1.8.0 REST 接口：商品分款（SPU）与变体（SKU）两级，加购、下单、收藏与库存都以 SKU 为单位；\n买家与卖家令牌按角色隔离，不能互用。\n\n全局约定：\n- 统一响应体 {code, message, data}；业务拒绝返回 HTTP 200 + 业务码，\n  鉴权失败 401（code 10002）、参数错误 400（code 50002，附 errors 字段）、\n  资源不存在 404、服务端错误 500。\n- 分页参数 page（从 1 起）与 page_size（默认 10，上限 100）；\n  分页响应为 {items, page, page_size, total}。订单详情与列表只回订单头，\n  订单项按订单 ID 单独查询，避免一层返回里出现两层分页。\n- 需要登录的接口使用 Authorization: Bearer <token>；\n  /api/public/** 无需令牌。\n- 商品列表按款展示价格区间与库存合计；详情返回全部变体，\n  能否购买看每个变体的 purchasable，前端不自行推断。\n- 媒体文件经 /media/** 直接访问；上传走 POST /api/seller/media，\n  发布商品时回填返回的相对 URL。\n",
-    "version": "1.8.0"
+    "description": "v2.0.3 REST 接口：商品分款（SPU）与变体（SKU）两级，加购、下单、收藏与库存都以 SKU 为单位；\n买家与卖家令牌按角色隔离，不能互用。\n买家支持用户名+密码与手机号+验证码登录（手机号唯一），可用原密码改密，\n或用手机验证码设置/重置密码；成功后该账号全部会话失效。\n\n全局约定：\n- 统一响应体 {code, message, data}；业务拒绝返回 HTTP 200 + 业务码，\n  鉴权失败 401（code 10002）、参数错误 400（code 50002，附 errors 字段）、\n  资源不存在 404、服务端错误 500。\n- 分页参数 page（从 1 起）与 page_size（默认 10，上限 100）；\n  分页响应为 {items, page, page_size, total}。订单详情与列表只回订单头，\n  订单项按订单 ID 单独查询，避免一层返回里出现两层分页。\n- 需要登录的接口使用 Authorization: Bearer <token>；\n  /api/public/** 无需令牌。\n- 商品列表按款展示价格区间与库存合计；详情返回全部变体，\n  能否购买看每个变体的 purchasable，前端不自行推断。\n- 媒体文件经 /media/** 直接访问；上传走 POST /api/seller/media，\n  发布商品时回填返回的相对 URL。\n",
+    "version": "2.0.3"
   },
   "servers": [
     {
@@ -325,6 +325,88 @@
         ],
         "summary": "卖家修改密码；成功后全部卖家会话失效",
         "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/buyer/orders/{id}/address": {
+      "put": {
+        "tags": [
+          "买家订单"
+        ],
+        "summary": "补/改收货地址：仅未发货订单可改，地址须为本人地址簿条目，不改状态与金额",
+        "operationId": "updateAddress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrderAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOrderAddressData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/buyer/auth/password": {
+      "put": {
+        "tags": [
+          "买家认证"
+        ],
+        "summary": "买家修改密码（校验原密码）；成功后全部买家会话失效",
+        "operationId": "changePassword_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1200,52 +1282,6 @@
         ]
       }
     },
-    "/api/buyer/orders/{id}/address": {
-      "put": {
-        "tags": [
-          "买家订单"
-        ],
-        "summary": "补/改收货地址：仅未发货订单可改，地址须为本人地址簿条目，不改状态与金额",
-        "operationId": "updateAddress",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateOrderAddressRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseOrderAddressData"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
     "/api/buyer/media": {
       "post": {
         "tags": [
@@ -1526,6 +1562,37 @@
         }
       }
     },
+    "/api/buyer/auth/session/phone-code": {
+      "post": {
+        "tags": [
+          "买家认证"
+        ],
+        "summary": "手机号 + 验证码登录；未注册手机号验证通过后自动建号",
+        "operationId": "loginByPhone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePhoneLoginData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/buyer/auth/register": {
       "post": {
         "tags": [
@@ -1538,6 +1605,68 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BuyerRegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buyer/auth/phone-code": {
+      "post": {
+        "tags": [
+          "买家认证"
+        ],
+        "summary": "发送手机验证码：LOGIN 用于手机号登录，RESET_PASSWORD 用于设置/重置密码",
+        "operationId": "sendPhoneCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneCodeSendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePhoneCodeData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buyer/auth/password/reset": {
+      "post": {
+        "tags": [
+          "买家认证"
+        ],
+        "summary": "手机验证码设置/重置密码；成功后全部买家会话失效",
+        "operationId": "resetPasswordByPhone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordByPhoneRequest"
               }
             }
           },
@@ -2520,27 +2649,6 @@
           }
         }
       },
-      "ApiResponseOrderAddressData": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/OrderAddressData"
-          },
-          "errors": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FieldErrorData"
-            }
-          }
-        }
-      },
       "FieldErrorData": {
         "type": "object",
         "properties": {
@@ -2572,26 +2680,6 @@
               "COMPLETED",
               "CANCELED"
             ]
-          },
-          "update_at": {
-            "type": "string"
-          }
-        }
-      },
-      "OrderAddressData": {
-        "type": "object",
-        "properties": {
-          "order_id": {
-            "type": "string"
-          },
-          "receiver_name": {
-            "type": "string"
-          },
-          "receiver_phone": {
-            "type": "string"
-          },
-          "receiver_address": {
-            "type": "string"
           },
           "update_at": {
             "type": "string"
@@ -2890,6 +2978,59 @@
             "items": {
               "$ref": "#/components/schemas/FieldErrorData"
             }
+          }
+        }
+      },
+      "UpdateOrderAddressRequest": {
+        "type": "object",
+        "properties": {
+          "address_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "address_id"
+        ]
+      },
+      "ApiResponseOrderAddressData": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OrderAddressData"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldErrorData"
+            }
+          }
+        }
+      },
+      "OrderAddressData": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "receiver_name": {
+            "type": "string"
+          },
+          "receiver_phone": {
+            "type": "string"
+          },
+          "receiver_address": {
+            "type": "string"
+          },
+          "update_at": {
+            "type": "string"
           }
         }
       },
@@ -3540,6 +3681,60 @@
           "username"
         ]
       },
+      "PhoneLoginRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "code",
+          "phone"
+        ]
+      },
+      "ApiResponsePhoneLoginData": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PhoneLoginData"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldErrorData"
+            }
+          }
+        }
+      },
+      "PhoneLoginData": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expire_at": {
+            "type": "string"
+          },
+          "new_account": {
+            "type": "boolean"
+          }
+        }
+      },
       "BuyerRegisterRequest": {
         "type": "object",
         "properties": {
@@ -3561,6 +3756,82 @@
           "password",
           "phone",
           "username"
+        ]
+      },
+      "PhoneCodeSendRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "phone",
+          "purpose"
+        ]
+      },
+      "ApiResponsePhoneCodeData": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PhoneCodeData"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldErrorData"
+            }
+          }
+        }
+      },
+      "PhoneCodeData": {
+        "type": "object",
+        "properties": {
+          "expire_at": {
+            "type": "string"
+          },
+          "resend_after": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResetPasswordByPhoneRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 0
+          },
+          "new_password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "code",
+          "new_password",
+          "phone"
         ]
       },
       "AftersaleApplyRequest": {
@@ -4473,18 +4744,6 @@
             }
           }
         }
-      },
-      "UpdateOrderAddressRequest": {
-        "type": "object",
-        "properties": {
-          "address_id": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "address_id"
-        ]
       }
     },
     "securitySchemes": {
