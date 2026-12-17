@@ -1,6 +1,6 @@
 {
   "name": "simple-shop-agent",
-  "version": "0.1.0",
+  "version": "2.1.0",
   "private": true,
   "description": "simple-shop v2.1.0 merchant agent: NestJS + Pi SDK + DeepSeek",
   "type": "module",

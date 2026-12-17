@@ -98,7 +98,7 @@ curl -i http://<EIP>/goods
 - 部署面新增 `agent` 容器：NestJS + Pi SDK + DeepSeek，**没有宿主端口**，只通过 `shop-net` 接 backend。公开入口仍是 `POST /api/agent/chat`，先由 Spring 完成 AGENT 鉴权、`API-Version`、`Idempotency-Key` 与协议错误；Node 只接收内网 `POST /internal/chat`。工具路径 `/api/internal/agent-tools/**` 由独立 `X-Agent-Internal-Token` 保护，nginx 对 `/api/internal/` 直接 404。
 - 两份编排都已声明所需的 `DEEPSEEK_API_KEY`、`AGENT_INTERNAL_TOKEN` 与 `AGENT_IMAGE`（云端）。`DEEPSEEK_API_KEY` **只给 agent**，不是平台 `AGENT_API_KEY`；`AGENT_INTERNAL_TOKEN` 必须在 backend 和 agent 两侧完全相同。空值会让 compose 配置直接失败，不要用占位值上线。
 - `deploy/frontend` 的 nginx 配置也改了（拒绝 `/api/internal/`），所以本次要**重建/更新 backend、agent、frontend 三个镜像**，不能只换 backend。三镜像必须同一版本 tag。
-- 容器初始限制 `mem_limit: 320m`、`NODE_OPTIONS=--max-old-space-size=192`、进程内并发默认 4、总请求默认 8000ms、工具默认 2000ms；这些是待验证的初始闸门，不是实测保证。**Windows 上 Docker 显示的内存可能约是 Linux 部署机的 2 倍，只能当悲观估计；必须在目标 Linux 部署机实测** `docker stats --no-stream agent`、一次规格问答的峰值 RSS 与延迟后再判断是否合适。不达标先降并发/上下文或减依赖，不要直接忽略。
+- 容器初始限制 `mem_limit: 320m`、`NODE_OPTIONS=--max-old-space-size=192`、进程内并发默认 4、总请求默认 8000ms、工具默认 2000ms。**2026-12-17 目标部署机实测内存占用 108.1MiB、智能体工具调用正常**，低于 320m 上限与 150MiB 初始稳态目标；该记录未注明空载/峰值采样时点，后续提高并发时需复测。**Windows 上 Docker 显示的内存可能约是 Linux 部署机的 2 倍，只能当悲观估计**，不能作为发布验收依据。
 - v2.1.0 **不持久化聊天会话**（每次请求由平台 `context.history` 重建，不写 Pi session 文件）。后续若确实需要会话/问答留痕，优先复用现有 MySQL：由 Spring 拥有并代查，或用独立库；不要为此默认增加 Redis/向量库，也不要让 Node 直连 `simple_shop` 业务库。
 - 模型/预算可选覆盖：`AGENT_LLM_MODEL`（默认 `deepseek-flash`）、`AGENT_CHAT_TIMEOUT_MS`、`AGENT_TOOL_TIMEOUT_MS`、`AGENT_MAX_CONCURRENT_CHATS`。相关完整说明见[商家智能体 README](../simple-shop-agent/README.md)与[实现说明](../simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)。
 

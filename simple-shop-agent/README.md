@@ -58,7 +58,7 @@ pnpm --filter simple-shop-agent start
 
 ## 容器与内存
 
-Compose 的 `agent` 只有内网，没有 `ports`；`mem_limit: 320m` + `NODE_OPTIONS=--max-old-space-size=192` 是**初始闸门**，不是已测结论。Windows Docker 的内存统计可能约为 Linux 部署机的 2 倍，只适合做悲观冒烟；必须在目标部署机用真实镜像量 RSS/峰值。
+Compose 的 `agent` 只有内网，没有 `ports`；`mem_limit: 320m` + `NODE_OPTIONS=--max-old-space-size=192` 是初始闸门。**2026-12-17 目标部署机实测内存占用 108.1MiB，智能体能正常调用工具**；记录未注明采样时点/峰值，后续提高并发时应复测。Windows Docker 的内存统计可能约为 Linux 部署机的 2 倍，只适合做悲观冒烟，不能作为发布验收依据。
 
 ```bash
 # 仓库根执行；常规发布由 deploy/ 或 deploy-cloud/ 的 compose 构建/拉取

@@ -66,7 +66,7 @@
 - **前端测试（单元 / E2E）一律不直连数据库**：造数走接口、断言看接口返回与页面。`simple-shop-test-e2e/scripts/db.js` 只用于重建 E2E 库与手工联调夹具，不被任何测试脚本引用。
 - **前端**：仓库根跑 `pnpm run build`（两端）；涉及逻辑再跑 `pnpm run test:unit`。**包管理器统一 pnpm**（版本见根 `package.json` 的 `packageManager`），不要再用 `npm ci`，也不要提交 `package-lock.json`。
 - **契约包**：改 `packages/api-contract` 的端点、码表或 schema 后跑 `pnpm run test:contract`；它不依赖后端。
-- **商家智能体**：`pnpm --filter simple-shop-agent typecheck && pnpm --filter simple-shop-agent test && pnpm --filter simple-shop-agent build`。单测不调用真实模型/不持有 API key；真实 DeepSeek 只在部署联调时用当前环境密钥验证。内存必须量目标 Linux 部署机，Windows Docker 的数字只当悲观估计；初始 320MiB 闸门未经验证不可写成已达标。
+- **商家智能体**：`pnpm --filter simple-shop-agent typecheck && pnpm --filter simple-shop-agent test && pnpm --filter simple-shop-agent build`。单测不调用真实模型/不持有 API key；真实 DeepSeek 只在部署联调时用当前环境密钥验证。内存以目标部署机实测为准（v2.1.0 已记录 108.1MiB 与工具调用通过），Windows Docker 的数字只当悲观估计；增加并发或能力后应复测，不能把一次实测外推成长期保证。
 - **E2E**：`workers: 1` 串行、默认系统 Edge；跑测试前用 `pnpm --filter simple-shop-test-e2e typecheck` 过类型（Playwright 只转译不查类型）；准备步骤、批次与用例清单见 `simple-shop-test-e2e/README.md`。
 - 历史用例在 `archive/`，**不要移回 `tests/`**（会被 Playwright 误跑）；归档里的选择器与接口都已失效，只作追溯。
 - 不要声称「测试通过」而没有实际执行；环境不具备时，说明哪些没跑、原因是什么。
