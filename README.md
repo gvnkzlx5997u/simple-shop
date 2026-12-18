@@ -4,11 +4,13 @@
 
 ## 当前版本
 
-**v2.1.0 商家智能体「规格细节」发布候选：** 在 v2.0.3（阶段五第一部分最终验收版）的 feed / Cart / Checkout 与 Web 配套之上，新增 Spring 网关 `POST /api/agent/chat`、Node/NestJS + Pi SDK + DeepSeek 服务与实时只读规格工具；不做向量 RAG。后端全量验证（77 个测试类 / 476 项）与 agent 单测（12 项）通过，本地真实 DeepSeek 链路已跑通；**目标部署机实测内存 108.1MiB，智能体能正常调用工具**；教师平台侧接入留到后续进行。**不能把 Windows Docker 的内存数字当作部署机结论**。
+**v2.1.1 商家智能体「售后」：** 在 v2.1.0「规格细节」之上新增三个只读工具（`get_order_info`、`get_aftersale_info`、`get_store_policy`）与两个内网只读接口（`/api/internal/agent-tools/orders/{orderNo}` 与 `.../aftersale`）：只按顾客给出的订单号查、只查 `source = AGENT` 的订单（Web 订单与不存在同样 404）、字段白名单不含收货人信息与买家标识；政策来自 `simple-shop-agent/src/store-policy.ts`（售后/物流/发票/订单四主题）。不加表、不加迁移、不动 `openapi.json` / `api-contract`、无写工具。后端 **479 条**（78 类）、agent **17 条**测试通过；真模型问答与部署机内存需复测、教师平台接入对售后的实际转接待确认。
+
+**v2.1.0 商家智能体「规格细节」已合入 `main`（PR #52，tag `v2.1.0`）：** 在 v2.0.3（阶段五第一部分最终验收版）的 feed / Cart / Checkout 与 Web 配套之上，新增 Spring 网关 `POST /api/agent/chat`、Node/NestJS + Pi SDK + DeepSeek 服务与实时只读规格工具；不做向量 RAG。后端全量验证（77 个测试类 / 476 项）与 agent 单测（12 项）通过，本地真实 DeepSeek 链路已跑通；**目标部署机实测内存 108.1MiB，智能体能正常调用工具**；教师平台侧接入留到后续进行。**不能把 Windows Docker 的内存数字当作部署机结论**。
 
 **v2.0.3 是阶段五第一部分最终验收版**：在 v1.8.0（商品 SPU + SKU 两级）之上完成智能体接入（feed / Cart / Checkout）与《补充澄清》Web 配套，并补齐手机号唯一、验证码登录/改密。后端 **467 条**测试、Web 单测（买家 176 / 卖家 206）、契约 **14 条**、E2E **16 spec / 158 条**均通过。
 
-- 商家智能体（`POST /api/agent/chat`，v2.1.0）已落地「规格细节」：Spring 网关校验协议与转发，Node/NestJS 服务用 Pi SDK 调 DeepSeek，通过只读工具读商城实时规格/价格/库存；技术方案、部署验收记录见[v2.1.X 实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)。目标部署机实测内存 **108.1MiB**，工具调用正常；教师平台接入待后续进行；定制品、售后答疑留待后续迭代。上一验收版为 `v2.0.3`（更早可回滚 `v1.8.0` / `v1.7.5`）。
+- 商家智能体（`POST /api/agent/chat`）：v2.1.0 落地「规格细节」（只读规格/价格/库存工具），部署机实测内存 **108.1MiB**、工具调用正常、平台接入测试通过；v2.1.1 新增「售后」（订单/物流/售后记录/退款只读查询 + 四主题店铺政策，只认订单号且仅 `source = AGENT` 订单）与对应内网只读接口；技术方案与验收记录见[v2.1.X 实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)。定制留待后续迭代；上一验收版为 `v2.0.3`（更早可回滚 `v1.8.0` / `v1.7.5`）。
 - v2.0.3 主要变化：手机号唯一（V10）、随机初始密码、手机验证码登录（未注册自动建号）、手机验证码设置/重置密码、原密码改密（改密后全部会话失效）；验证码随机 6 位、默认 10 分钟有效，只打印到后端终端日志供人工发送（`PHONE_CODE_FIXED_CODE` 仅供自动化测试）。
 - **V10 迁移注意**：旧库存在重复手机号时会因唯一键冲突失败，需先清理/合并或重建库；重建后共 25 张表。其余升级口径见后端 README「数据库」。
 
@@ -18,7 +20,8 @@
 
 | 阶段 | 范围 | 状态 |
 | --- | --- | --- |
-| 阶段五第二部分（v2.1.0） | 商家智能体 `POST /api/agent/chat`，先做「规格细节」；Node/NestJS + Pi SDK + DeepSeek，实时只读工具，不做 RAG | 🚀 发布候选：部署机内存 108.1MiB、工具调用通过；教师平台接入后续（[实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)） |
+| 阶段五第二部分（v2.1.1） | 商家智能体售后答疑：订单/物流/售后记录/退款只读查询（只按订单号、仅 `source=AGENT`）+ 店铺成文政策 | 🚧 已实现并本地自测（2026-12-18）：后端 479 条、agent 17 条；真模型与部署机复测待跟进（[实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md) §11） |
+| 阶段五第二部分（v2.1.0） | 商家智能体 `POST /api/agent/chat`，先做「规格细节」；Node/NestJS + Pi SDK + DeepSeek，实时只读工具，不做 RAG | ✅ PR #52 已合入 `main`（tag `v2.1.0`）：部署机内存 108.1MiB、工具调用通过、平台接入测试通过（[实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)） |
 | 阶段五第一部分（v2.0.0–v2.0.3） | 商品 feed、智能体 Cart、Checkout（`/api/agent/**`，ACP 兼容）+《补充澄清》Web 配套（手机号唯一、验证码登录/改密） | ✅ v2.0.3 最终验收版：后端 467 条、E2E 16 spec / 158 条 |
 | 阶段五前置 + v1.8.0（v1.7.0–v1.8.0） | 会话落库、默认拒绝与接入密钥、契约共享、协议外壳、交易底座；商品 SPU + SKU 两级（V8） | ✅ v1.7.5 收口（后端 393 / E2E 142）；v1.8.0 发布（后端 398 / E2E 155） |
 | 阶段四（v1.6.1-alipay） | 支付、配送、售后升级 | ✅ 已交付 |
@@ -45,7 +48,7 @@
 | 目录 | 职责 | 说明 |
 | --- | --- | --- |
 | `simple-shop-backend/` | Spring Boot 后端，REST + 媒体文件 | 见 [README](simple-shop-backend/README.md) |
-| `simple-shop-agent/` | v2.1.0 商家智能体 Node/NestJS 微服务（Pi SDK + DeepSeek，仅内网） | 见 [README](simple-shop-agent/README.md) |
+| `simple-shop-agent/` | v2.1.1 商家智能体 Node/NestJS 微服务（规格细节 + 售后；Pi SDK + DeepSeek，仅内网） | 见 [README](simple-shop-agent/README.md) |
 | `simple-shop-buyer-frontend/` | 买家端 SPA | 见 [README](simple-shop-buyer-frontend/README.md) |
 | `simple-shop-seller-frontend/` | 卖家端 SPA | 见 [README](simple-shop-seller-frontend/README.md) |
 | `simple-shop-test-e2e/` | Playwright 端到端测试 | 见 [README](simple-shop-test-e2e/README.md) |

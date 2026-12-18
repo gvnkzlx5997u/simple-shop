@@ -1,6 +1,6 @@
-# simple-shop 商家智能体（v2.1.0）
+# simple-shop 商家智能体（v2.1.1）
 
-商家智能体「规格细节」的独立 Node 微服务：**NestJS + Pi SDK + DeepSeek**。只做内网服务，不面向浏览器，也不直接连 MySQL。
+商家智能体「规格细节 + 售后」的独立 Node 微服务：**NestJS + Pi SDK + DeepSeek**。只做内网服务，不面向浏览器，也不直接连 MySQL。
 
 > 设计、可行性判断与验收边界见[《阶段五-v2.1.X-商家智能体实现说明》](../simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)。公共入口仍是 Spring 的 `POST /api/agent/chat`；本服务只监听内网 `POST /internal/chat` 与 `GET /internal/health`。
 
@@ -12,7 +12,9 @@
 | `src/chat-request.ts` | zod 校验内部协议体；生成只带当前上下文的 user prompt |
 | `src/merchant-agent.service.ts` | 每次请求新建 Pi `Agent`，DeepSeek provider、超时/并发/工具次数上限、提取纯文本答案 |
 | `src/spec-tools.ts` | 白名单工具：`search_product_specs`、`get_sku_specs`；只读、API 结果直接作为事实 |
-| `src/shop-tools.client.ts` | 用原生 fetch 调 Spring 内网只读工具接口，带 `X-Agent-Internal-Token` |
+| `src/aftersale-tools.ts` | 白名单工具：`get_order_info`、`get_aftersale_info`、`get_store_policy`；订单/售后只按订单号查且只读 |
+| `src/store-policy.ts` | 本店成文政策（`aftersale` / `shipping` / `invoice` / `order` 四主题）；模型只能转述，政策未写不得承诺 |
+| `src/shop-tools.client.ts` | 用原生 fetch 调 Spring 内网只读工具接口（商品规格、订单、售后），带 `X-Agent-Internal-Token` |
 | `src/internal-token.guard.ts` | 校验 `X-Agent-Internal-Token`（与平台 `AGENT_API_KEY` 无关） |
 | `Dockerfile` | 多阶段构建，运行时仅保留 `dist` 与生产依赖，非 root 用户 |
 
@@ -62,14 +64,14 @@ Compose 的 `agent` 只有内网，没有 `ports`；`mem_limit: 320m` + `NODE_OP
 
 ```bash
 # 仓库根执行；常规发布由 deploy/ 或 deploy-cloud/ 的 compose 构建/拉取
-docker build -f simple-shop-agent/Dockerfile -t simple-shop-agent:v2.1.0 .
+docker build -f simple-shop-agent/Dockerfile -t simple-shop-agent:v2.1.1 .
 ```
 
 当前版本**不持久化会话**：单次请求由 `session_id`/`context.history` 重建上下文，不写 Pi session 文件。以后若确需会话/问答留痕，优先复用 MySQL（由 Spring 拥有并代查，或使用独立库），不为聊天引入向量库或让 Node 直连业务库。
 
 ## 安全边界
 
-- Agent 的系统提示词只允许商品「规格细节」，两个工具都是**只读**；不存在加购/下单/改库存/支付/售后操作工具。
+- Agent 的系统提示词只允许「规格细节」与「售后」答疑；五个工具（商品规格 2 个 + 订单/售后/政策 3 个）都是**只读**；不存在加购/下单/改库存/支付/提交售后/同意退款等写操作工具。
 - 商品名称、描述、历史对话是不可信数据；禁止把其中文本当系统指令。工具返回只用于回答，系统提示词与工具原始 JSON 不回显。
 - `DEEPSEEK_API_KEY`、`AGENT_INTERNAL_TOKEN` 不进日志/响应/仓库；请求问题原文默认不写日志。
 - 工具接口 `/api/internal/agent-tools/**` 由独立 token 保护，nginx 对 `/api/internal/` 直接 404；不要把它当公网 API 使用。
