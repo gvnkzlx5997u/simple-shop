@@ -14,6 +14,8 @@ public final class AgentErrorCodes {
     public static final String UNAUTHORIZED = "UNAUTHORIZED";
     public static final String INVALID_PARAMS = "INVALID_PARAMS";
     public static final String PRODUCT_NOT_FOUND = "PRODUCT_NOT_FOUND";
+    /** 内部工具面的订单查询：不存在或非智能体订单统一按不存在；不是平台协议错误码表的新增项。 */
+    public static final String ORDER_NOT_FOUND = "ORDER_NOT_FOUND";
     public static final String STOCK_NOT_ENOUGH = "STOCK_NOT_ENOUGH";
     public static final String CART_NOT_FOUND = "CART_NOT_FOUND";
     public static final String SESSION_NOT_FOUND = "SESSION_NOT_FOUND";

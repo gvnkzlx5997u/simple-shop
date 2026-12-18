@@ -2,6 +2,7 @@ package com.simpleshop.aftersale.repository;
 
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -45,6 +46,9 @@ public interface AftersaleRepository extends JpaRepository<Aftersale, String> {
             Pageable pageable);
 
     Optional<Aftersale> findByIdAndBuyerId(String id, String buyerId);
+
+    /** 智能体售后工具：按订单列全部售后单（一单可多条），按申请时间倒序并用 id 兜底。 */
+    List<Aftersale> findByOrderIdOrderByCreateAtDescIdDesc(String orderId);
 
     /** 完成并退款前先锁售后单，避免同一张单被两次提交同时推进。 */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
