@@ -323,6 +323,16 @@ watch(goodsId, () => {
         </dl>
       </div>
 
+      <div v-if="goods.customization_description" class="panel" data-testid="goods-customization">
+        <h2 class="mb-3 text-base">定制说明</h2>
+        <p class="m-0 whitespace-pre-line break-words text-sm">{{ goods.customization_description }}</p>
+      </div>
+
+      <div v-if="goods.aftersale_policy" class="panel" data-testid="goods-aftersale-policy">
+        <h2 class="mb-3 text-base">售后政策</h2>
+        <p class="m-0 whitespace-pre-line break-words text-sm">{{ goods.aftersale_policy }}</p>
+      </div>
+
       <div class="panel">
         <h2 class="mb-3 text-base">商品描述</h2>
         <DescriptionBlocks v-if="goods.description?.length" :blocks="goods.description" />

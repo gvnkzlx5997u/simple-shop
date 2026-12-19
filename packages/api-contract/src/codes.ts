@@ -1,5 +1,5 @@
 /**
- * 后端 ErrorCode 的全集（65 个，含 OK），与 Java 枚举逐字对应。
+ * 后端 ErrorCode 的全集（66 个，含 OK），与 Java 枚举逐字对应。
  * 码位只增不改，停用码位不复用；前端各自的文案表仍留在各端。
  */
 export const ApiCode = {
@@ -43,6 +43,7 @@ export const ApiCode = {
   GOODS_ATTRIBUTES_INVALID: 20028,
   GOODS_SKUS_INVALID: 20029,
   GOODS_SKU_NOT_FOUND: 20030,
+  GOODS_CUSTOM_TEXT_INVALID: 20031,
 
   // 5xxxx 通用
   INTERNAL_ERROR: 50000,
@@ -122,6 +123,7 @@ export const ERROR_HTTP_STATUS: Record<ApiCodeValue, number> = {
   [ApiCode.GOODS_ATTRIBUTES_INVALID]: 200,
   [ApiCode.GOODS_SKUS_INVALID]: 200,
   [ApiCode.GOODS_SKU_NOT_FOUND]: 404,
+  [ApiCode.GOODS_CUSTOM_TEXT_INVALID]: 200,
   [ApiCode.INTERNAL_ERROR]: 500,
   [ApiCode.TOO_MANY_REQUESTS]: 200,
   [ApiCode.PARAM_INVALID]: 400,

@@ -222,6 +222,24 @@ export const MAX_SKUS_PER_GOODS = 20
  * 前端先拦一遍：这些值超限时后端只回一个 20029/50002，不说是哪一行哪个字段，
  * 卖家对着「操作失败」找不出要改哪里。
  */
+/** 定制描述与售后政策各自的上限（与后端 GoodsRules.MAX_CUSTOM_TEXT_LENGTH 一致）。 */
+export const CUSTOM_TEXT_MAX_CHARS = LIMITS.goodsCustomTextMax
+
+/**
+ * 定制描述 / 售后政策：可选（留空返回 null）；≤500 码点、不含 < >。违规 20031。
+ * 多行文案允许换行，所以不用 singleLineProblem。
+ */
+export function validateCustomText(raw: string | null | undefined): Validated<string | null> {
+  const value = trimToNull(raw)
+  if (value === null) {
+    return ok(null)
+  }
+  if (countChars(value) > CUSTOM_TEXT_MAX_CHARS || hasAngleBracket(value)) {
+    return fail(ApiCode.GOODS_CUSTOM_TEXT_INVALID)
+  }
+  return ok(value)
+}
+
 export const MAX_SPECS_PER_SKU = 5
 export const SPEC_KEY_MAX_CHARS = 20
 export const SPEC_VALUE_MAX_CHARS = 30

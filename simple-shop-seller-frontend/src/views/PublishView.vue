@@ -20,11 +20,13 @@ import { useToast } from '../composables/useToast'
 import {
   ATTRIBUTE_KEY_MAX_CHARS,
   ATTRIBUTE_VALUE_MAX_CHARS,
+  CUSTOM_TEXT_MAX_CHARS,
   DESCRIPTION_TOTAL_MAX_CHARS,
   GOODS_NAME_MAX_CHARS,
   MAX_ATTRIBUTES,
   MAX_SKUS_PER_GOODS,
   validateAttributes,
+  validateCustomText,
   validatePublishForm,
   validateSkuRows,
 } from '../validation/goods'
@@ -44,6 +46,11 @@ const editorLines = ref<DescriptionEditorLine[]>([createTextLine()])
 const skuRows = ref<SkuDraftRow[]>([emptyRow()])
 /** 款级属性（材质、保温时长……）：描述这款的共性，不分变体。 */
 const attributeRows = ref<{ key: string; value: string }[]>([])
+/** 定制描述与售后政策：卖家自配的口径文本，可空，各自最多 500 字。 */
+const customizationDescription = ref('')
+const aftersalePolicy = ref('')
+/** 规格与变体的编辑放在弹窗里，不占发布页主表单。 */
+const skuModalOpen = ref(false)
 
 const errors = ref<{ name?: string; category?: string }>({})
 /** 变体行的校验错误，单独放一份，避免和款级字段互相覆盖。 */
@@ -72,7 +79,9 @@ const isDirty = computed(
     skuRows.value.some(
       (row) => row.specs.length > 0 || row.price.trim() !== '' || row.sku_code.trim() !== '',
     ) ||
-    attributeRows.value.some((row) => row.key.trim() !== '' || row.value.trim() !== ''),
+    attributeRows.value.some((row) => row.key.trim() !== '' || row.value.trim() !== '') ||
+    customizationDescription.value.trim() !== '' ||
+    aftersalePolicy.value.trim() !== '',
 )
 
 onBeforeRouteLeave((to) => {
@@ -107,6 +116,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
 const nameCharCount = computed(() => countChars(name.value.trim()))
 const nameOverLimit = computed(() => nameCharCount.value > GOODS_NAME_MAX_CHARS)
+const customCharCount = computed(() => countChars(customizationDescription.value.trim()))
+const customOverLimit = computed(() => customCharCount.value > CUSTOM_TEXT_MAX_CHARS)
+const policyCharCount = computed(() => countChars(aftersalePolicy.value.trim()))
+const policyOverLimit = computed(() => policyCharCount.value > CUSTOM_TEXT_MAX_CHARS)
 
 const progressText = computed(() => {
   if (phase.value === 'uploading') {
@@ -177,6 +190,13 @@ function onSubmit(): void {
     return
   }
 
+  const customResult = validateCustomText(customizationDescription.value)
+  const policyResult = validateCustomText(aftersalePolicy.value)
+  if (!customResult.ok || !policyResult.ok) {
+    toast.error(M10.customTextInvalid)
+    return
+  }
+
   // 描述与图片的快速预检(结构性的最终校验在上传回填 URL 后进行)。
   // 后端要求至少有一个文本块，先在前端拦住，别让卖家点了确认才被打回。
   if (countDescriptionText(editorLines.value) === 0) {
@@ -201,6 +221,8 @@ function onSubmit(): void {
     category_id: result.values.categoryId,
     skus: skuResult.values,
     ...(attrResult.values.length > 0 ? { attributes: attrResult.values } : {}),
+    ...(customResult.value !== null ? { customization_description: customResult.value } : {}),
+    ...(policyResult.value !== null ? { aftersale_policy: policyResult.value } : {}),
   }
   confirmOpen.value = true
 }
@@ -273,7 +295,23 @@ async function doPublish(): Promise<void> {
 
       <fieldset class="fieldset">
         <legend class="fieldset-legend text-xs">规格与变体</legend>
-        <SkuMatrixEditor v-model="skuRows" :disabled="submitting" :max-skus="MAX_SKUS_PER_GOODS" />
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-sm" data-testid="sku-summary">
+            已配置 {{ skuRows.length }} 个变体
+          </span>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline"
+            :disabled="submitting"
+            data-testid="sku-open-modal"
+            @click="skuModalOpen = true"
+          >
+            编辑规格与变体
+          </button>
+        </div>
+        <p class="mt-1 text-xs text-base-content/60">
+          在弹窗里定义规格维度并逐行填价格与初始库存。
+        </p>
         <p v-if="skuError" class="mt-1 text-xs text-error" data-testid="publish-sku-error">
           {{ skuError }}
         </p>
@@ -332,6 +370,48 @@ async function doPublish(): Promise<void> {
         <p v-if="attrError" class="mt-1 text-xs text-error" data-testid="attr-error">{{ attrError }}</p>
       </fieldset>
 
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend text-xs">定制描述（可选）</legend>
+        <textarea
+          v-model="customizationDescription"
+          class="textarea w-full"
+          rows="3"
+          :disabled="submitting"
+          placeholder="如：支持杯身刻字，最多 8 个字，需回 Web 端下单定制"
+          data-testid="goods-customization-description"
+        ></textarea>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span class="text-xs text-base-content/60">回答“能不能刻字／定制”时的口径，不填则不能编造。</span>
+          <span
+            class="ml-auto text-xs tabular-nums"
+            :class="customOverLimit ? 'font-semibold text-error' : 'text-base-content/60'"
+          >
+            {{ customCharCount }}/{{ CUSTOM_TEXT_MAX_CHARS }}
+          </span>
+        </div>
+      </fieldset>
+
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend text-xs">售后政策（可选）</legend>
+        <textarea
+          v-model="aftersalePolicy"
+          class="textarea w-full"
+          rows="3"
+          :disabled="submitting"
+          placeholder="如：7 天内可申请退换，退换运费线下协商"
+          data-testid="goods-aftersale-policy"
+        ></textarea>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span class="text-xs text-base-content/60">回答保修／退换／售后政策时的口径，不填则不能编造。</span>
+          <span
+            class="ml-auto text-xs tabular-nums"
+            :class="policyOverLimit ? 'font-semibold text-error' : 'text-base-content/60'"
+          >
+            {{ policyCharCount }}/{{ CUSTOM_TEXT_MAX_CHARS }}
+          </span>
+        </div>
+      </fieldset>
+
       <ImageFilePicker
         v-model="mainImages"
         label="主图"
@@ -368,6 +448,38 @@ async function doPublish(): Promise<void> {
         <p class="m-0 text-xs text-base-content/60">{{ progressText }}</p>
       </div>
     </form>
+
+    <Teleport to="body">
+      <div
+        v-if="skuModalOpen"
+        class="modal modal-open"
+        role="dialog"
+        aria-modal="true"
+        data-testid="sku-modal"
+      >
+        <!-- 不点遮罩关闭：规格矩阵填到一半误触外侧会丢输入，只认「完成」 -->
+        <div class="modal-box max-w-[900px]">
+          <h3 class="text-base font-semibold">规格与变体</h3>
+          <p class="mt-1 text-xs text-base-content/60">
+            左边定义规格维度与值，右边按组合逐行填价格、初始库存与商家编码。
+          </p>
+          <div class="mt-4 max-h-[65vh] overflow-y-auto pr-1">
+            <SkuMatrixEditor v-model="skuRows" :disabled="submitting" :max-skus="MAX_SKUS_PER_GOODS" />
+          </div>
+          <div class="modal-action">
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              :disabled="submitting"
+              data-testid="sku-modal-confirm"
+              @click="skuModalOpen = false"
+            >
+              完成
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
 
     <ConfirmDialog
       :open="confirmOpen"

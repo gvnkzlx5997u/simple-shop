@@ -632,6 +632,164 @@ class SellerGoodsApiTest extends ApiTestBase {
         assertThat(stockItems.findById(goods.getId()).orElseThrow().getAvailable()).isZero();
     }
 
+    @Test
+    @DisplayName("发布可填定制描述与售后政策；卖家与公开详情原样返回，空白存 null")
+    void publishesCustomTexts() throws Exception {
+        String token = loginSeller(SELLER_PASSWORD);
+        CategoryL2 category = createCategory();
+        Map<String, Object> body = multiSkuBody(unique("定制款-"), category.getId());
+        body.put("customization_description", " 支持杯身刻字，最多 8 个字；需回 Web 端下单。 ");
+        body.put("aftersale_policy", "7 天内可申请退换，运费线下协商。");
+        MvcResult published = publish(token, body);
+        assertApiCode(published, 0);
+        JsonNode data = data(published);
+        String spuId = data.path("id").asText();
+        assertThat(data.path("customization_description").asText())
+                .isEqualTo("支持杯身刻字，最多 8 个字；需回 Web 端下单。");
+        assertThat(data.path("aftersale_policy").asText())
+                .isEqualTo("7 天内可申请退换，运费线下协商。");
+
+        MvcResult publicDetail = mockMvc.perform(get("/api/public/goods/{id}", spuId)).andReturn();
+        assertApiCode(publicDetail, 0);
+        assertThat(data(publicDetail).path("customization_description").asText())
+                .isEqualTo("支持杯身刻字，最多 8 个字；需回 Web 端下单。");
+        assertThat(data(publicDetail).path("aftersale_policy").asText())
+                .isEqualTo("7 天内可申请退换，运费线下协商。");
+
+        Map<String, Object> blank = withoutSkuCodes(multiSkuBody(unique("未填说明-"), category.getId()));
+        blank.put("customization_description", "   ");
+        blank.put("aftersale_policy", "");
+        MvcResult blankPublished = publish(token, blank);
+        assertApiCode(blankPublished, 0);
+        assertThat(data(blankPublished).path("customization_description").isNull()).isTrue();
+        assertThat(data(blankPublished).path("aftersale_policy").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("定制描述与售后政策校验：500 码点可过，超长或含尖括号回 20031")
+    void validatesCustomTexts() throws Exception {
+        String token = loginSeller(SELLER_PASSWORD);
+        CategoryL2 category = createCategory();
+
+        Map<String, Object> max = withoutSkuCodes(multiSkuBody(unique("满额说明-"), category.getId()));
+        max.put("customization_description", "定".repeat(500));
+        max.put("aftersale_policy", "售".repeat(500));
+        assertApiCode(publish(token, max), 0);
+
+        Map<String, Object> tooLong = withoutSkuCodes(multiSkuBody(unique("超长说明-"), category.getId()));
+        tooLong.put("customization_description", "定".repeat(501));
+        assertApiCode(publish(token, tooLong), 20031);
+
+        Map<String, Object> policyTooLong = withoutSkuCodes(multiSkuBody(unique("超长政策-"), category.getId()));
+        policyTooLong.put("aftersale_policy", "售".repeat(501));
+        assertApiCode(publish(token, policyTooLong), 20031);
+
+        Map<String, Object> angle = withoutSkuCodes(multiSkuBody(unique("尖括号说明-"), category.getId()));
+        angle.put("aftersale_policy", "支持<b>换货</b>");
+        assertApiCode(publish(token, angle), 20031);
+    }
+
+    @Test
+    @DisplayName("发布后编辑：改名、类别、描述、属性与两项说明；SKU 价格库存不变、检索同步")
+    void editsGoodsBasics() throws Exception {
+        String token = loginSeller(SELLER_PASSWORD);
+        CategoryL2 first = createCategory();
+        CategoryL2 second = createCategory();
+        String oldWord = unique("旧描");
+        String newWord = unique("新描");
+        Map<String, Object> body = multiSkuBody(unique("待编辑-"), first.getId());
+        body.put("description", List.of(Map.of("type", "TEXT", "text", "含 " + oldWord + " 的旧描述")));
+        JsonNode published = data(publish(token, body));
+        String spuId = published.path("id").asText();
+        String sku0 = published.path("skus").get(0).path("id").asText();
+
+        String newName = unique("已编辑-");
+        Map<String, Object> edit = validEditBody(newName, second.getId());
+        edit.put("description", List.of(
+                Map.of("type", "TEXT", "text", "含 " + newWord + " 的新描述"),
+                Map.of("type", "TEXT", "text", "售后：7 天无理由。")));
+        edit.put("attributes", List.of(Map.of("key", "杯型", "value", "直身")));
+        edit.put("customization_description", "可刻名字，最多 8 字。");
+        edit.put("aftersale_policy", "7 天可退换。");
+
+        MvcResult edited = edit(token, spuId, edit);
+        assertApiCode(edited, 0);
+        JsonNode data = data(edited);
+        assertThat(data.path("name").asText()).isEqualTo(newName);
+        assertThat(data.path("category").path("l2_id").asText()).isEqualTo(second.getId());
+        assertThat(data.path("description_text").asText()).contains(newWord).contains("7 天无理由");
+        assertThat(data.path("description").size()).isEqualTo(2);
+        assertThat(data.path("attributes").path("杯型").asText()).isEqualTo("直身");
+        assertThat(data.path("customization_description").asText()).isEqualTo("可刻名字，最多 8 字。");
+        assertThat(data.path("aftersale_policy").asText()).isEqualTo("7 天可退换。");
+        assertThat(data.path("skus").size()).isEqualTo(2);
+        assertThat(data.path("skus").get(0).path("id").asText()).isEqualTo(sku0);
+        assertThat(data.path("skus").get(0).path("price").decimalValue())
+                .isEqualByComparingTo("89.00");
+        assertThat(data.path("skus").get(0).path("stock").asInt()).isEqualTo(3);
+        assertThat(data.path("price_min").decimalValue()).isEqualByComparingTo("89.00");
+
+        // 检索投影跟随编辑重建：新描述可命中、旧描述不再命中。
+        MvcResult hitNew = mockMvc.perform(get("/api/public/goods").param("keyword", newWord))
+                .andReturn();
+        assertApiCode(hitNew, 0);
+        assertThat(containsGoods(data(hitNew), spuId)).isTrue();
+        MvcResult hitOld = mockMvc.perform(get("/api/public/goods").param("keyword", oldWord))
+                .andReturn();
+        assertApiCode(hitOld, 0);
+        assertThat(containsGoods(data(hitOld), spuId)).isFalse();
+
+        // 卖家详情同样带出新值；公开详情同步。
+        MvcResult sellerDetail = mockMvc.perform(get("/api/seller/goods/{id}", spuId)
+                        .header("Authorization", bearer(token)))
+                .andReturn();
+        assertApiCode(sellerDetail, 0);
+        assertThat(data(sellerDetail).path("customization_description").asText())
+                .isEqualTo("可刻名字，最多 8 字。");
+    }
+
+    @Test
+    @DisplayName("编辑校验：未知商品 404、非二级类别 20002、描述无文本 20013、说明超限 20031")
+    void rejectsInvalidEdits() throws Exception {
+        String token = loginSeller(SELLER_PASSWORD);
+        CategoryL2 category = createCategory();
+        JsonNode published = data(publish(token, multiSkuBody(unique("编辑校验-"), category.getId())));
+        String spuId = published.path("id").asText();
+
+        assertApiStatusAndCode(edit(token, "SPU-not-exist", validEditBody(unique("改-"), category.getId())),
+                404, 20011);
+        assertApiCode(edit(token, spuId,
+                validEditBody(unique("改-"), category.getL1().getId())), 20002);
+
+        Map<String, Object> noText = validEditBody(unique("改-"), category.getId());
+        noText.put("description", List.of(Map.of("type", "TEXT", "text", "   ")));
+        assertApiCode(edit(token, spuId, noText), 20013);
+
+        Map<String, Object> over = validEditBody(unique("改-"), category.getId());
+        over.put("customization_description", "刻".repeat(501));
+        assertApiCode(edit(token, spuId, over), 20031);
+
+        assertApiStatusAndCode(edit(token, spuId, Map.of("name", "缺类别")), 400, 50002);
+    }
+
+    @Test
+    @DisplayName("手动下架的商品也能编辑款级字段")
+    void editsManualOffShelfGoods() throws Exception {
+        String token = loginSeller(SELLER_PASSWORD);
+        CategoryL2 category = createCategory();
+        JsonNode published = data(publish(token, multiSkuBody(unique("下架后编辑-"), category.getId())));
+        String spuId = published.path("id").asText();
+        assertApiCode(postWithoutBody("/api/seller/goods/" + spuId + "/off-shelf", token), 0);
+
+        String newName = unique("下架已编辑-");
+        MvcResult edited = edit(token, spuId, validEditBody(newName, category.getId()));
+        assertApiCode(edited, 0);
+        JsonNode data = data(edited);
+        assertThat(data.path("name").asText()).isEqualTo(newName);
+        assertThat(data.path("status").asText()).isEqualTo("OFF_SHELF");
+        assertThat(data.path("off_shelf_reason").asText()).isEqualTo("MANUAL");
+    }
+
     private JsonNode skuOf(JsonNode detail, String skuId) {
         for (JsonNode sku : detail.path("skus")) {
             if (skuId.equals(sku.path("id").asText())) {
@@ -709,6 +867,31 @@ class SellerGoodsApiTest extends ApiTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("category_id", categoryId))))
                 .andReturn();
+    }
+
+    private MvcResult edit(String token, String spuId, Map<String, Object> body) throws Exception {
+        return mockMvc.perform(put("/api/seller/goods/{id}", spuId)
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(body)))
+                .andReturn();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> withoutSkuCodes(Map<String, Object> body) {
+        for (Object raw : (List<?>) body.get("skus")) {
+            ((Map<String, Object>) raw).remove("sku_code");
+        }
+        return body;
+    }
+
+    private Map<String, Object> validEditBody(String name, String categoryId) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("category_id", categoryId);
+        body.put("description", List.of(Map.of("type", "TEXT", "text", "编辑后的商品描述")));
+        body.put("attributes", List.of());
+        return body;
     }
 
     private MvcResult postWithoutBody(String path, String token) throws Exception {

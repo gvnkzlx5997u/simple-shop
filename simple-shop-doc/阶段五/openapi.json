@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "simple-shop API",
-    "description": "v2.0.3 REST 接口：商品分款（SPU）与变体（SKU）两级，加购、下单、收藏与库存都以 SKU 为单位；\n买家与卖家令牌按角色隔离，不能互用。\n买家支持用户名+密码与手机号+验证码登录（手机号唯一），可用原密码改密，\n或用手机验证码设置/重置密码；成功后该账号全部会话失效。\n\n全局约定：\n- 统一响应体 {code, message, data}；业务拒绝返回 HTTP 200 + 业务码，\n  鉴权失败 401（code 10002）、参数错误 400（code 50002，附 errors 字段）、\n  资源不存在 404、服务端错误 500。\n- 分页参数 page（从 1 起）与 page_size（默认 10，上限 100）；\n  分页响应为 {items, page, page_size, total}。订单详情与列表只回订单头，\n  订单项按订单 ID 单独查询，避免一层返回里出现两层分页。\n- 需要登录的接口使用 Authorization: Bearer <token>；\n  /api/public/** 无需令牌。\n- 商品列表按款展示价格区间与库存合计；详情返回全部变体，\n  能否购买看每个变体的 purchasable，前端不自行推断。\n- 媒体文件经 /media/** 直接访问；上传走 POST /api/seller/media，\n  发布商品时回填返回的相对 URL。\n",
-    "version": "2.0.3"
+    "description": "v2.1.2 REST 接口：商品分款（SPU）与变体（SKU）两级，加购、下单、收藏与库存都以 SKU 为单位；\n买家与卖家令牌按角色隔离，不能互用。\n买家支持用户名+密码与手机号+验证码登录（手机号唯一），可用原密码改密，\n或用手机验证码设置/重置密码；成功后该账号全部会话失效。\n\n全局约定：\n- 统一响应体 {code, message, data}；业务拒绝返回 HTTP 200 + 业务码，\n  鉴权失败 401（code 10002）、参数错误 400（code 50002，附 errors 字段）、\n  资源不存在 404、服务端错误 500。\n- 分页参数 page（从 1 起）与 page_size（默认 10，上限 100）；\n  分页响应为 {items, page, page_size, total}。订单详情与列表只回订单头，\n  订单项按订单 ID 单独查询，避免一层返回里出现两层分页。\n- 需要登录的接口使用 Authorization: Bearer <token>；\n  /api/public/** 无需令牌。\n- 商品列表按款展示价格区间与库存合计；详情返回全部变体，\n  能否购买看每个变体的 purchasable，前端不自行推断。\n- 媒体文件经 /media/** 直接访问；上传走 POST /api/seller/media，\n  发布商品时回填返回的相对 URL。\n- 商品款（SPU）可配两项卖家说明文本：customization_description（定制描述）与 aftersale_policy（售后政策），可空；\n  发布与编辑均可填。发布后可用 PUT /api/seller/goods/{id} 编辑名称、类别、描述、属性与这两项说明（不含 SKU、价格、库存、图片）。\n",
+    "version": "2.1.2"
   },
   "servers": [
     {
@@ -2054,6 +2054,50 @@
             "bearerAuth": []
           }
         ]
+      },
+      "put": {
+        "tags": [
+          "卖家商品"
+        ],
+        "summary": "发布后编辑商品：名称、类别、描述、属性与定制描述/售后政策；SKU 与价格不变",
+        "operationId": "editGoods",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoodsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseGoodsDetailData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/seller/customers": {
@@ -2819,6 +2863,12 @@
               "type": "string"
             }
           },
+          "customization_description": {
+            "type": "string"
+          },
+          "aftersale_policy": {
+            "type": "string"
+          },
           "skus": {
             "type": "array",
             "items": {
@@ -3186,6 +3236,12 @@
             },
             "maxItems": 20,
             "minItems": 0
+          },
+          "customization_description": {
+            "type": "string"
+          },
+          "aftersale_policy": {
+            "type": "string"
           },
           "skus": {
             "type": "array",
@@ -4744,6 +4800,44 @@
             }
           }
         }
+      },
+      "GoodsUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category_id": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1
+          },
+          "description": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DescriptionBlockRequest"
+            }
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecItemRequest"
+            },
+            "maxItems": 20,
+            "minItems": 0
+          },
+          "customization_description": {
+            "type": "string"
+          },
+          "aftersale_policy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "category_id"
+        ]
       }
     },
     "securitySchemes": {

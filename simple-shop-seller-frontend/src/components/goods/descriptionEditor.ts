@@ -1,4 +1,4 @@
-import type { ContentBlockType, DescriptionBlockRequest } from '../../api/types'
+import type { ContentBlockType, DescriptionBlockData, DescriptionBlockRequest } from '../../api/types'
 import { countChars } from '../../validation/shared'
 import { M10 } from '../../constants/messages'
 
@@ -13,7 +13,11 @@ export type DescriptionEditorLine =
   | {
       kind: 'media'
       id: number
-      file: File
+      /** 新选的本地文件；编辑旧商品回填的已保存媒体没有本地文件。 */
+      file?: File
+      /** 已保存媒体的展示名与大小（没有 File 时用于列表展示）。 */
+      fileName?: string
+      fileSize?: number
       mediaType: Exclude<ContentBlockType, 'TEXT'>
       /** 上传成功后由发布编排回填缓存；重试只传没有 url 的行。 */
       url?: string
@@ -74,9 +78,37 @@ export function countDescriptionText(lines: DescriptionEditorLine[]): number {
   )
 }
 
-/** 尚无缓存 URL、发布时需要上传的媒体行（保持行序）。 */
-export function pendingMediaLines(lines: DescriptionEditorLine[]): MediaLine[] {
-  return lines.filter((line): line is MediaLine => line.kind === 'media' && !line.url)
+/** 尚无缓存 URL、发布/编辑时需要上传的本地媒体行（保持行序）；已保存的媒体行都带 url，不会被选中。 */
+export function pendingMediaLines(
+  lines: DescriptionEditorLine[],
+): (MediaLine & { file: File })[] {
+  return lines.filter(
+    (line): line is MediaLine & { file: File } =>
+      line.kind === 'media' && !line.url && line.file !== undefined,
+  )
+}
+
+/** 把已保存的描述块还原成编辑行（编辑旧商品时用）；空描述给一个空文本行。 */
+export function linesFromBlocks(blocks: DescriptionBlockData[]): DescriptionEditorLine[] {
+  const lines: DescriptionEditorLine[] = []
+  for (const block of blocks) {
+    if (block.type === 'TEXT') {
+      lines.push(createTextLine(block.text ?? ''))
+    } else {
+      const url = block.url ?? ''
+      lines.push({
+        kind: 'media',
+        id: nextLineId++,
+        mediaType: block.type,
+        fileName: url.split('/').pop() || '已保存媒体',
+        url,
+      })
+    }
+  }
+  if (lines.length === 0) {
+    lines.push(createTextLine())
+  }
+  return lines
 }
 
 /** 商品图片（主图／图集）的待上传项；url 为发布编排回填的缓存。 */

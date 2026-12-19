@@ -35,6 +35,7 @@ public class OperationLogService {
     public static final String UPDATE_STOCK = "UPDATE_STOCK";
     public static final String OFF_SHELF_GOODS = "OFF_SHELF_GOODS";
     public static final String UPDATE_GOODS_CATEGORY = "UPDATE_GOODS_CATEGORY";
+    public static final String UPDATE_GOODS = "UPDATE_GOODS";
 
     public static final String CREATE_CATEGORY = "CREATE_CATEGORY";
     public static final String RENAME_CATEGORY = "RENAME_CATEGORY";

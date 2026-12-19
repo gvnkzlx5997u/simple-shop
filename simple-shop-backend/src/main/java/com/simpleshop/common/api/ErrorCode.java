@@ -59,6 +59,8 @@ public enum ErrorCode {
     GOODS_ATTRIBUTES_INVALID(20028, "goods attributes are invalid", HttpStatus.OK),
     GOODS_SKUS_INVALID(20029, "goods variants are invalid", HttpStatus.OK),
     GOODS_SKU_NOT_FOUND(20030, "goods variant not found", HttpStatus.NOT_FOUND),
+    /** 定制描述 / 售后政策：超长、含控制字符或尖括号。 */
+    GOODS_CUSTOM_TEXT_INVALID(20031, "goods customization description or aftersale policy is invalid", HttpStatus.OK),
     VIDEO_INVALID(20025, "video is invalid or too large", HttpStatus.OK),
     MEDIA_INVALID(20026, "media is invalid or too large", HttpStatus.OK),
     MEDIA_TYPE_NOT_ALLOWED(20027, "media type is not allowed for this purpose", HttpStatus.OK),
