@@ -21,6 +21,7 @@ import com.simpleshop.goods.dto.GoodsCategoryRequest;
 import com.simpleshop.goods.dto.GoodsDetailData;
 import com.simpleshop.goods.dto.GoodsPublishRequest;
 import com.simpleshop.goods.dto.GoodsStockRequest;
+import com.simpleshop.goods.dto.GoodsUpdateRequest;
 import com.simpleshop.goods.dto.GoodsSummaryData;
 import com.simpleshop.goods.service.SellerGoodsQueryService;
 import com.simpleshop.goods.service.SellerGoodsService;
@@ -66,6 +67,13 @@ public class SellerGoodsController {
     @Operation(summary = "商品详情，包含全部状态")
     public ApiResponse<GoodsDetailData> detail(@PathVariable String id) {
         return ApiResponse.ok(queryService.detail(id));
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "发布后编辑商品：名称、类别、描述、属性与定制描述/售后政策；SKU 与价格不变")
+    public ApiResponse<GoodsDetailData> edit(
+            @PathVariable String id, @Valid @RequestBody GoodsUpdateRequest request) {
+        return ApiResponse.ok(goodsService.edit(id, request));
     }
 
     @PutMapping("/{id}/skus/{skuId}/stock")

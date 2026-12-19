@@ -65,7 +65,7 @@ docker compose up -d
 - 阶段五起多一个可选变量 `AGENT_API_KEY`（平台智能体的接入密钥，**整串包含 `sk_live_` 前缀**，后端不会自动补）：启动时幂等写入 `simpleshop_agent_api_key`，库里只留摘要。**不填也能正常启动**，只是智能体接口一律 401，商城不受影响。生成方式见 `.env.example`。
 - 阶段五再加两个变量：`PUBLIC_BASE_URL`（出站绝对 URL 前缀，云端填 `http://<EIP>`；留空则出站给相对路径，只适合本地）与 `AGENT_MERCHANT_NAME`（发现文档里的商城名称）。换了 EIP 记得同步改这里与平台登记页。
 - **v2.0.3 手机验证码**：不填新变量也能启动（默认随机 6 位、10 分钟有效、60 秒重发间隔、单码最多 5 次尝试）。验证码只打印到后端容器日志，部署后在宿主机执行 `docker compose logs -f backend` 查看并人工发送；接口响应不含明文。可选调优变量已透传：`PHONE_CODE_TTL`、`PHONE_CODE_RESEND_INTERVAL`、`PHONE_CODE_MAX_ATTEMPTS`、`RATE_LIMIT_PHONE_CODE_SEND`、`RATE_LIMIT_PHONE_CODE_VERIFY`。**生产不要设置 `PHONE_CODE_FIXED_CODE`**（仅自动化测试；两份 compose 都不声明它）。
-- **v2.1.0 商家智能体必填**：`DEEPSEEK_API_KEY`（只给 agent 容器）与 `AGENT_INTERNAL_TOKEN`（backend 与 agent 同值的随机服务间 token，不是平台 `AGENT_API_KEY`；可用 `openssl rand -hex 32`）。两项只写在部署机 `.env`，不要提交或写进示例。`AGENT_IMAGE` 是云端第三个镜像。模型/预算可用 `AGENT_LLM_MODEL`、`AGENT_CHAT_TIMEOUT_MS`、`AGENT_TOOL_TIMEOUT_MS`、`AGENT_MAX_CONCURRENT_CHATS` 覆盖。**v2.1.1 售后**不新增变量、端口或服务：新增的订单/售后内部接口在后端、工具在 agent，所以 `backend` 与 `agent` 两个镜像必须一起发同一 tag（`frontend` 无改动）；接口仍在 `/api/internal/agent-tools/**`。
+- **v2.1.0 商家智能体必填**：`DEEPSEEK_API_KEY`（只给 agent 容器）与 `AGENT_INTERNAL_TOKEN`（backend 与 agent 同值的随机服务间 token，不是平台 `AGENT_API_KEY`；可用 `openssl rand -hex 32`）。两项只写在部署机 `.env`，不要提交或写进示例。`AGENT_IMAGE` 是云端第三个镜像。模型/预算可用 `AGENT_LLM_MODEL`、`AGENT_CHAT_TIMEOUT_MS`、`AGENT_TOOL_TIMEOUT_MS`、`AGENT_MAX_CONCURRENT_CHATS` 覆盖。**v2.1.1 售后**不新增变量、端口或服务：新增的订单/售后内部接口在后端、工具在 agent，所以 `backend` 与 `agent` 两个镜像必须一起发同一 tag（`frontend` 无改动）；接口仍在 `/api/internal/agent-tools/**`。**v2.1.2 定制字段与商品编辑**仍不新增变量/端口/服务：改了后端与买家端/卖家端，需把 `backend` 与 `frontend` 两个镜像一起发同一 tag（`agent` 无改动，可沿用 v2.1.1 镜像）。
 
 ## 阶段五接入自检（公网）
 

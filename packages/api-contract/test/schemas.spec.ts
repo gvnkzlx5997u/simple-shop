@@ -4,7 +4,9 @@ import { z } from 'zod'
 import {
   aftersaleApplyRequest,
   cartItemData,
+  goodsDetailData,
   goodsSummaryData,
+  goodsUpdateRequest,
   orderAddressData,
   orderData,
   pageResponse,
@@ -100,6 +102,45 @@ describe('web schemas', () => {
         description: '描述',
       }).success,
     ).toBe(true)
+  })
+
+  it('商品详情带定制描述与售后政策；编辑请求只含款级可改字段', () => {
+    const detail = {
+      id: 'G1',
+      name: '商品',
+      price_min: 10,
+      price_max: 12,
+      stock: 1,
+      sku_count: 2,
+      status: 'ON_SALE',
+      off_shelf_reason: null,
+      off_shelf_at: null,
+      main_image_url: null,
+      category: { l1_id: 'L1', l1_name: '一级', l2_id: 'L2', l2_name: '二级' },
+      create_at: '2026-12-07 10:00:00',
+      update_at: '2026-12-07 10:00:00',
+      images: [],
+      description: [],
+      description_text: null,
+      attributes: {},
+      customization_description: null,
+      aftersale_policy: '7 天可退换',
+      skus: [],
+      purchasable: false,
+    }
+    expect(goodsDetailData.safeParse(detail).success).toBe(true)
+    expect(goodsDetailData.safeParse({ ...detail, aftersale_policy: undefined }).success).toBe(false)
+    expect(
+      goodsUpdateRequest.safeParse({
+        name: '商品',
+        category_id: 'L2',
+        description: [{ type: 'TEXT', text: '描述' }],
+        attributes: [],
+        customization_description: '支持刻字',
+        aftersale_policy: null,
+      }).success,
+    ).toBe(true)
+    expect(goodsUpdateRequest.safeParse({ name: '商品' }).success).toBe(false)
   })
 
   it('分页与 JSON Schema 可生成', () => {

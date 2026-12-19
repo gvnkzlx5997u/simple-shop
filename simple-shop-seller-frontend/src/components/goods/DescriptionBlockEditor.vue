@@ -249,8 +249,10 @@ function mediaTypeLabel(mediaType: 'IMAGE' | 'VIDEO'): string {
           >
             {{ mediaTypeLabel(line.mediaType) }}
           </span>
-          <span class="desc-editor__media-name" :title="line.file.name">{{ line.file.name }}</span>
-          <span class="desc-editor__media-size">{{ formatBytes(line.file.size) }}</span>
+          <span class="desc-editor__media-name" :title="line.file?.name ?? line.fileName">
+            {{ line.file?.name ?? line.fileName ?? '媒体' }}
+          </span>
+          <span class="desc-editor__media-size">{{ line.file ? formatBytes(line.file.size) : '' }}</span>
           <span class="desc-editor__media-status muted">
             {{ line.url ? '已上传' : '发布时上传' }}
           </span>

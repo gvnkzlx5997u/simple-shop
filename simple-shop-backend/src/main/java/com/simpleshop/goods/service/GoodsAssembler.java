@@ -116,6 +116,8 @@ public class GoodsAssembler {
                 description,
                 spu.getDescriptionText(),
                 SpecItem.toMap(spu.getAttributes()),
+                spu.getCustomizationDescription(),
+                spu.getAftersalePolicy(),
                 skuData,
                 UtcIso8601.of(spu.getCreateAt()),
                 UtcIso8601.of(spu.getUpdateAt()),

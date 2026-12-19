@@ -5,6 +5,7 @@ import type { DescriptionBlockRequest } from '@/api/types'
 import {
   validateAdjustStock,
   validateCategoryId,
+  validateCustomText,
   validateDescriptionBlocks,
   validateGoodsName,
   validateImageSelection,
@@ -249,6 +250,39 @@ describe('validateImageSelection', () => {
       expect(validateImageSelection(main, urls)).toEqual({
         ok: false,
         code: ApiCode.IMAGE_INVALID,
+      })
+    }
+  })
+})
+
+describe('validateCustomText（定制描述 / 售后政策）', () => {
+  it('可空：空串、纯空白、null 都返回 null', () => {
+    for (const input of ['', '   ', null, undefined]) {
+      expect(validateCustomText(input)).toEqual({ ok: true, value: null })
+    }
+  })
+
+  it('返回 trim 后的值，允许换行', () => {
+    expect(validateCustomText(' 支持刻字\n最多 8 字 ')).toEqual({
+      ok: true,
+      value: '支持刻字\n最多 8 字',
+    })
+  })
+
+  it('按码点计数：500 字通过，501 字返回 20031', () => {
+    expect(validateCustomText('定'.repeat(500)).ok).toBe(true)
+    expect(validateCustomText('😀'.repeat(500)).ok).toBe(true)
+    expect(validateCustomText('😀'.repeat(501))).toEqual({
+      ok: false,
+      code: ApiCode.GOODS_CUSTOM_TEXT_INVALID,
+    })
+  })
+
+  it('含尖括号返回 20031', () => {
+    for (const input of ['<b>刻字</b>', 'a>b']) {
+      expect(validateCustomText(input)).toEqual({
+        ok: false,
+        code: ApiCode.GOODS_CUSTOM_TEXT_INVALID,
       })
     }
   })

@@ -257,8 +257,13 @@ export async function buyerConfirmReceiptOnPage(page: Page) {
  * 1.8 起价格与库存挂在变体上：不填规格时表格里只有一行「默认规格」，填它就等于发布单变体商品。
  */
 export async function fillFirstSkuRow(page: Page, price: string, stock: string) {
+  // 规格与变体在弹窗里编辑：先打开弹窗，填完点「完成」关闭后再提交发布。
+  await page.getByTestId('sku-open-modal').click();
+  await expect(page.getByTestId('sku-modal')).toBeVisible();
   await page.getByTestId('sku-row-price').first().fill(price);
   await page.getByTestId('sku-row-stock').first().fill(stock);
+  await page.getByTestId('sku-modal-confirm').click();
+  await expect(page.getByTestId('sku-modal')).toHaveCount(0);
 }
 
 /** 发布页填一段商品描述（后端要求至少一个文本块）。 */

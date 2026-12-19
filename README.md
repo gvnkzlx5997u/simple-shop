@@ -4,6 +4,8 @@
 
 ## 当前版本
 
+**v2.1.2 商品「定制描述 / 售后政策」与发布后编辑（Web 商城）：** 商品款（SPU）新增两个卖家自配文本字段 `customization_description`（定制描述）与 `aftersale_policy`（售后政策），各 ≤500 字、可空；发布时可填，发布后可用 `PUT /api/seller/goods/{id}` 编辑名称、类别、描述、属性与这两项说明（SKU、价格、库存仍不可改）；卖家端发布页 SKU 输入改为弹窗表单、商品详情加「编辑商品」弹窗；买家端与公开商品详情展示这两项说明（有填才显示）。新增 **V12 迁移**（只加两列，表仍 25 张）、业务码 20031；`openapi.json` 升至 **v2.1.2（55 路径 / 95 schema）**、`api-contract` 码表 **66 个**。后端 **484 条**（78 类）全绿、agent **17 条**（未改）、契约 **15 条**、买家 176 / 卖家 213 单测通过、E2E **158 条**全过；**agent 与 chat 接口未改**（后续再接入）。
+
 **v2.1.1 商家智能体「售后」：** 在 v2.1.0「规格细节」之上新增三个只读工具（`get_order_info`、`get_aftersale_info`、`get_store_policy`）与两个内网只读接口（`/api/internal/agent-tools/orders/{orderNo}` 与 `.../aftersale`）：只按顾客给出的订单号查、只查 `source = AGENT` 的订单（Web 订单与不存在同样 404）、字段白名单不含收货人信息与买家标识；政策来自 `simple-shop-agent/src/store-policy.ts`（售后/物流/发票/订单四主题）。不加表、不加迁移、不动 `openapi.json` / `api-contract`、无写工具。后端 **479 条**（78 类）、agent **17 条**测试通过；真模型问答与部署机内存需复测、教师平台接入对售后的实际转接待确认。
 
 **v2.1.0 商家智能体「规格细节」已合入 `main`（PR #52，tag `v2.1.0`）：** 在 v2.0.3（阶段五第一部分最终验收版）的 feed / Cart / Checkout 与 Web 配套之上，新增 Spring 网关 `POST /api/agent/chat`、Node/NestJS + Pi SDK + DeepSeek 服务与实时只读规格工具；不做向量 RAG。后端全量验证（77 个测试类 / 476 项）与 agent 单测（12 项）通过，本地真实 DeepSeek 链路已跑通；**目标部署机实测内存 108.1MiB，智能体能正常调用工具**；教师平台侧接入留到后续进行。**不能把 Windows Docker 的内存数字当作部署机结论**。
@@ -20,6 +22,7 @@
 
 | 阶段 | 范围 | 状态 |
 | --- | --- | --- |
+| 阶段五第二部分（v2.1.2） | Web 商城「定制描述」「售后政策」两字段（SPU）+ 发布后编辑（`PUT` 商品）+ 发布页 SKU 改弹窗 + 两端详情展示 | ✅ 已实现并本地自测（2026-12-19）：后端 484 条 / agent 17 条 / 契约 15 条 / 买家 176 / 卖家 213 单测通过，真实 HTTP 冒烟、真浏览器手工验收与 E2E 158 条全量重跑均通过（[实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md) §12） |
 | 阶段五第二部分（v2.1.1） | 商家智能体售后答疑：订单/物流/售后记录/退款只读查询（只按订单号、仅 `source=AGENT`）+ 店铺成文政策 | 🚧 已实现并本地自测（2026-12-18）：后端 479 条、agent 17 条；真模型与部署机复测待跟进（[实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md) §11） |
 | 阶段五第二部分（v2.1.0） | 商家智能体 `POST /api/agent/chat`，先做「规格细节」；Node/NestJS + Pi SDK + DeepSeek，实时只读工具，不做 RAG | ✅ PR #52 已合入 `main`（tag `v2.1.0`）：部署机内存 108.1MiB、工具调用通过、平台接入测试通过（[实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)） |
 | 阶段五第一部分（v2.0.0–v2.0.3） | 商品 feed、智能体 Cart、Checkout（`/api/agent/**`，ACP 兼容）+《补充澄清》Web 配套（手机号唯一、验证码登录/改密） | ✅ v2.0.3 最终验收版：后端 467 条、E2E 16 spec / 158 条 |
@@ -60,7 +63,7 @@
 
 ## 文档
 
-- 当前口径：[阶段五文档目录](simple-shop-doc/阶段五/目录.md)（需求、接入协议、状态模型、SKU 方案、[v2.0.X 实现说明](simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md)、[v2.1.X 商家智能体实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)）；接口快照 [openapi.json](simple-shop-doc/阶段五/openapi.json)（v2.0.3，55 路径 / 94 schema）。
+- 当前口径：[阶段五文档目录](simple-shop-doc/阶段五/目录.md)（需求、接入协议、状态模型、SKU 方案、[v2.0.X 实现说明](simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md)、[v2.1.X 商家智能体实现说明](simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)）；接口快照 [openapi.json](simple-shop-doc/阶段五/openapi.json)（v2.1.2，55 路径 / 95 schema）。
 - 实现与交接：[v2.0.3 变更与 D-36～D-40](simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §12；[商品 SKU 化方案](simple-shop-doc/阶段五/阶段五-前置任务-商品SKU化方案.md)。
 - 历史：[阶段四文档目录](simple-shop-doc/阶段四/目录.md)已冻结、只作追溯；阶段一至三归档见[文档目录](simple-shop-doc/README.md)。
 

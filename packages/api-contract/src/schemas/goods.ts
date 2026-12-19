@@ -71,6 +71,9 @@ export const goodsDetailData = goodsSummaryData.extend({
   description: z.array(descriptionBlockData),
   description_text: z.string().nullable(),
   attributes: z.record(z.string(), z.string()),
+  /** 卖家自配的定制描述与售后政策：未配置时为 null（v2.1.2）。 */
+  customization_description: z.string().nullable(),
+  aftersale_policy: z.string().nullable(),
   skus: z.array(goodsSkuData),
   purchasable: z.boolean(),
 })
@@ -92,11 +95,27 @@ export const goodsPublishRequest = z.object({
   category_id: z.string(),
   description: z.array(descriptionBlockRequest).optional(),
   attributes: z.array(specItem).optional(),
+  customization_description: z.string().nullable().optional(),
+  aftersale_policy: z.string().nullable().optional(),
   skus: z.array(goodsSkuRequest),
   main_image: z.string().nullable().optional(),
   gallery_images: z.array(z.string()).optional(),
 })
 export type GoodsPublishRequest = z.infer<typeof goodsPublishRequest>
+
+/**
+ * 发布后编辑：款级可改字段的一次提交（PUT 全量替换这些字段）。
+ * 不含 SKU、价格、库存与图片；名称与类别沿用发布时的规则。
+ */
+export const goodsUpdateRequest = z.object({
+  name: z.string(),
+  category_id: z.string(),
+  description: z.array(descriptionBlockRequest).optional(),
+  attributes: z.array(specItem).optional(),
+  customization_description: z.string().nullable().optional(),
+  aftersale_policy: z.string().nullable().optional(),
+})
+export type GoodsUpdateRequest = z.infer<typeof goodsUpdateRequest>
 
 export const goodsStockRequest = z.object({ stock: z.number().int() })
 export type GoodsStockRequest = z.infer<typeof goodsStockRequest>

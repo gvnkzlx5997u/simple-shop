@@ -6,7 +6,9 @@ import {
   createMediaLine,
   createTextLine,
   insertMediaAtCaret,
+  linesFromBlocks,
   mergeAtBoundary,
+  pendingMediaLines,
   removeMediaLine,
 } from '@/components/goods/descriptionEditor'
 import type { DescriptionEditorLine } from '@/components/goods/descriptionEditor'
@@ -195,5 +197,46 @@ describe('removeMediaLine', () => {
     const lines: DescriptionEditorLine[] = [createTextLine('abc')]
     expect(removeMediaLine(lines, 99999)).toBeNull()
     expect(lines).toHaveLength(1)
+  })
+})
+
+describe('linesFromBlocks / pendingMediaLines（编辑旧商品回填）', () => {
+  it('已保存的文本块与媒体块按原序还原，媒体行没有本地文件', () => {
+    const lines = linesFromBlocks([
+      { type: 'TEXT', text: '第一段', url: null },
+      { type: 'IMAGE', text: null, url: '/media/2026/12/a.jpg' },
+      { type: 'TEXT', text: '第二段', url: null },
+    ])
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toMatchObject({ kind: 'text', content: '第一段' })
+    const media = lines[1]!
+    if (media.kind !== 'media') {
+      throw new Error('第二行应为媒体行')
+    }
+    expect(media.mediaType).toBe('IMAGE')
+    expect(media.url).toBe('/media/2026/12/a.jpg')
+    expect(media.fileName).toBe('a.jpg')
+    expect(media.file).toBeUndefined()
+    expect(lines[2]).toMatchObject({ kind: 'text', content: '第二段' })
+  })
+
+  it('空描述给一个空文本行', () => {
+    const lines = linesFromBlocks([])
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ kind: 'text', content: '' })
+  })
+
+  it('已保存媒体行不算待上传；新插的本地媒体行才算', () => {
+    const restored = linesFromBlocks([{ type: 'VIDEO', text: null, url: '/media/2026/12/v.mp4' }])
+    expect(pendingMediaLines(restored)).toHaveLength(0)
+
+    const local = createMediaLine(makeFile('new.png', 'image/png'), 'IMAGE')
+    const pending = pendingMediaLines([...restored, local])
+    expect(pending).toHaveLength(1)
+    expect(pending[0]!.file.name).toBe('new.png')
+
+    // 已回填 url 的本地行不再重复上传
+    local.url = '/media/2026/12/new.png'
+    expect(pendingMediaLines([local])).toHaveLength(0)
   })
 })

@@ -33,6 +33,8 @@ public record GoodsDetailData(
         @JsonProperty("description") List<DescriptionBlockData> description,
         @JsonProperty("description_text") String descriptionText,
         @JsonProperty("attributes") Map<String, String> attributes,
+        @JsonProperty("customization_description") String customizationDescription,
+        @JsonProperty("aftersale_policy") String aftersalePolicy,
         @JsonProperty("skus") List<GoodsSkuData> skus,
         @JsonProperty("create_at") String createAt,
         @JsonProperty("update_at") String updateAt,

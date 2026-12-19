@@ -72,6 +72,14 @@ public class GoodsSpu {
     @Column(name = "attributes")
     private List<SpecItem> attributes;
 
+    /** 定制描述：卖家自配的刻字/定制口径；null 表示未配置。 */
+    @Column(name = "customization_description", length = 500)
+    private String customizationDescription;
+
+    /** 售后政策：卖家自配的保修/退换口径；null 表示未配置。 */
+    @Column(name = "aftersale_policy", length = 500)
+    private String aftersalePolicy;
+
     /** 检索投影：名称 + 描述 + 属性 + 全部规格 + 编码，已归一化。 */
     @Column(name = "search_text")
     private String searchText;
@@ -104,6 +112,30 @@ public class GoodsSpu {
         this.descriptionText = descriptionText;
         this.attributes = attributes == null ? List.of() : List.copyOf(attributes);
         this.searchText = searchText;
+    }
+
+    /** 两项卖家自配说明：null 表示留空（不是空串）。 */
+    public void applyNotes(String customizationDescription, String aftersalePolicy) {
+        this.customizationDescription = customizationDescription;
+        this.aftersalePolicy = aftersalePolicy;
+    }
+
+    /**
+     * 发布后可改的款级字段：名称、类别、描述、属性与两项说明文本。
+     * SKU、价格与库存不走这里：订单和购物车按 SKU 快照，价格与规格发布后不可改。
+     */
+    public void editBasics(
+            String name,
+            CategoryL2 category,
+            String descriptionText,
+            List<SpecItem> attributes,
+            String searchText,
+            String customizationDescription,
+            String aftersalePolicy) {
+        this.name = name;
+        this.category = category;
+        applyContent(descriptionText, attributes, searchText);
+        applyNotes(customizationDescription, aftersalePolicy);
     }
 
     /**
@@ -189,6 +221,14 @@ public class GoodsSpu {
 
     public List<SpecItem> getAttributes() {
         return attributes == null ? List.of() : attributes;
+    }
+
+    public String getCustomizationDescription() {
+        return customizationDescription;
+    }
+
+    public String getAftersalePolicy() {
+        return aftersalePolicy;
     }
 
     public String getSearchText() {
