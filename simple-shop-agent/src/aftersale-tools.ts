@@ -32,7 +32,7 @@ export function createAftersaleTools(shop: ShopToolsClient): AgentTool<object>[]
     name: "get_order_info",
     label: "查询订单",
     description:
-      "按订单号读取当前订单的状态、金额（分）、下单与支付时间、承运商、物流单号、物流备注及明细快照。顾客问题或历史对话没有明确订单号时不要调用，先请顾客提供订单号。",
+      "按订单号读取当前订单的状态、金额（分）、下单与支付时间、承运商、物流单号、物流备注及明细快照（每行带 feed 的 product_id，可据此读取该商品的专属售后政策）。顾客问题或历史对话没有明确订单号时不要调用，先请顾客提供订单号。",
     parameters: orderParams,
     execute: async (_toolCallId, params, signal) => {
       const data = await shop.getOrder(params.order_no, signal);
@@ -47,7 +47,7 @@ export function createAftersaleTools(shop: ShopToolsClient): AgentTool<object>[]
     name: "get_aftersale_info",
     label: "查询售后记录",
     description:
-      "按订单号读取该订单的全部售后单（一单可多条，按订单项申请）：售后单号、状态、处理结果、退款金额（分）、退款时间与申请时间。没有售后时返回空列表。",
+      "按订单号读取该订单的全部售后单（一单可多条，按订单项申请）：售后单号、状态、处理结果、退款金额（分）、退款时间、申请时间；每张单带 item_index（从 1 起，对应订单明细顺序）、product_id 与商品名/规格快照。没有售后时返回空列表。",
     parameters: aftersaleParams,
     execute: async (_toolCallId, params, signal) => {
       const data = await shop.getAftersale(params.order_no, signal);
@@ -62,7 +62,7 @@ export function createAftersaleTools(shop: ShopToolsClient): AgentTool<object>[]
     name: "get_store_policy",
     label: "读取店铺政策",
     description:
-      "读取本店成文政策：aftersale 售后/退换货/退款，shipping 发货与运费，invoice 发票，order 下单/支付/取消/超时。回答退换货条件、运费、发票、取消规则前必须先调用；政策未写到的不要承诺。",
+      "读取本店成文政策：aftersale 售后/退换货/退款，shipping 发货与运费，invoice 发票，order 下单/支付/取消/超时。回答店铺通用退换货条件、运费、发票、取消规则前必须先调用；具体商品另有 aftersale_policy 时以商品说明为准，政策未写到的不要承诺。",
     parameters: policyParams,
     execute: async (_toolCallId, params) => {
       const topic = params.topic as PolicyTopic;

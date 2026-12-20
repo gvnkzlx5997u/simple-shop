@@ -29,6 +29,14 @@ public final class AgentPaths {
     /** 商家智能体答疑；控制器路径注解要用编译期常量。 */
     public static final String CHAT = PREFIX + "/chat";
 
+    /**
+     * 商家智能体答疑不是交易类 POST：平台测试连接不带 Idempotency-Key，也不应回放旧答案。
+     * 精确匹配 chat 自身，不影响同一前缀下的 Cart / Checkout 等交易接口。
+     */
+    public static boolean isChatPath(String uri) {
+        return CHAT.equals(uri);
+    }
+
     /** 商家智能体服务专用的只读商品工具接口；只认服务间 token，不对外叫 AGENT 协议端点。 */
     public static final String INTERNAL_AGENT_TOOLS = "/api/internal/agent-tools";
 

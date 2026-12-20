@@ -13,8 +13,8 @@ import com.simpleshop.agent.chat.AgentChatService;
 import com.simpleshop.common.auth.AgentPaths;
 
 /**
- * 商家智能体答疑入口（v2.1.0，仅「规格细节」）。鉴权、版本头、POST 幂等和错误外壳沿用既有
- * agent 过滤器链；本控制器只做协议入口并交给 Node 服务，不在 JVM 内跑模型或工具。
+ * 商家智能体答疑入口。鉴权、版本头与错误外壳沿用既有 agent 过滤器链；chat 不属于交易类
+ * POST，不走幂等缓存。本控制器只做协议入口并交给 Node 服务，不在 JVM 内跑模型或工具。
  */
 @Hidden
 @RestController

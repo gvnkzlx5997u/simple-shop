@@ -2,13 +2,13 @@
 
 在线购物系统 · 买家端前端（前后端分离）。本工程只包含买家端，卖家端是独立的 `simple-shop-seller-frontend` 工程，两端不互相依赖。
 
-> **当前阶段：v2.0.3（阶段五第一部分最终验收版）。** 本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片。购物车、收藏、下单的单位从「商品」改为「变体（SKU）」；2026-12-17 起订单详情对未发货订单增加「补/改收货地址」弹窗入口；v2.0.3 接入手机号验证码登录、原密码修改与手机验证码设置/重置密码。
+> 本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片。购物车、收藏、下单的单位为变体（SKU）；订单详情对未发货订单提供「补/改收货地址」弹窗入口；账号支持手机号验证码登录、原密码修改与手机验证码设置/重置密码。
 
 ## 先看哪里
 
 | 要找什么 | 去哪 |
 | --- | --- |
-| 接口清单、字段、错误码 | [openapi.json](../simple-shop-doc/阶段五/openapi.json)（v2.1.2：55 路径 / 95 schema，含订单改地址、手机验证码登录与改密、商品编辑）+ 本工程 `src/api/types.ts`（与 `@simple-shop/api-contract` 逐字对应） |
+| 接口字段与错误码 | 本工程 `src/api/types.ts`（与 `@simple-shop/api-contract` 逐字对应）；运行时接口文档 `http://localhost:8080/swagger-ui/index.html` |
 | 页面与登录要求 | `src/router/index.ts`（`meta.requiresAuth`） |
 | 业务码 → 界面文案 | `src/utils/errorText.ts`（唯一来源） |
 | 订单动作矩阵 | `src/utils/orderStatus.ts` |
@@ -32,7 +32,7 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 | 订单 | 列表（10 条/页、七态筛选）、详情（头/明细/收货/支付/物流/退款/售后）、**未发货订单弹窗补/改收货地址**、发货前取消、确认收货 | 是 |
 | 售后 | 按订单项申请（标题/描述/≤9 张凭证图）、我的售后列表与详情 | 是 |
 
-## 阶段四的关键口径
+## 关键口径
 
 - **订单七态**：`PENDING_PAYMENT` → `PAID` → `CONFIRMED` → `PREPARED` → `SHIPPED` → `COMPLETED`，另有终态 `CANCELED`。
   买家动作矩阵（`utils/orderStatus.ts` 集中派生，页面只调函数）：
@@ -56,7 +56,7 @@ Vue 3 + Vite + TypeScript + Pinia + Vue Router + Axios。
 - **下单必须选已有地址**：结算页不支持新建地址；订单存收货快照，之后改地址簿不影响历史订单。
 - **未发货订单可补/改收货地址**：订单详情「收货信息」面板在待支付/已支付/已确认/备货完成四态显示「补/改收货地址」按钮；复用 `FormModal` 弹窗，打开时重拉地址簿并从自己地址簿里单选（快照匹配某条则预选该条，否则默认/首条），空地址簿引导去 `/addresses` 新建；提交 `PUT /api/buyer/orders/{id}/address`。成功后刷新订单并提示；80004 重拉地址簿，60002/60001 收起弹窗并把原因放详情页。已发货、交易完成、已取消不显示入口；改地址只替换订单收货快照，不改状态、金额与明细。
 
-## v2.0.3 账号与验证码口径
+## 账号与验证码口径
 
 - 登录页两种方式：默认「用户名密码登录」，可切到「手机验证码登录」；手机号+验证码校验通过后，未注册手机号由后端自动建号并返回 `new_account=true`，前端跳 `/reset-password?phone=…&first=1` 引导设置登录密码。
 - 验证码接口 `POST /api/buyer/auth/phone-code` 的 `purpose` 分 `LOGIN` 与 `RESET_PASSWORD`，两种码不通用；后端默认有效 10 分钟，响应不返回明文，**验证码打印在后端终端日志**，页面提示人工查看日志。前端有 60 秒重发倒计时（以后端 `resend_after` 为准）。
@@ -116,11 +116,11 @@ mvn spring-boot:run
 
 需要本机 MySQL，连接信息见后端 `application.yml`（`DB_URL` / `DB_USERNAME` / `DB_PASSWORD` 可用环境变量覆盖）。
 
-> ⚠️ **阶段四要按 V4 重建库**：V4 给订单加的是 `NOT NULL` 无默认值的收货快照列，订单表必须为空才能执行。
+> ⚠️ **数据库迁移注意**：V4 给订单加的是 `NOT NULL` 无默认值的收货快照列，订单表必须为空才能执行。
 > 旧库会因校验和或列约束启动失败。**不要关闭 Flyway 校验硬绕**，而是新建干净库并用 `DB_URL` 指过去；
 > 删库属破坏性操作，执行前先确认。
 
-> v2.0.3 的 V10 把买家手机号升级为唯一键并新增验证码表；旧库若存在重复手机号需清理或重建（本次允许重建）。验证码登录联调时请查看后端终端日志，或给后端设置 `PHONE_CODE_FIXED_CODE` 用于自动化测试。
+> V10 把买家手机号升级为唯一键并新增验证码表；旧库若存在重复手机号需清理或重建。验证码登录联调时请查看后端终端日志，或给后端设置 `PHONE_CODE_FIXED_CODE` 用于自动化测试。
 
 后端起来后：接口文档 <http://localhost:8080/swagger-ui/index.html>。
 
@@ -155,7 +155,7 @@ pnpm --filter simple-shop-buyer-frontend test:watch # watch 模式
 - **401 统一跳登录**：`http.ts` 的 `toApiError()` 把 401 转成会话失效后走 `fail()`，
   由 `main.ts` 注册的回调清令牌并跳登录。⚠️ 新增请求分支（含 `put`/`upload`）不要绕开 `fail()`。
 - **字段名保持 snake_case**，不做驼峰转换。
-- **业务规则尽量不在前端复制**：可否购买看 `purchasable`（详情页按当前选中的变体），购物车行可用看 `selectable`。（历史做法是「`selectable && stock > 0`」，v1.8.0 起库存不再参与勾选，理由见上面本地存储约定。）
+- **业务规则尽量不在前端复制**：可否购买看 `purchasable`（详情页按当前选中的变体），购物车行可用看 `selectable`。库存不参与勾选，理由见上面本地存储约定。
   **唯一例外是订单按钮矩阵**（接口没有 `can_*` 标记），集中在 `utils/orderStatus.ts`。
 - **时间以 UTC 存、按浏览器本地时区展示**，统一走 `utils/format.ts`。
 - **改页面优先复用** `components/common`、`composables`、`stores`，不要为单个页面另起一套请求/状态实现。
@@ -191,7 +191,7 @@ pnpm --filter simple-shop-buyer-frontend test:watch # watch 模式
 
 ## 已知限制
 
-- **订单按钮矩阵由前端按状态派生**：`OrderData` 没有 `can_cancel` 这类标记，只能在前端维护一份与《契约交接》对齐的矩阵。后端若调整边界，这里要同步改。
+- **订单按钮矩阵由前端按状态派生**：`OrderData` 没有 `can_cancel` 这类标记，只能在前端维护一份与后端状态规则对齐的矩阵。后端若调整边界，这里要同步改。
 - **订单状态筛选只支持单状态**：后端按枚举解析 `status`，组合值会被拒绝，所以做成下拉单选。
 - **购物车合计前端算**：接口只给单价与库存，合计按「分」累加再折回元；下单总额仍以后端为准。
 - **`selectable` 只表示在售、不含库存**：缺货行照样能勾选下单，被后端以 `20015` 拦下后按码提示。所以「一键全选 + 其中一件缺货」会让整单提交失败，需要买家自己取消那一行。
@@ -208,4 +208,4 @@ pnpm --filter simple-shop-buyer-frontend test:watch # watch 模式
 超时自动确认收货、运费/优惠/发票/支付流水明细页；
 卖家端的任何功能。
 
-真实短信网关不在本轮范围：验证码只打印到后端终端日志由管理员人工发送，接口不返回明文。
+系统不接真实短信网关：验证码只打印到后端终端日志由管理员人工发送，接口不返回明文。

@@ -35,6 +35,25 @@ describe("parseChatRequest", () => {
     ).toThrow(BadRequestException);
   });
 
+  it("accepts the platform probe body with only context.product_id and no history", () => {
+    const parsed = parseChatRequest({
+      session_id: "test",
+      question: "请问这款「保温杯」支持刻字或定制吗？保修和售后政策是什么？",
+      context: { product_id: "SKU-1" },
+    });
+
+    expect(parsed.sessionId).toBe("test");
+    expect(parsed.productId).toBe("SKU-1");
+    expect(parsed.history).toEqual([]);
+  });
+
+  it("accepts a missing context object as empty history", () => {
+    const parsed = parseChatRequest({ session_id: "s-1", question: "你好" });
+
+    expect(parsed.productId).toBeUndefined();
+    expect(parsed.history).toEqual([]);
+  });
+
   it("rejects oversized or missing questions", () => {
     expect(() => parseChatRequest({ ...VALID_BODY, question: " " })).toThrow(BadRequestException);
     expect(() => parseChatRequest({ ...VALID_BODY, question: "a".repeat(2001) })).toThrow(

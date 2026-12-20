@@ -2,13 +2,13 @@
 
 simple-shop 的**卖家后台**，前后端分离的 Vue 单页应用。本工程只包含卖家端，买家端是独立的 `simple-shop-buyer-frontend` 工程，两端不互相依赖。
 
-> **当前阶段：v1.8.0 商品 SKU 化（已发布）。** 发布页改为「款信息 + 规格矩阵」，详情页按变体改库存；本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片，校验与错误码文案已补 20028–20030。
+> 发布页为「款信息 + 规格矩阵」，详情页按变体改库存；本端只消费 `@simple-shop/api-contract`：`src/api/types.ts` 是类型垫片。
 
 ## 先看哪里
 
 | 要找什么 | 去哪 |
 | --- | --- |
-| 接口清单、字段、错误码 | [openapi.json](../simple-shop-doc/阶段五/openapi.json)（v1.8.0 快照） + 本工程 `src/api/types.ts`（与 `@simple-shop/api-contract` 逐字对应） |
+| 接口字段与错误码 | 本工程 `src/api/types.ts`（与 `@simple-shop/api-contract` 逐字对应）；运行时接口文档 `http://localhost:8080/swagger-ui/index.html` |
 | 页面与登录要求 | `src/router/index.ts` |
 | 业务码 → 界面文案 | `src/constants/messages.ts`（唯一来源） |
 | 订单动作矩阵 | `src/components/order/orderActions.ts` |
@@ -41,7 +41,7 @@ Node 版本要求见 package.json 的 engines 字段。
 
 后端启动时 Flyway 会自动建库建表（开发库 `simple_shop`）。
 
-> ⚠️ **阶段四要按 V4 重建库**：V4 给订单加的是 `NOT NULL` 无默认值的收货快照列，订单表必须为空才能执行，旧库会启动失败。**不要关闭 Flyway 校验硬绕**，新建干净库并用 `DB_URL` 指过去即可；删库前先备份并确认。
+> ⚠️ **数据库迁移注意**：V4 给订单加的是 `NOT NULL` 无默认值的收货快照列，订单表必须为空才能执行，旧库会启动失败。**不要关闭 Flyway 校验硬绕**，新建干净库并用 `DB_URL` 指过去即可；删库前先备份并确认。
 
 ### 2. 启动前端
 
@@ -113,7 +113,7 @@ test/            Vitest 单元测试（按模块镜像 validation / composables 
 
 **MANUAL 是终态**：库存只读、没有重新上架入口，类别仍可改挂；`STOCK_ZERO` / `SOLD_OUT` 下把任一变体库存改回大于 0 保存即**自动上架**。在售时把某个变体改 0 只是该变体不可售，**全部变体为 0 才整款自动下架**；成交扣减同理（全部为 0 才 `SOLD_OUT`）。
 
-阶段四起不再有「有未完成订单不许下架 / 不许清零」的限制：库存不预占、成交才扣减，卖家随时可下架或调库存。商品是否可购买以后端 `purchasable` 为准（款 = 任一变体可售），前端不自行推断。
+没有「有未完成订单不许下架 / 不许清零」的限制：库存不预占、成交才扣减，卖家随时可下架或调库存。商品是否可购买以后端 `purchasable` 为准（款 = 任一变体可售），前端不自行推断。
 
 发布页是「款信息 + 规格矩阵」：规格维度逐行定义，矩阵按组合生成，可删组合与「恢复全部」（已填价格不丢）；款级属性与变体规格分两区，规格值可就地改名并带动整列。矩阵与价格合并逻辑在 `components/goods/skuMatrix.ts`（纯函数，有单元测试）。
 
@@ -213,11 +213,11 @@ test/            Vitest 单元测试（按模块镜像 validation / composables 
 
 ## 六、接口层约定
 
-- 接口按域拆到 `api/` 下，`types.ts` 与契约逐字对应；改接口时同步契约快照与本文件，`index.ts` 统一导出。
+- 接口按域拆到 `api/` 下，`types.ts` 与契约逐字对应；改接口时同步 `@simple-shop/api-contract` 与本文件，`index.ts` 统一导出。
 - 统一响应形状 `{code, message, data}`（参数错误时另带 `errors: [{field, message}]`）；分页响应 `{items, page, page_size, total}`，page 从 1 起、page_size 上限 100。
 - 错误码常量集中在 `api/types.ts`，文案映射在 `constants/messages.ts`；未登记的码走通用兜底「操作失败，请稍后重试」，不猜原因。已停用的码位（`10008`、`20020` 与整段 `3xxxx`/`4xxxx`）不复用。
 - 令牌由 `http.ts` 请求拦截器统一注入 `Authorization: Bearer ...`。
-- 未知路由（含阶段二遗留的旧深链）统一重定向回商品列表，不渲染空白页。
+- 未知路由（含历史遗留的旧深链）统一重定向回商品列表，不渲染空白页。
 
 ## 七、测试
 
@@ -247,24 +247,9 @@ pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/ --name=卖�
 条件：CPU 4× 降速 + Slow 4G（150ms RTT / 1.6Mbps），冷缓存，跑 5 次取中位数并报 LCP 元素。
 加 `--budget-lcp=2.5` 可当门禁（超预算退出码 1）。
 
-**基线（2026-11-14，本机）**
+测量结果随机器与构建产物变化，以同环境的前后对比为准。首页的 LCP 是列表接口返回后加载的主图，所以「接口慢 / 图大」会直接反映在 LCP 上；登录页几乎没有图片，LCP 就是标题文字，主要成本在「下载 JS + 4× 降速下解析执行」。
 
-| 页面 | TTFB | FCP | LCP（中位） | LCP 元素 | CLS |
-| --- | --- | --- | --- | --- | :---: |
-| `/login` | 0.15s | 1.27s | **1.27s** | `p` SimpleShop 87×24 | 0 |
-| `/`（登录态） | 0.15s | 1.65s | **1.84s** | 商品卡主图 `img` 209×209 | 0 |
-
-首页的 LCP 是列表接口返回后加载的主图，所以「接口慢 / 图大」会直接反映在 LCP 上；
-登录页几乎没有图片，LCP 就是标题文字，主要成本在「下载 JS + 4× 降速下解析执行」。
-
-**已修：首帧整页淡入导致 FCP/LCP 无法测量**
-
-之前 `<RouterView>` 外包着 `<Transition name="fade">`，而 `app.mount()` 不等路由就绪：
-首次渲染拿不到目标组件，等路由解析完再「进场」，整页从 `opacity:0` 淡到 1。
-合成器驱动的透明度动画不产生新的 paint，Chromium 因此**只报 first-paint、不报 FCP/LCP**
-（实测：默认动效偏好下 `performance.getEntriesByType('paint')` 永远只有 first-paint，
-把系统改成「减少动效」才出现 FCP）。修法是在 `main.ts` 里 `router.isReady()` 后再挂载，
-首屏直接渲染目标页面，`<Transition>` 看到的是首次渲染而不是进场。
+**首屏渲染约定**：`main.ts` 在 `router.isReady()` 后再挂载应用，避免整页从透明淡入导致 FCP/LCP 无法测量；`<Transition>` 不应包住首次渲染。
 
 ## 八、已知偏离与限制
 
@@ -274,7 +259,7 @@ pnpm --filter simple-shop-test-e2e perf --url=http://localhost:4173/ --name=卖�
 | 孤立媒体文件   | 上传成功但发布失败/放弃时产生,系统不做清理                                 |
 | 描述编辑器     | 媒体行拖拽排序、媒体预览、粘贴/拖入文件均不做（已接受的取舍）               |
 | 类别瀑布流     | CSS 多列布局为列优先顺序;编辑增高时列会重新平衡,相邻卡片可能轻微移位        |
-| 会话           | 后端会话 30 分钟滑动、绝对 12 小时，落库（v1.7.0 起，重启不掉线）；卖家令牌不能调买家接口 |
+| 会话           | 后端会话 30 分钟滑动、绝对 12 小时，落库（重启不掉线）；卖家令牌不能调买家接口 |
 | 售后无独立拒绝态 | 后端没有「已拒绝」，「取消」与「拒绝」是同一个动作，界面统一显示已取消     |
 | 物流无轨迹     | 只存承运商、单号（可多行）与备注，不查快递轨迹，没有节点时间线              |
 | 部署配置       | 正式部署用 `deploy/frontend` 组合镜像（同时托管买家 `/` 与卖家 `/seller/`）；本工程不再维护独立 Dockerfile/nginx.conf，独立预览用 `pnpm --filter simple-shop-seller-frontend preview` |

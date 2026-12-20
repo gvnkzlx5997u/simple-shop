@@ -65,6 +65,10 @@ class AgentProductSpecToolApiTest extends DataLayerTestBase {
                 .andExpect(jsonPath("$.specs.颜色").value("雾蓝"))
                 .andExpect(jsonPath("$.specs.容量").value("500ml"))
                 .andExpect(jsonPath("$.attributes.材质").value("316不锈钢"))
+                .andExpect(jsonPath("$.customization_description")
+                        .value("支持杯身刻字，最多 8 个字；需回 Web 端下单。"))
+                .andExpect(jsonPath("$.aftersale_policy")
+                        .value("本款支持 7 天无理由退换，保修 1 年。"))
                 .andExpect(jsonPath("$.price_cents").value(6990))
                 .andExpect(jsonPath("$.stock").value(12))
                 .andExpect(jsonPath("$.purchasable").value(true))
@@ -75,6 +79,38 @@ class AgentProductSpecToolApiTest extends DataLayerTestBase {
         assertThat(body.path("variants").get(0).path("product_id").asText()).isEqualTo(fixture.blue.skuId());
         assertThat(body.path("variants").get(1).path("stock").asInt()).isZero();
         assertThat(body.path("variants").get(1).path("purchasable").asBoolean()).isFalse();
+    }
+
+    @Test
+    @DisplayName("内网检索能按定制/售后说明找到在售商品，说明可空")
+    void exposesSellerNotes() throws Exception {
+        Fixture fixture = fixture();
+
+        mockMvc.perform(get("/api/internal/agent-tools/products/search")
+                        .param("keyword", "刻字")
+                        .param("limit", "1")
+                        .header(InternalAgentTokenFilter.HEADER, TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].product_id").value(fixture.blue.skuId()))
+                .andExpect(jsonPath("$[0].customization_description")
+                        .value("支持杯身刻字，最多 8 个字；需回 Web 端下单。"))
+                .andExpect(jsonPath("$[0].aftersale_policy")
+                        .value("本款支持 7 天无理由退换，保修 1 年。"));
+
+        GoodsSpu spu = goodsSpus.findById(fixture.spuId()).orElseThrow();
+        spu.applyNotes(null, null);
+        goodsSpus.saveAndFlush(spu);
+        flushAndClear();
+
+        MvcResult result = mockMvc.perform(get("/api/internal/agent-tools/products/{id}",
+                        fixture.blue.skuId())
+                        .header(InternalAgentTokenFilter.HEADER, TOKEN))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsByteArray());
+        assertThat(body.path("customization_description").isNull()).isTrue();
+        assertThat(body.path("aftersale_policy").isNull()).isTrue();
     }
 
     @Test
@@ -108,6 +144,9 @@ class AgentProductSpecToolApiTest extends DataLayerTestBase {
                 "316 不锈钢内胆",
                 List.of(new SpecItem("材质", "316不锈钢")),
                 "轻量随行保温杯 316不锈钢 雾蓝 奶白 350ml 500ml");
+        spu.applyNotes(
+                "支持杯身刻字，最多 8 个字；需回 Web 端下单。",
+                "本款支持 7 天无理由退换，保修 1 年。");
         goodsSpus.saveAndFlush(spu);
         SkuFixture blue = addSku(spu, "CUP-BLUE-500", "69.90",
                 List.of(new SpecItem("颜色", "雾蓝"), new SpecItem("容量", "500ml")),

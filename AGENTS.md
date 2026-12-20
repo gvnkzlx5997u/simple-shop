@@ -1,20 +1,20 @@
 # AGENTS.md
 
 > 面向接手 simple-shop 的 AI 协作者：先读本文件确认硬约束与去处，再按任务读对应目录的 README 与当期文档。
-> 本文件只写跨模块约定与「去哪里找」；业务规则在当期文档与各端 README，工程细节在各目录 README，阶段进度在根 README。
-> 修改日期：2026-12-18
+> 本文件只写跨模块约定与「去哪里找」；业务规则在当期文档与各端 README，工程细节在各目录 README。
+> 修改日期：2026-12-20
 
 ## 1. 项目与入口
 
 - 课程项目，单卖家在线购物系统：买家浏览在售商品、加购物车或收藏、结算下单、支付、确认收货、申请售后；卖家维护商品与类别、履约发货、处理售后。不承载真实支付与物流。
 - 后端只提供 REST 与 `/media`；买家端与卖家端是两个互不依赖的 SPA，共用一套接口。
-- **阶段状态与完成进度登记在根 `README.md` 与各端 README，本文件不记录。**
+- **本文件不记录各阶段完成进度**
 - 当前口径以当期文档目录为准（现为 `simple-shop-doc/阶段五/`：需求、接入协议、状态模型与需求澄清、鉴权与前端契约共享设计、v1.8.0 商品 SKU 化方案、v2.0.X ACP 接口实现说明、v2.1.X 商家智能体实现说明；阶段四是已交付基线，其 `openapi.json` 冻结）；更早阶段的文档已失去时效性，只作追溯。
 
 | 目录 | 职责 | 先读 |
 | --- | --- | --- |
 | `simple-shop-backend/` | Spring Boot，REST + 媒体 | `README.md`：构建与配置、业务口径、数据库、代码约定；存量接口清单见 `simple-shop-doc/阶段五/openapi.json`（v1.8.0 SKU 快照），SKU 口径见《商品 SKU 化方案》，智能体接口见《ACP 接口实现说明》（不在快照里） |
-| `simple-shop-agent/` | v2.1.0/2.1.1 商家智能体 Node/NestJS 微服务（规格细节 + 售后；Pi SDK + DeepSeek，仅内网） | `README.md`：环境变量、本地跑法、只读工具与内存/安全边界；决策见《v2.1.X 商家智能体实现说明》 |
+| `simple-shop-agent/` | v2.1.0–2.1.3 商家智能体 Node/NestJS 微服务（规格细节 + 定制 + 售后；Pi SDK + DeepSeek，仅内网） | `README.md`：环境变量、本地跑法、只读工具与内存/安全边界；决策见《v2.1.X 商家智能体实现说明》 |
 | `simple-shop-buyer-frontend/` | 买家 SPA（挂 `/`） | `README.md`：功能域、本地存储、订单与售后口径、样式约定；路由与接口见 `src/` |
 | `simple-shop-seller-frontend/` | 卖家 SPA（挂 `/seller/`） | `README.md`：订单/售后/物流口径、发布流程、样式约定；路由与接口见 `src/` |
 | `simple-shop-test-e2e/` | Playwright 端到端 | `README.md`：环境、跑法、用例清单与现状 |
@@ -37,7 +37,7 @@
 - **库存两条扣减路径**：商城「成交才扣」、智能体「`complete` 即扣」，各自成包，由 `PackageDependencyTest` 拦跨包合并；改这条要同时改门禁与状态模型，属显式决策。
 - **商品以 SKU 为可下单单位**（v1.8.0 起）：`goods_spu` + `goods_sku` 两级，变体必须拆独立 SKU，不得塞进 `attributes`。
 - **智能体路径统一收在 `/api/agent/**`**：feed、carts、checkout_sessions、chat 都在这一个前缀下（协议允许自定义路径，靠发现文档与平台登记页声明）；只有 `/.well-known/` 是协议钉死的根路径，需要 nginx 显式转后端。发现文档公开，其余要求 `AGENT` 密钥 + `API-Version`。
-- **v2.1.0 商家智能体入口与数据面分开**：公网入口仍是 Spring 的 `POST /api/agent/chat`（复用 AGENT 鉴权/版本/幂等/错误对象）；Node 服务只在 Compose 内网，Spring 调 Node 的 `/internal/chat`；Node 的只读工具走 `/api/internal/agent-tools/**`，只认与 `AGENT_API_KEY` 独立的 `X-Agent-Internal-Token`，nginx 对外拒绝 `/api/internal/`。v2.1.0 只做「规格细节」，v2.1.1 增「售后」（订单/售后只按订单号查且只查 `source = AGENT` 的订单，字段白名单在 Java 侧，政策在 Node 本地 `store-policy.ts`）；必须真实调用国产大模型，不做向量 RAG，不提供写工具、不直连 MySQL；不持久化聊天会话，未来若需要优先复用 MySQL（由 Spring 拥有并代查或独立库）。
+- **v2.1.0 商家智能体入口与数据面分开**：公网入口仍是 Spring 的 `POST /api/agent/chat`（复用 AGENT 鉴权、API-Version 与错误对象；**chat 不属于交易类 POST，不校验也不缓存 Idempotency-Key，平台测试连接不带该头**）；Node 服务只在 Compose 内网，Spring 调 Node 的 `/internal/chat`；Node 的只读工具走 `/api/internal/agent-tools/**`，只认与 `AGENT_API_KEY` 独立的 `X-Agent-Internal-Token`，nginx 对外拒绝 `/api/internal/`。v2.1.0 做「规格细节」，v2.1.1 增「售后」（订单/售后只按订单号查且只查 `source = AGENT` 的订单，字段白名单在 Java 侧，政策在 Node 本地 `store-policy.ts`），v2.1.3 把商品款 `customization_description`/`aftersale_policy` 接入工具与 prompt（商品专属售后政策优先；定制只谈口径并引导回 Web，feed 描述带需回 Web 端下单提示，不得通过 ACP/Cart/Checkout 下定制单）；必须真实调用国产大模型，不做向量 RAG，不提供写工具、不直连 MySQL；不持久化聊天会话，未来若需要优先复用 MySQL（由 Spring 拥有并代查或独立库）。
 - **两端互不依赖**：买家端与卖家端不互相 import；共享契约只经 `@simple-shop/api-contract`，该包只放 DTO、路径、码表与纯函数，不放 Vue/Pinia/axios 实例。
 - **时间**：库内、接口、日志统一 UTC；实体时间字段保留 `@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)`，连接串的 `connectionTimeZone=UTC` 不能删。
 - **迁移只增不改**：已发布的 Flyway 脚本不可修改（改注释也会 checksum 失配）；`ddl-auto=validate` 不要改成 `update`/`create`，应用能启动本身就是实体与表结构一致的断言。
@@ -81,4 +81,4 @@
 - 破坏性操作（`docker compose down -v`、删库、批量删改文件、重写提交）先确认目标与影响。
 - 不直接向 `main` 推送；分支与提交信息无强制约定。
 - 文档时效：只以当前阶段文档为准，旧文档标注「已失去时效性」，不逐段加注。
-- **维护本文件**：只增删跨模块硬约束与入口。业务规则写进对应目录 README 或当期文档，阶段进度写进 README，都不写在这里。
+- **维护本文件**：只增删跨模块硬约束与入口。业务规则写进对应目录 README 或当期文档，不写在这里。

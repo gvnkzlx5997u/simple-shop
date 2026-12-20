@@ -66,4 +66,29 @@ public final class GoodsSpecifications {
         }
         return escaped.toString();
     }
+
+    /**
+     * 商家智能体工具专用的在售检索：除公开检索投影外，也匹配卖家的定制说明与商品售后政策。
+     * 不把这两段说明写回 search_text，避免改商城 Web 搜索语义或要求重建历史检索投影。
+     */
+    public static Specification<GoodsSpu> agentSearch(List<String> terms) {
+        return (root, query, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(builder.equal(root.get("status"), GoodsStatus.ON_SALE));
+            if (terms != null) {
+                for (String term : terms) {
+                    String pattern = "%" + escapeLike(term) + "%";
+                    predicates.add(builder.or(
+                            builder.like(builder.coalesce(root.<String>get("searchText"), ""),
+                                    pattern, LIKE_ESCAPE),
+                            builder.like(builder.coalesce(
+                                    root.<String>get("customizationDescription"), ""),
+                                    pattern, LIKE_ESCAPE),
+                            builder.like(builder.coalesce(root.<String>get("aftersalePolicy"), ""),
+                                    pattern, LIKE_ESCAPE)));
+                }
+            }
+            return builder.and(predicates.toArray(new Predicate[0]));
+        };
+    }
 }

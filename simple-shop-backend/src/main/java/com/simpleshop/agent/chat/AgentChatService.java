@@ -14,7 +14,7 @@ import com.simpleshop.common.web.RequestIdFilter;
 /**
  * v2.1.0 商家智能体：校验协议体后转交 Node 服务，Spring 不组装提示词、不调用模型。
  *
- * <p>只放行「规格细节」所需的单轮问答上下文；历史仅允许 user / assistant，禁止平台用
+ * <p>只放行商品规格、定制与售后答疑所需的单轮问答上下文；历史仅允许 user / assistant，禁止平台用
  * system 历史跨过商家侧系统提示词。Node 返回的 products 只接受字符串 id，进一步语义校验在 Node
  * 的工具结果收集处完成；这里保持协议边界的类型安全与稳定错误形状。
  */

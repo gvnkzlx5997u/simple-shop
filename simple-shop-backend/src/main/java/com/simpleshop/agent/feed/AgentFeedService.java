@@ -3,6 +3,7 @@ package com.simpleshop.agent.feed;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
@@ -58,11 +59,29 @@ public class AgentFeedService {
                 Cents.fromYuan(row.price()),
                 row.stock(),
                 row.categoryL1Name() + "/" + row.categoryL2Name(),
-                row.descriptionText() == null ? "" : row.descriptionText(),
+                feedDescription(row),
                 images(row),
                 attributes(row),
                 UtcIso8601.of(row.createAt()),
                 UtcIso8601.of(row.updateAt()));
+    }
+
+    /**
+     * feed 描述保留商品原文；有定制说明时附上卖家原文与“回 Web 下单”的引导。
+     * 不自动判断卖家说明是支持还是不支持，原文为空也不附加，避免虚报定制能力。
+     */
+    private static String feedDescription(FeedSkuRow row) {
+        String description = row.descriptionText() == null ? "" : row.descriptionText();
+        String customization = row.customizationDescription();
+        if (customization == null || customization.isBlank()) {
+            return description;
+        }
+        String note = customization.trim();
+        String guide = "定制说明：" + note + (note.endsWith("。") ? "" : "。");
+        if (!note.toUpperCase(Locale.ROOT).contains("WEB")) {
+            guide += "如需定制，需回 Web 端下单。";
+        }
+        return description.isEmpty() ? guide : description + "\n\n" + guide;
     }
 
     /**

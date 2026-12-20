@@ -99,11 +99,13 @@ class AgentOrderToolApiTest extends DataLayerTestBase {
         JsonNode cup = items.get(fixture.cupName());
         assertThat(cup).isNotNull();
         assertThat(cup.path("sku_spec").asText()).isEqualTo("雾蓝 / 500ml");
+        assertThat(cup.path("product_id").asText()).isEqualTo(fixture.cupId());
         assertThat(cup.path("quantity").asInt()).isEqualTo(1);
         assertThat(cup.path("unit_price_cents").asInt()).isEqualTo(6990);
         assertThat(cup.path("subtotal_cents").asInt()).isEqualTo(6990);
         JsonNode box = items.get(fixture.boxName());
         assertThat(box).isNotNull();
+        assertThat(box.path("product_id").asText()).isEqualTo(fixture.boxId());
         assertThat(box.path("quantity").asInt()).isEqualTo(2);
         assertThat(box.path("unit_price_cents").asInt()).isEqualTo(1000);
         assertThat(box.path("subtotal_cents").asInt()).isEqualTo(2000);
@@ -167,11 +169,21 @@ class AgentOrderToolApiTest extends DataLayerTestBase {
         assertThat(refunded.path("refund_amount_cents").asInt()).isEqualTo(6990);
         assertThat(refunded.path("refunded_at").asText()).isNotBlank();
         assertThat(refunded.path("created_at").asText()).isNotBlank();
+        assertThat(refunded.path("item_index").asInt()).isBetween(1, 2);
+        assertThat(refunded.path("product_id").asText()).isEqualTo(fixture.cupId());
+        assertThat(refunded.path("goods_name").asText()).isEqualTo(fixture.cupName());
+        assertThat(refunded.path("sku_spec").asText()).isEqualTo("雾蓝 / 500ml");
+        assertThat(refunded.has("order_item_id")).isFalse();
 
         JsonNode pending = byNo.get(fixture.pendingAftersaleNo());
         assertThat(pending).isNotNull();
         assertThat(pending.path("status").asText()).isEqualTo("PENDING");
         assertThat(pending.path("status_label").asText()).isEqualTo("待处理");
+        assertThat(pending.path("item_index").asInt()).isBetween(1, 2);
+        assertThat(pending.path("item_index").asInt())
+                .isNotEqualTo(refunded.path("item_index").asInt());
+        assertThat(pending.path("product_id").asText()).isEqualTo(fixture.boxId());
+        assertThat(pending.path("goods_name").asText()).isEqualTo(fixture.boxName());
         assertThat(pending.path("result").isMissingNode() || pending.path("result").isNull())
                 .isTrue();
         assertThat(pending.path("refund_amount_cents").isMissingNode()
@@ -272,7 +284,9 @@ class AgentOrderToolApiTest extends DataLayerTestBase {
         return new Fixture(
                 buyer.getId(),
                 cup.getName(),
+                cup.getId(),
                 box.getName(),
+                box.getId(),
                 agent.getOrderNo(),
                 web.getOrderNo(),
                 bare.getOrderNo(),
@@ -283,7 +297,9 @@ class AgentOrderToolApiTest extends DataLayerTestBase {
     private record Fixture(
             String buyerId,
             String cupName,
+            String cupId,
             String boxName,
+            String boxId,
             String agentOrderNo,
             String webOrderNo,
             String bareAgentOrderNo,

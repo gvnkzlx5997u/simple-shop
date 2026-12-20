@@ -3,6 +3,8 @@ export interface SpecSearchItem {
   sku: string | null;
   name: string;
   category: string;
+  customization_description: string | null;
+  aftersale_policy: string | null;
   specs: Record<string, string>;
   price_cents: number;
   stock: number;
@@ -24,6 +26,8 @@ export interface SkuSpecs {
   name: string;
   category: string;
   description: string;
+  customization_description: string | null;
+  aftersale_policy: string | null;
   price_cents: number;
   stock: number;
   purchasable: boolean;
@@ -35,6 +39,7 @@ export interface SkuSpecs {
 export interface OrderItemInfo {
   goods_name: string;
   sku_spec: string | null;
+  product_id: string;
   quantity: number;
   unit_price_cents: number;
   subtotal_cents: number;
@@ -62,6 +67,10 @@ export interface AftersaleInfo {
   refund_amount_cents: number | null;
   refunded_at: string | null;
   created_at: string;
+  item_index: number | null;
+  product_id: string | null;
+  goods_name: string | null;
+  sku_spec: string | null;
 }
 
 export interface AftersaleList {
