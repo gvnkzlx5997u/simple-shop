@@ -32,7 +32,8 @@ public class AgentAftersaleToolAdapter implements AgentAftersaleToolPort {
                         aftersale.getResult(),
                         aftersale.getRefundAmount(),
                         aftersale.getRefundedAt(),
-                        aftersale.getCreateAt()))
+                        aftersale.getCreateAt(),
+                        aftersale.getOrderItemId()))
                 .toList();
     }
 }

@@ -93,9 +93,9 @@ curl -i http://<EIP>/goods
 
 > `/api/agent/feed`、`/api/agent/carts`、`/api/agent/checkout_sessions` 均已落地真实控制器（v2.0.0–v2.0.3）；带密钥访问未定义路径或方法仍应得到 JSON 错误而不是 HTML——只要不是 HTML 就说明 `/api/agent/**` 已正确反代到后端。v2.0.3 的验证码打印在后端容器日志（`docker compose logs backend`），人工查看发送；`PHONE_CODE_FIXED_CODE` 仅自动化测试使用，部署不要设置。
 
-## v2.1.0 / v2.1.1 商家智能体（规格细节 + 售后）
+## v2.1.0–v2.1.3 商家智能体（规格细节 + 定制 + 售后）
 
-- 部署面新增 `agent` 容器：NestJS + Pi SDK + DeepSeek，**没有宿主端口**，只通过 `shop-net` 接 backend。公开入口仍是 `POST /api/agent/chat`，先由 Spring 完成 AGENT 鉴权、`API-Version`、`Idempotency-Key` 与协议错误；Node 只接收内网 `POST /internal/chat`。工具路径 `/api/internal/agent-tools/**` 由独立 `X-Agent-Internal-Token` 保护，nginx 对 `/api/internal/` 直接 404。
+- 部署面新增 `agent` 容器：NestJS + Pi SDK + DeepSeek，**没有宿主端口**，只通过 `shop-net` 接 backend。公开入口仍是 `POST /api/agent/chat`，先由 Spring 完成 AGENT 鉴权、`API-Version` 与协议错误；v2.1.3 起 chat **不要求也不使用 `Idempotency-Key`**（Cart / Checkout 仍严格幂等），平台测试连接只发 `context.product_id`（无 history）也应 200。Node 只接收内网 `POST /internal/chat`。工具路径 `/api/internal/agent-tools/**` 由独立 `X-Agent-Internal-Token` 保护，nginx 对 `/api/internal/` 直接 404。
 - 两份编排都已声明所需的 `DEEPSEEK_API_KEY`、`AGENT_INTERNAL_TOKEN` 与 `AGENT_IMAGE`（云端）。`DEEPSEEK_API_KEY` **只给 agent**，不是平台 `AGENT_API_KEY`；`AGENT_INTERNAL_TOKEN` 必须在 backend 和 agent 两侧完全相同。空值会让 compose 配置直接失败，不要用占位值上线。
 - `deploy/frontend` 的 nginx 配置也改了（拒绝 `/api/internal/`），所以本次要**重建/更新 backend、agent、frontend 三个镜像**，不能只换 backend。三镜像必须同一版本 tag。
 - 容器初始限制 `mem_limit: 320m`、`NODE_OPTIONS=--max-old-space-size=192`、进程内并发默认 4、总请求默认 8000ms、工具默认 2000ms。**2026-12-17 目标部署机实测内存占用 108.1MiB、智能体工具调用正常**，低于 320m 上限与 150MiB 初始稳态目标；该记录未注明空载/峰值采样时点，后续提高并发时需复测。**Windows 上 Docker 显示的内存可能约是 Linux 部署机的 2 倍，只能当悲观估计**，不能作为发布验收依据。
@@ -111,13 +111,12 @@ docker compose logs --tail=100 backend
 docker compose logs --tail=100 agent
 ```
 
-用真实平台 key 与 `API-Version: 2026-11-19`、一个 UUID `Idempotency-Key` 调 chat；`product_id` 从 `/api/agent/feed` 返回的 `id` 取（是 SKU id，不是 Web 详情接口的 SPU id）：
+用真实平台 key 与 `API-Version: 2026-11-19` 调 chat（v2.1.3 起不需要 `Idempotency-Key`，发送也不会回放旧答案）；`product_id` 从 `/api/agent/feed` 返回的 `id` 取（是 SKU id，不是 Web 详情接口的 SPU id）：
 
 ```bash
 curl -i --max-time 20 http://<EIP>/api/agent/chat \
   -H "Authorization: Bearer $KEY" \
   -H "API-Version: 2026-11-19" \
-  -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
   -H "Content-Type: application/json" \
   -d '{"session_id":"verify-spec-1","question":"这个商品有哪些规格，哪个有货、多少钱？","context":{"product_id":"<feed 返回的 SKU id>"}}'
 ```
@@ -125,6 +124,8 @@ curl -i --max-time 20 http://<EIP>/api/agent/chat \
 成功是 HTTP 200 且只有 `{answer, products}`；`products` 是本次工具实际读过的 feed SKU id。若 500，先查 backend/agent 日志中是否缺 `DEEPSEEK_API_KEY`、`AGENT_INTERNAL_TOKEN` 不一致、DeepSeek 出网失败或超 8 秒；不要把工具/模型内部报错原样贴给平台。若只是 feed 的 400 诊断，可按下一节查看。
 
 ## 平台「测试连接」返回 HTTP 400 时
+
+> 若 chat 的 400 是缺 `Idempotency-Key`：v2.1.3 已把 chat 从幂等过滤器排除（只有 `/api/agent/chat` 例外，Cart / Checkout 不变），部署时确认三端镜像同版。chat 的 `context.history` 缺失也已按空处理，无需平台补发。
 
 验收期间 `/api/agent/feed` 返回 400 会在**后端容器控制台**额外打一行 WARN，前缀为 `agent feed 400 diagnostic:`。它由 `AgentFeedDiagnosticFilter` 在最外层按最终响应状态统一记录，覆盖版本头、参数解析与异常翻译等所有 400 分支，不改响应。平台点一次「测试连接」后，在部署机执行：
 

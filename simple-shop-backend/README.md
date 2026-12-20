@@ -1,7 +1,7 @@
 # simple-shop 后端
 
 > 单卖家在线购物系统的后端：商品两态、订单七态、购物车与收藏、地址簿、支付（Mock）、物流与售后。本文写**结构与业务口径**，接口清单与字段不在这里维护。
-> **当前阶段：v2.1.1 商家智能体（规格细节 + 售后）。** v2.0.0 商品发现（feed）、v2.0.1 智能体购物车（Cart）、v2.0.2 结算会话（Checkout）与 v2.0.3 手机号/验证码收尾均已实现；v2.1.0「规格细节」已合入并打 `v2.1.0` tag，部署机实测内存 108.1MiB、工具调用正常，平台接入测试通过；v2.1.1 新增「售后」只读查询（订单/物流/售后记录/政策）。
+> **当前阶段：v2.1.3 商家智能体（规格细节 + 定制 + 售后）。** v2.0.0 商品发现（feed）、v2.0.1 智能体购物车（Cart）、v2.0.2 结算会话（Checkout）与 v2.0.3 手机号/验证码收尾均已实现；v2.1.0「规格细节」已合入并打 `v2.1.0` tag，部署机实测内存 108.1MiB、工具调用正常，平台接入测试通过；v2.1.1 新增「售后」只读查询（订单/物流/售后记录/政策）；v2.1.3 把商品款的定制说明与售后政策接入智能体，并修正 chat 误要求幂等头、补齐 feed 定制标注。
 
 ## 先看哪里
 
@@ -150,7 +150,7 @@ Copy-Item dev.env.example dev.env   # 第一次复制；按本机情况修改 de
 - 发布后可用 `PUT /api/seller/goods/{id}` 编辑名称、类别、描述（整批替换）、属性与定制描述/售后政策（审计 `UPDATE_GOODS`）；价格、规格、库存与图片不可改，也不增删变体（库存走按变体接口，类别也可走原改挂接口）。停售某个变体用库存 0，而不是删除。
 - 主图可选；图集最多 8 张且必须先有主图；主图 + 图集合计最多 9 张。变体可选自己的主图，空则回落到款主图。
 - 描述是 TEXT / IMAGE / VIDEO 的有序内容块，不存 HTML；文本总长 1000 字符，单块同样最多 1000。发布时另存一份纯文本 `description_text`，与名称、属性、全部规格、编码一起投影成归一化 `search_text`，供检索与 agent feed 使用。
-- 定制描述 `customization_description` 与售后政策 `aftersale_policy` 是 v2.1.2 新增的款级卖家说明文本：各 ≤500 码点、可空（空白存 NULL）、不含控制字符与 `< >`，违规回 `20031`；随卖家与公开详情返回，不进 `search_text`、不改 feed。
+- 定制描述 `customization_description` 与售后政策 `aftersale_policy` 是 v2.1.2 新增的款级卖家说明文本：各 ≤500 码点、可空（空白存 NULL）、不含控制字符与 `< >`，违规回 `20031`；随卖家与公开详情返回，不进 `search_text`。v2.1.3 起 feed 的 `description` 会在有定制说明时追加卖家原文与「如需定制，需回 Web 端下单」的引导；内网 agent 检索也额外匹配这两项说明，不改公开检索投影或 feed 的 `id` 语义。
 - 款只有 `ON_SALE`、`OFF_SHELF` 两态；已下架必须带原因 `MANUAL` / `STOCK_ZERO` / `SOLD_OUT` 与下架时间，在售时两者都为空。**状态只在款上**，变体没有独立状态。
 - 变体可售 = 款在售 && 该变体库存 > 0。库存 0 的变体在详情里照常展示（前端置灰），但不能加购、下单。
 - 库存是**独立聚合**：每个 SKU 一行，库存变更一律经 `inventory` 服务，不要绕过它直接改款表。全部变体库存为 0 → 自动下架（`STOCK_ZERO`）；库存耗尽下架且补货到任一变体大于 0 → 自动上架并清空原因。手动下架是终态：库存只读，类别仍可改挂。
@@ -204,7 +204,7 @@ Copy-Item dev.env.example dev.env   # 第一次复制；按本机情况修改 de
 
 ### 智能体接口的幂等（阶段五起）
 
-- 只作用于智能体命名空间的 **POST**（`/api/agent/**`）；存量 POST 一个字段都不受影响。
+- 只作用于智能体命名空间的交易类 **POST**（`/api/agent/**` 中除 `POST /api/agent/chat` 外的接口）；存量 POST 与 chat 一个字段都不受影响。chat 是只读问答，平台测试连接不带幂等头，带同一 `Idempotency-Key` 也不回放旧答案。
 - 顺序是「鉴权 → 版本头 → 幂等」：没身份先 401、没版本头先 400，最后才认领幂等键。缺 `Idempotency-Key` 直接 400 `INVALID_PARAMS`（`param` 指向该头）。
 - 同 key 同请求体（重试）：回放缓存的状态码与响应体，响应头 `Idempotent-Replayed: true`，业务代码不会再执行一次。
 - 同 key 不同请求体：409，不执行、不覆盖；同一请求仍在处理中：409，等它完成后再重试。
@@ -219,7 +219,7 @@ Copy-Item dev.env.example dev.env   # 第一次复制；按本机情况修改 de
 | `GET /api/agent/feed` | AGENT 密钥 + `API-Version` | 商品发现，**v2.0.0 已实现**（见下节） |
 | `/api/agent/carts`、`/api/agent/carts/{id}` | AGENT 密钥 + `API-Version` | 智能体购物车，**v2.0.1 已实现**（见下节） |
 | `/api/agent/checkout_sessions`… | AGENT 密钥 + `API-Version` | 智能体结算会话，**v2.0.2 已实现**（见下节） |
-| `POST /api/agent/chat` | AGENT 密钥 + `API-Version` + `Idempotency-Key` | 商家智能体，**v2.1.0 规格细节 / v2.1.1 售后**（见下节） |
+| `POST /api/agent/chat` | AGENT 密钥 + `API-Version` | 商家智能体，**v2.1.0 规格细节 / v2.1.1 售后 / v2.1.3 定制**（见下节；不走交易类幂等） |
 
 - 只有 `/.well-known/` 需要 nginx 显式转后端（协议钉死的地址）；其余智能体路径都在 `/api/agent/**` 下，复用 `/api/` 代理。协议允许自定义资源路径，代价是与示例里的 `/carts` 不同名，靠发现文档与平台登记页消除歧义。
 - 发现文档的入口地址与出站媒体地址都由 `simple-shop.public-base-url` 绝对化；未配置时给相对路径，只适合本地。
@@ -253,15 +253,16 @@ Copy-Item dev.env.example dev.env   # 第一次复制；按本机情况修改 de
 - `complete` 在同一事务内：锁会话行 → 校验 buyer/shipping 并补记 buyer（不覆盖已有）→ 必须取到 `phone`（缺则 400 `$.buyer.phone`）→ 按手机号定位/隐式注册账号（v2.0.3 起手机号唯一，只按 `phone` 列定位；未注册新建，用户名默认=手机号，撞用户名时为新账号加 `_`+8 位随机后缀、原账号不动；初始密码随机生成且不返回，用户用手机验证码登录后再设置密码）→ 解析收货快照（`shipping_address` 优先 → 账号默认地址 → 占位「待补充收货地址」）→ 按行校验在售并 `StockPort.deductAll` 整单扣减（缺货/已下架 409 `STOCK_NOT_ENOUGH`，`param` 指向该行 quantity，一行不扣）→ 售罄整款自动下架（`SOLD_OUT`）→ 经 `order.api.AgentOrderPort` 落单 → 会话置 `completed`。订单 `source=AGENT`、`status=PENDING_PAYMENT`、`fk_buyer_id` 为真实买家账号、`agent_buyer_ref` 取会话平台买家、`checkout_session_id` 指向会话、写 `stock_deducted_at`；失败整体回滚，会话仍 `in_progress`。订单后续被取消或超时由 `OrderStockRestorer` 按 `stock_deducted_at` 回补库存。
 - 并发：改单、`complete`、取消都在会话行锁（`findByIdForUpdate`）上串行；同会话并发 `complete` 只成功一次、多个会话抢最后一件不超卖。并发首次建号用 `insert ignore` 让手机号唯一键裁决，被忽略的事务再当前读赢家，不用会与插入互锁的间隙锁。控制器 `@Hidden`，不进 springdoc 与 api-contract。**V9 迁移**新增会话 `agent_buyer_email`/`agent_buyer_phone`、Cart `buyer_id/buyer_name/buyer_phone`；**V10 迁移**把买家手机号规范为纯数字并升级为 `uk_buyer_phone` 唯一键、新建 `simpleshop_phone_verification_code`（表数 25）；口径、测试与 D-10～D-40 决策见[《ACP 接口实现说明》](../simple-shop-doc/阶段五/阶段五-v2.0.X-ACP接口实现说明.md) §4、§12。
 
-### 商家智能体（v2.1.0 规格细节 / v2.1.1 售后）
+### 商家智能体（v2.1.0 规格细节 / v2.1.1 售后 / v2.1.3 定制）
 
-- `POST /api/agent/chat` 是唯一公网入口，仍由既有 agent 过滤器负责 AGENT Bearer、`API-Version`、`Idempotency-Key` 与协议错误外壳。Spring 只做校验/网关：`AgentChatService` 把 `{session_id, question, context}`（可带 `product_id`/`history`）经内网发给 Node `POST /internal/chat`，返回 `{answer, products}`；Node 服务、Pi SDK、DeepSeek 与工具白名单见 [`simple-shop-agent/README.md`](../simple-shop-agent/README.md)。
-- 请求校验在上游先做：`session_id` ≤100、`question` ≤2000、`product_id` ≤50、`history` ≤20 条且只能是 `user/assistant`、单条 ≤2000；未知字段/非法类型走 `INVALID_PARAMS`。Node 返回的 `products` 是本次工具实际读到的 feed SKU id（最多 20 个）；空答案或 Node 故障统一是 `500 processing_error / INTERNAL_ERROR`，不向平台回传上游细节。
-- Node 的只读工具分两组，均从 Spring 数据面读当前值、不查 Node 自身库：v2.1.0 的商品规格两个——`GET /api/internal/agent-tools/products/search?keyword=&limit=`（在售 SKU 关键字检索，limit 1–20）与 `GET /api/internal/agent-tools/products/{skuId}`（按 feed SKU id 返回规格、款级属性、描述纯文本、分价格、库存、可购买性及同款全部变体）；v2.1.1 的订单/售后两个见下条。内部路径只认 `X-Agent-Internal-Token`（`InternalAgentTokenFilter` + `ROLE_INTERNAL_AGENT`），nginx 对 `/api/internal/` 直接 404；它们不进 Web `openapi.json`/`api-contract`。
-- 数据经 `goods.api.AgentProductSpecPort` 的只读实现读取；`FeedQueryAdapter` 扩展为按 feed SKU id 查当前在售款/兄弟变体，并沿用现有 `search_text` 分词检索。**不修改 feed 的 `id` 语义、不新增表、不新增迁移**。Node 不直连 MySQL；v2.1.0 不持久化 chat 会话（单次请求由 `session_id`/`context.history` 重建）。如果后续确需会话/问答存储，优先复用 MySQL（由 Spring 拥有并代查，或使用独立库），不要为此引入 Redis/向量库。
-- 系统提示词涵盖「规格细节」与「售后」；不提供加购/下单/支付/改库存/提交售后/同意退款等写工具，定制后续迭代。工具结果/商品描述/订单与售后字段是事实源，无数据不能编造；工具调用上限 6、默认总预算 8 秒、单请求并发上限 4。设计和验收边界见[《v2.1.X 商家智能体实现说明》](../simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)。
-- 测试不调付费模型：`AgentChatApiTest` 用 mock Node 客户端覆盖协议/幂等/校验/上游失败，`HttpAgentChatClientTest` 用本机 HTTP stub 覆盖 Spring→Node JSON/token 契约，`AgentProductSpecToolApiTest` 覆盖 token/规格详情/搜索/下架/缺货变体；v2.1.1 的 `AgentOrderToolApiTest` 覆盖 token、字段白名单、Web 订单 404、空售后与一单多条；真实 DeepSeek 链路在部署联调时另验，不把 key 带进 CI。
+- `POST /api/agent/chat` 是唯一公网入口，仍由既有 agent 过滤器负责 AGENT Bearer、`API-Version` 与协议错误外壳；**chat 不走交易类 POST 的 `Idempotency-Key` 校验/缓存**（平台测试连接不带该头，带同一 key 也不回放旧答案）。Spring 只做校验/网关：`AgentChatService` 把 `{session_id, question, context}`（可带 `product_id`/`history`）经内网发给 Node `POST /internal/chat`，返回 `{answer, products}`；Node 服务、Pi SDK、DeepSeek 与工具白名单见 [`simple-shop-agent/README.md`](../simple-shop-agent/README.md)。
+- 请求校验在上游先做：`session_id` ≤100、`question` ≤2000、`product_id` ≤50、`history` ≤20 条且只能是 `user/assistant`、单条 ≤2000；**`context`、`context.product_id`、`history` 缺失都按空处理（平台测试只发 `context.product_id`）**，未知字段/非法类型仍走 `INVALID_PARAMS`。Node 返回的 `products` 是本次工具实际读到的 feed SKU id（最多 20 个）；空答案或 Node 故障统一是 `500 processing_error / INTERNAL_ERROR`，不向平台回传上游细节。
+- Node 的只读工具分两组，均从 Spring 数据面读当前值、不查 Node 自身库：v2.1.0 的商品规格两个——`GET /api/internal/agent-tools/products/search?keyword=&limit=`（在售 SKU 关键字检索，limit 1–20）与 `GET /api/internal/agent-tools/products/{skuId}`（按 feed SKU id 返回规格、款级属性、描述纯文本、**款级 `customization_description`/`aftersale_policy`（未配置为 null）**、分价格、库存、可购买性及同款全部变体）；搜索命中也匹配两项卖家说明，候选行同样带出。v2.1.1 的订单/售后两个见下条。内部路径只认 `X-Agent-Internal-Token`（`InternalAgentTokenFilter` + `ROLE_INTERNAL_AGENT`），nginx 对 `/api/internal/` 直接 404；它们不进 Web `openapi.json`/`api-contract`。
+- 数据经 `goods.api.AgentProductSpecPort` 的只读实现读取；`FeedQueryAdapter` 扩展为按 feed SKU id 查当前在售款/兄弟变体，并在内网检索里同时匹配 `search_text` 分词与两项卖家说明（不改 `search_text` 投影）。**不修改 feed 的 `id` 语义、不新增表、不新增迁移**。Node 不直连 MySQL；v2.1.0 不持久化 chat 会话（单次请求由 `session_id`/`context.history` 重建）。如果后续确需会话/问答存储，优先复用 MySQL（由 Spring 拥有并代查，或使用独立库），不要为此引入 Redis/向量库。
+- 系统提示词涵盖「规格细节」「定制」「售后」；不提供加购/下单/支付/改库存/提交售后/同意退款等写工具，也**不能通过 ACP/Cart/Checkout 下单定制商品**——符合条件的回答只按商品 `customization_description` 说明并引导回 Web 商品详情页。商品自家 `aftersale_policy` 优先于店铺通用售后政策，政策没有写到的不得承诺。工具结果/商品描述/订单与售后字段是事实源，无数据不能编造；工具调用上限 6、默认总预算 8 秒、单请求并发上限 4。设计和验收边界见[《v2.1.X 商家智能体实现说明》](../simple-shop-doc/阶段五/阶段五-v2.1.X-商家智能体实现说明.md)。
+- 测试不调付费模型：`AgentChatApiTest` 用 mock Node 客户端覆盖协议/校验/上游失败与「无幂等头、无 history 的测试连接报文」，`HttpAgentChatClientTest` 用本机 HTTP stub 覆盖 Spring→Node JSON/token 契约，`AgentProductSpecToolApiTest` 覆盖 token/规格详情/搜索/下架/缺货变体与两项卖家说明的检索；v2.1.1 的 `AgentOrderToolApiTest` 覆盖 token、字段白名单、Web 订单 404、空售后、一单多条及售后单对应订单项；真实 DeepSeek 链路在部署联调时另验，不把 key 带进 CI。
 - **v2.1.1 售后**：新增三个只读工具——`get_order_info` / `get_aftersale_info`（只接受订单号，且只查 `source = AGENT` 的订单；Web 订单与不存在同样 404）与 `get_store_policy`（Node 本地 `store-policy.ts`，四主题：`aftersale` / `shipping` / `invoice` / `order`）。对应内部接口 `GET /api/internal/agent-tools/orders/{orderNo}` 与 `.../orders/{orderNo}/aftersale`（仍只认 `X-Agent-Internal-Token`、`@Hidden`，不进 openapi/api-contract）；出参白名单不含收货人姓名/电话/地址、买家标识、售后申请文案。`AgentOrderToolPort`（`order.api`，由 `order.service.AgentOrderToolAdapter` 实现）与 `AgentAftersaleToolPort`（`aftersale.api`，由 `aftersale.service.AgentAftersaleToolAdapter` 实现）隔离领域内部，agent 只依赖两份 api；`AftersaleRepository.findByOrderIdOrderByCreateAtDescIdDesc` 为唯一新增查询方法。时间仍 UTC（无时区后缀，模型按提示词换算北京时间），订单/售后状态与结果的中文标签由后端给出；不新增表与迁移。
+- **v2.1.3 定制接入与售后完善**：商品详情/搜索出参补 `customization_description` 与 `aftersale_policy`；节点提示词增加定制原文、回 Web 下单、商品专属政策优先等规则。订单明细补 `product_id`（feed SKU id），售后单补 `item_index`（从 1 起，对应订单 items 顺序）、`product_id`、`goods_name`、`sku_spec`，仍不暴露订单项内部 id、买家与收货人信息。feed 描述在有定制说明时追加定制原文与回 Web 端下单提示；只读、不新增工具或迁移。
 
 ### 售后
 

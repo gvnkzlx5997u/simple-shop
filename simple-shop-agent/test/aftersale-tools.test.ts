@@ -19,6 +19,7 @@ const ORDER: OrderInfo = {
     {
       goods_name: "保温杯",
       sku_spec: "雾蓝 / 500ml",
+      product_id: "SKU-1",
       quantity: 1,
       unit_price_cents: 6990,
       subtotal_cents: 6990,
@@ -38,6 +39,10 @@ const AFTERSALES: AftersaleList = {
       refund_amount_cents: 6990,
       refunded_at: "2026-12-17T04:00:00",
       created_at: "2026-12-17T03:00:00",
+      item_index: 1,
+      product_id: "SKU-1",
+      goods_name: "保温杯",
+      sku_spec: "雾蓝 / 500ml",
     },
     {
       aftersale_no: "AS-P-1",
@@ -48,6 +53,10 @@ const AFTERSALES: AftersaleList = {
       refund_amount_cents: null,
       refunded_at: null,
       created_at: "2026-12-17T05:00:00",
+      item_index: 1,
+      product_id: "SKU-1",
+      goods_name: "保温杯",
+      sku_spec: "雾蓝 / 500ml",
     },
   ],
 };

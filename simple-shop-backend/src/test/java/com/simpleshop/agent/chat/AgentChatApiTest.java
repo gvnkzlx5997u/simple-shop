@@ -29,7 +29,7 @@ import com.simpleshop.common.auth.AgentKeyStore;
 import com.simpleshop.testing.DataLayerTestBase;
 
 /**
- * 商家智能体协议入口：既有鉴权/版本/幂等不重写，只验证网关的对外形状与转发边界。
+ * 商家智能体协议入口：既有鉴权/版本不重写，chat 不走幂等缓存；只验证网关的对外形状与转发边界。
  *
  * <p>Node 服务在这里被 mock；真实模型链路在部署联调时另验，CI 不调付费模型、不持有密钥。
  */
@@ -50,7 +50,7 @@ class AgentChatApiTest extends DataLayerTestBase {
     }
 
     @Test
-    @DisplayName("无密钥 401、缺版本头 400、POST 缺幂等键 400：都是协议错误对象")
+    @DisplayName("无密钥 401、缺版本头 400：都是协议错误对象")
     void guardsChatEndpoint() throws Exception {
         MvcResult anonymous = mockMvc.perform(withBody(post("/api/agent/chat"), validBody()))
                 .andReturn();
@@ -61,13 +61,29 @@ class AgentChatApiTest extends DataLayerTestBase {
                                 .header("Authorization", "Bearer " + RAW_KEY))
                 .andReturn();
         assertProtocolError(noVersion, 400, "INVALID_PARAMS", "$.headers.API-Version");
+    }
 
-        MvcResult noIdempotency = mockMvc.perform(
-                        withBody(post("/api/agent/chat"), validBody())
-                                .header("Authorization", "Bearer " + RAW_KEY)
-                                .header("API-Version", VERSION))
-                .andReturn();
-        assertProtocolError(noIdempotency, 400, "INVALID_PARAMS", "Idempotency-Key");
+    @Test
+    @DisplayName("平台测试连接报文：无 Idempotency-Key、context 只有 product_id，也正常转发")
+    void acceptsPlatformProbeBody() throws Exception {
+        when(chatClient.chat(anyString(), any())).thenReturn(
+                new AgentChatResponse("支持定制，售后政策详见商品说明。", List.of("SKU-CUP-BLUE-500")));
+        String probe = """
+                {
+                  "session_id": "test",
+                  "question": "请问这款「保温杯」支持刻字或定制吗？保修和售后政策是什么？",
+                  "context": {"product_id": "SKU-CUP-BLUE-500"}
+                }
+                """;
+
+        mockMvc.perform(chatRequest(probe))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("支持定制，售后政策详见商品说明。"));
+
+        ArgumentCaptor<AgentChatRequest> captured = ArgumentCaptor.forClass(AgentChatRequest.class);
+        verify(chatClient).chat(anyString(), captured.capture());
+        assertThat(captured.getValue().context().productId()).isEqualTo("SKU-CUP-BLUE-500");
+        assertThat(captured.getValue().context().history()).isNull();
     }
 
     @Test
@@ -76,8 +92,7 @@ class AgentChatApiTest extends DataLayerTestBase {
         when(chatClient.chat(anyString(), any())).thenReturn(
                 new AgentChatResponse("雾蓝 500ml 售价 69.90 元，库存 12 件。", List.of("SKU-CUP-BLUE-500")));
 
-        MvcResult result = mockMvc.perform(chatRequest(validBody())
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+        MvcResult result = mockMvc.perform(chatRequest(validBody()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value("雾蓝 500ml 售价 69.90 元，库存 12 件。"))
                 .andExpect(jsonPath("$.products[0]").value("SKU-CUP-BLUE-500"))
@@ -96,10 +111,11 @@ class AgentChatApiTest extends DataLayerTestBase {
     }
 
     @Test
-    @DisplayName("同一 Idempotency-Key 的重复请求回放结果，只调用一次 Node")
-    void replaysIdempotentChat() throws Exception {
+    @DisplayName("chat 不要求也不使用幂等键：带同一 Idempotency-Key 也每次重新调用 Node")
+    void chatDoesNotUseIdempotency() throws Exception {
         when(chatClient.chat(anyString(), any())).thenReturn(
-                new AgentChatResponse("有货。", List.of("SKU-CUP-BLUE-500")));
+                new AgentChatResponse("第一次。", List.of("SKU-CUP-BLUE-500")),
+                new AgentChatResponse("第二次。", List.of("SKU-CUP-BLUE-500")));
         String key = UUID.randomUUID().toString();
 
         MvcResult first = mockMvc.perform(chatRequest(validBody()).header("Idempotency-Key", key))
@@ -107,10 +123,10 @@ class AgentChatApiTest extends DataLayerTestBase {
         MvcResult second = mockMvc.perform(chatRequest(validBody()).header("Idempotency-Key", key))
                 .andExpect(status().isOk()).andReturn();
 
-        assertThat(second.getResponse().getContentAsString())
-                .isEqualTo(first.getResponse().getContentAsString());
-        assertThat(second.getResponse().getHeader("Idempotent-Replayed")).isEqualTo("true");
-        verify(chatClient, times(1)).chat(anyString(), any());
+        assertThat(first.getResponse().getContentAsString()).contains("第一次");
+        assertThat(second.getResponse().getContentAsString()).contains("第二次");
+        assertThat(second.getResponse().getHeader("Idempotent-Replayed")).isNull();
+        verify(chatClient, times(2)).chat(anyString(), any());
     }
 
     @Test
@@ -134,8 +150,7 @@ class AgentChatApiTest extends DataLayerTestBase {
     void hidesUpstreamFailure() throws Exception {
         when(chatClient.chat(anyString(), any())).thenThrow(new RuntimeException("upstream-secret-detail"));
 
-        MvcResult result = mockMvc.perform(chatRequest(validBody())
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+        MvcResult result = mockMvc.perform(chatRequest(validBody()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.type").value("processing_error"))
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
@@ -172,7 +187,7 @@ class AgentChatApiTest extends DataLayerTestBase {
     }
 
     private void assertInvalid(String body, String param) throws Exception {
-        mockMvc.perform(chatRequest(body).header("Idempotency-Key", UUID.randomUUID().toString()))
+        mockMvc.perform(chatRequest(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value("invalid_request"))
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMS"))

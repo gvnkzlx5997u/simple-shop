@@ -103,7 +103,7 @@ public class FeedQueryAdapter implements FeedQueryPort, AgentProductSpecPort {
             return List.of();
         }
         Page<GoodsSpu> page = spus.findAll(
-                GoodsSpecifications.search(GoodsStatus.ON_SALE, null, null, 0, terms),
+                GoodsSpecifications.agentSearch(terms),
                 PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, "createAt")
                         .and(Sort.by(Sort.Direction.ASC, "id"))));
         if (page.getContent().isEmpty()) {
@@ -158,7 +158,9 @@ public class FeedQueryAdapter implements FeedQueryPort, AgentProductSpecPort {
                 sku.getSpu().getCategory().getL1().getName(),
                 sku.getSpu().getCategory().getName(),
                 sku.getSpu().getCreateAt(),
-                latest(sku.getSpu().getUpdateAt(), sku.getUpdateAt()));
+                latest(sku.getSpu().getUpdateAt(), sku.getUpdateAt()),
+                sku.getSpu().getCustomizationDescription(),
+                sku.getSpu().getAftersalePolicy());
     }
 
     /** 图集按 sort_no 保序；款的主图在 sort_no 里排第一，不需要额外标记。 */

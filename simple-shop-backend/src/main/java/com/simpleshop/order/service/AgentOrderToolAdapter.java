@@ -51,6 +51,8 @@ public class AgentOrderToolAdapter implements AgentOrderToolPort {
                 order.getLogisticsRemark(),
                 order.getItems().stream()
                         .map(item -> new AgentOrderToolItem(
+                                item.getId(),
+                                item.getSkuId(),
                                 item.getGoodsName(),
                                 item.getSkuSpec(),
                                 item.getUnitPrice(),

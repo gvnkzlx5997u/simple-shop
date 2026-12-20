@@ -25,7 +25,7 @@ import com.simpleshop.common.auth.AgentPaths;
 import com.simpleshop.common.web.CachedBodyRequestWrapper;
 
 /**
- * 幂等过滤器：只作用于智能体的 POST。
+ * 幂等过滤器：只作用于智能体的交易类 POST；chat 是只读问答，不要求也不使用幂等缓存。
  *
  * <p>为什么是过滤器而不是拦截器/切面：要在控制器读请求体之前把 body 缓存下来算指纹，
  * 又要在响应写出前截住 body 存快照。拦截器拿到的请求对象已经无法替换，切面只能包方法、
@@ -55,7 +55,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !METHODS.contains(request.getMethod())
-                || !AgentPaths.isAgentPath(request.getRequestURI());
+                || !AgentPaths.isAgentPath(request.getRequestURI())
+                // chat 是只读问答，不属于交易类 POST：平台不带幂等头，也不应回放旧答案。
+                || AgentPaths.isChatPath(request.getRequestURI());
     }
 
     @Override

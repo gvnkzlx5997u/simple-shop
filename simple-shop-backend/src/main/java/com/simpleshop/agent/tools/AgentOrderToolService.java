@@ -56,8 +56,9 @@ public class AgentOrderToolService {
 
     public AgentAftersaleList getAftersale(String orderNo) {
         AgentOrderToolData order = requireAgentOrder(orderNo);
+        List<AgentOrderToolItem> items = order.items();
         List<AgentAftersaleItem> rows = aftersales.findByOrderId(order.orderId()).stream()
-                .map(AgentOrderToolService::aftersale)
+                .map(row -> aftersale(row, items))
                 .toList();
         return new AgentAftersaleList(order.orderNo(), rows);
     }
@@ -77,11 +78,20 @@ public class AgentOrderToolService {
         int subtotal = Cents.fromYuan(
                 item.unitPrice().multiply(BigDecimal.valueOf(item.quantity())));
         return new AgentOrderItemInfo(
-                item.goodsName(), item.skuSpec(), item.quantity(), unitPrice, subtotal);
+                item.goodsName(), item.skuSpec(), item.skuId(), item.quantity(), unitPrice, subtotal);
     }
 
-    private static AgentAftersaleItem aftersale(AgentAftersaleToolRow row) {
+    private static AgentAftersaleItem aftersale(
+            AgentAftersaleToolRow row, List<AgentOrderToolItem> items) {
         AftersaleResult result = row.result();
+        int index = -1;
+        for (int candidate = 0; candidate < items.size(); candidate++) {
+            if (items.get(candidate).orderItemId().equals(row.orderItemId())) {
+                index = candidate;
+                break;
+            }
+        }
+        AgentOrderToolItem item = index < 0 ? null : items.get(index);
         return new AgentAftersaleItem(
                 row.aftersaleNo(),
                 row.status().name(),
@@ -90,7 +100,11 @@ public class AgentOrderToolService {
                 result == null ? null : aftersaleResultLabel(result),
                 row.refundAmount() == null ? null : Cents.fromYuan(row.refundAmount()),
                 row.refundedAt(),
-                row.createAt());
+                row.createAt(),
+                item == null ? null : index + 1,
+                item == null ? null : item.skuId(),
+                item == null ? null : item.goodsName(),
+                item == null ? null : item.skuSpec());
     }
 
     /** 与买家端展示文案同口径；放在后端，模型不必自行猜状态含义。 */

@@ -13,6 +13,7 @@ import java.util.Map;
  *
  * <p>{@code productAttributes}（款级描述性属性）与 {@code variantAttributes}（变体规格）
  * 分开给：合并成一个对象的优先级是 feed 的展示决策，不在这里定。
+ * 两项卖家说明随款级行带出，只供商家智能体工具读取；feed 是否展示由出站层决定。
  */
 public record FeedSkuRow(
         String skuId,
@@ -29,7 +30,9 @@ public record FeedSkuRow(
         String categoryL1Name,
         String categoryL2Name,
         LocalDateTime createAt,
-        LocalDateTime updateAt) {
+        LocalDateTime updateAt,
+        String customizationDescription,
+        String aftersalePolicy) {
 
     public FeedSkuRow {
         galleryImageUrls = galleryImageUrls == null ? List.of() : List.copyOf(galleryImageUrls);

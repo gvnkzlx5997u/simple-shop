@@ -43,7 +43,7 @@ export function createSpecTools(
     name: "search_product_specs",
     label: "搜索商品规格",
     description:
-      "按关键词搜索当前在售商品，返回候选 SKU、规格、价格（分）、库存与是否可购买。没有明确 product_id 或需要比较多个商品时先调用本工具。",
+      "按关键词搜索当前在售商品，返回候选 SKU、规格、价格（分）、库存、是否可购买，以及卖家配置的定制说明与商品售后政策。没有明确 product_id 或需要比较多个商品时先调用本工具；回答定制或专属售后政策前，仍要按候选的 product_id 调用 get_sku_specs 核实。",
     parameters: searchParameters,
     execute: async (_toolCallId, params, signal) => {
       const data = await shop.search(params.keyword, params.limit ?? 8, signal);
@@ -63,7 +63,7 @@ export function createSpecTools(
     name: "get_sku_specs",
     label: "读取 SKU 规格",
     description:
-      "按精确的 feed SKU id 读取当前商品详情：款名、类别、描述文本、该变体规格、款级属性、当前价格（分）/库存/是否可购买，以及同款全部变体的规格列表。",
+      "按精确的 feed SKU id 读取当前商品详情：款名、类别、描述文本、卖家配置的定制说明（customization_description）与商品售后政策（aftersale_policy）、该变体规格、款级属性、当前价格（分）/库存/是否可购买，以及同款全部变体的规格列表。",
     parameters: skuParameters,
     execute: async (_toolCallId, params, signal) => {
       const data = await shop.getSku(params.product_id, signal);

@@ -72,7 +72,7 @@ class AgentFeedServiceTest {
         AgentFeedResponse response = service(new FeedSkuRow(
                 "SKU-1", "SPU-1", "  ", "保温杯",
                 null, Map.of(), Map.of(), new BigDecimal("12.34"), 7,
-                null, List.of(), "水具", "保温杯", CREATED, CREATED))
+                null, List.of(), "水具", "保温杯", CREATED, CREATED, null, null))
                 .feed(null, null);
 
         AgentFeedProduct product = response.products().get(0);
@@ -84,13 +84,48 @@ class AgentFeedServiceTest {
     }
 
     @Test
+    @DisplayName("有定制说明：保留原描述并在末尾补上需回 Web 端下单的引导")
+    void appendsCustomizationGuide() {
+        AgentFeedProduct product = service(new FeedSkuRow(
+                "SKU-1", "SPU-1", null, "保温杯", "316 不锈钢内胆",
+                Map.of(), Map.of(), new BigDecimal("89.00"), 3,
+                null, List.of(), "水具", "保温杯", CREATED, CREATED,
+                "支持杯身刻字，最多 8 个字", "不支持无理由退换"))
+                .feed(null, null).products().get(0);
+
+        assertThat(product.description()).isEqualTo(
+                "316 不锈钢内胆\n\n定制说明：支持杯身刻字，最多 8 个字。如需定制，需回 Web 端下单。");
+    }
+
+    @Test
+    @DisplayName("定制说明为 null 时描述保持原文，不追加空标注")
+    void leavesDescriptionWithoutNotes() {
+        AgentFeedProduct product = service(row("SKU-1")).feed(null, null).products().get(0);
+        assertThat(product.description()).isEqualTo("描述");
+    }
+
+    @Test
+    @DisplayName("卖家原文已含 Web 下单提示时只追加一次，不重复")
+    void keepsSingleWebGuide() {
+        AgentFeedProduct product = service(new FeedSkuRow(
+                "SKU-1", "SPU-1", null, "保温杯", "描述",
+                Map.of(), Map.of(), new BigDecimal("89.00"), 3,
+                null, List.of(), "水具", "保温杯", CREATED, CREATED,
+                "支持杯身刻字，需回 Web 端下单", null))
+                .feed(null, null).products().get(0);
+
+        assertThat(product.description())
+                .isEqualTo("描述\n\n定制说明：支持杯身刻字，需回 Web 端下单。");
+    }
+
+    @Test
     @DisplayName("变体主图排第一，其后款图集，按 URL 去重")
     void ordersAndDeduplicatesImages() {
         AgentFeedResponse response = service(new FeedSkuRow(
                 "SKU-1", "SPU-1", null, "保温杯", "描述",
                 Map.of(), Map.of(), new BigDecimal("89.00"), 3,
                 "/media/sku.png", List.of("/media/main.png", "/media/sku.png", "/media/detail.png"),
-                "水具", "保温杯", CREATED, CREATED))
+                "水具", "保温杯", CREATED, CREATED, null, null))
                 .feed(null, null);
 
         assertThat(response.products().get(0).images())
@@ -108,7 +143,7 @@ class AgentFeedServiceTest {
                 ordered("材质", "316不锈钢", "颜色", "白色"),
                 ordered("颜色", "黑", "容量", "500ml"),
                 new BigDecimal("89.00"), 3,
-                null, List.of(), "水具", "保温杯", CREATED, CREATED);
+                null, List.of(), "水具", "保温杯", CREATED, CREATED, null, null);
 
         AgentFeedProduct product = service(row).feed(null, null).products().get(0);
 
@@ -124,7 +159,7 @@ class AgentFeedServiceTest {
         AgentFeedProduct product = service(new FeedSkuRow(
                 "SKU-1", "SPU-1", null, "保温杯", "描述",
                 Map.of(), Map.of(), new BigDecimal("89.00"), 0,
-                null, List.of(), "水具", "保温杯", CREATED, CREATED))
+                null, List.of(), "水具", "保温杯", CREATED, CREATED, null, null))
                 .feed(null, null).products().get(0);
 
         assertThat(product.stock()).isZero();
@@ -144,7 +179,7 @@ class AgentFeedServiceTest {
         return new FeedSkuRow(
                 skuId, "SPU-1", null, "保温杯", "描述",
                 Map.of(), Map.of(), new BigDecimal("89.00"), 3,
-                null, List.of(), "水具", "保温杯", CREATED, CREATED);
+                null, List.of(), "水具", "保温杯", CREATED, CREATED, null, null);
     }
 
     private static AgentException errorOf(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {

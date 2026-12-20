@@ -10,6 +10,8 @@ const DETAIL: SkuSpecs = {
   name: "保温杯",
   category: "水具/保温杯",
   description: "316不锈钢",
+  customization_description: "支持杯身刻字，最多 8 个字；需回 Web 端下单。",
+  aftersale_policy: "7 天无理由退换，保修 1 年。",
   price_cents: 5990,
   stock: 3,
   purchasable: true,
@@ -26,6 +28,8 @@ function fakeShop(): ShopToolsClient {
         sku: "CUP-1",
         name: "保温杯",
         category: "水具/保温杯",
+        customization_description: "支持杯身刻字，最多 8 个字；需回 Web 端下单。",
+        aftersale_policy: "7 天无理由退换，保修 1 年。",
         specs: { 容量: "500ml" },
         price_cents: 5990,
         stock: 3,
@@ -49,5 +53,15 @@ describe("createSpecTools", () => {
 
     await tools[1]!.execute("call-2", { product_id: "SKU-1" }, undefined);
     expect(observed).toEqual(new Set(["SKU-1"]));
+  });
+
+  it("passes seller customization and aftersale policy text through the tool result", async () => {
+    const tools = createSpecTools(fakeShop(), new Set<string>()) as AgentTool<any>[];
+    const result = await tools[1]!.execute("call-1", { product_id: "SKU-1" }, undefined);
+    const text = (result.content[0] as { text?: string }).text ?? "{}";
+    const payload = JSON.parse(text);
+
+    expect(payload.customization_description).toBe("支持杯身刻字，最多 8 个字；需回 Web 端下单。");
+    expect(payload.aftersale_policy).toBe("7 天无理由退换，保修 1 年。");
   });
 });
