@@ -16,6 +16,7 @@ import com.simpleshop.common.audit.OperationLogService;
 import com.simpleshop.goods.dto.GoodsDetailData;
 import com.simpleshop.goods.dto.GoodsPublishRequest;
 import com.simpleshop.goods.dto.GoodsSkuRequest;
+import com.simpleshop.goods.dto.GoodsUpdateRequest;
 import com.simpleshop.goods.entity.GoodsContentBlock;
 import com.simpleshop.goods.entity.GoodsImage;
 import com.simpleshop.goods.entity.GoodsSku;
@@ -98,6 +99,9 @@ public class SellerGoodsServiceImpl implements SellerGoodsService {
         spu.applyContent(
                 descriptionText, attributes,
                 GoodsSearchTextBuilder.build(name, descriptionText, attributes, plan.skus()));
+        spu.applyNotes(
+                GoodsRules.customText(request.customizationDescription()),
+                GoodsRules.customText(request.aftersalePolicy()));
 
         // 主键是应用分配的，Spring Data 会走 merge：必须接住返回的受管实例，
         // 否则 @PrePersist 写入的 create_at/update_at 留在副本上，响应里会是 null。
@@ -117,6 +121,53 @@ public class SellerGoodsServiceImpl implements SellerGoodsService {
         }
 
         audit.log(OperationLogService.PUBLISH_GOODS,
+                OperationLogService.TARGET_GOODS, spu.getId());
+        return catalog.detail(spu);
+    }
+
+    /**
+     * 发布后编辑款级字段。SKU、价格与库存不变：价格与规格是订单、购物车的快照来源，
+     * 发布后改价会让在途数据出现两套价；描述块整批替换，其余字段按提交值覆盖。
+     */
+    @Override
+    @Transactional
+    public GoodsDetailData edit(String id, GoodsUpdateRequest request) {
+        String name = GoodsRules.name(request.name());
+        CategoryL2 category = requireLeafCategory(request.categoryId());
+        GoodsPublishPreparer.Prepared prepared = preparer.prepare(
+                null, List.of(), request.description());
+        List<String> textBlocks = textBlocksOf(prepared.blocks());
+        if (textBlocks.isEmpty()) {
+            throw new BusinessException(ErrorCode.GOODS_DESCRIPTION_INVALID,
+                    "at least one text description block is required");
+        }
+        String descriptionText = GoodsSearchTextBuilder.descriptionText(textBlocks);
+        List<SpecItem> attributes = GoodsRules.attributes(request.attributes());
+        String customizationDescription =
+                GoodsRules.customText(request.customizationDescription());
+        String aftersalePolicy = GoodsRules.customText(request.aftersalePolicy());
+
+        GoodsSpu spu = lockSpu(id);
+        List<GoodsSku> variants = skus.findBySpu_IdOrderBySortNoAsc(spu.getId());
+        spu.editBasics(
+                name, category, descriptionText, attributes,
+                GoodsSearchTextBuilder.build(name, descriptionText, attributes, variants),
+                customizationDescription, aftersalePolicy);
+        spus.saveAndFlush(spu);
+
+        // 描述块整体替换：先删并落库，再插新块，避免同一 (款, sort_no) 撞唯一键。
+        List<GoodsContentBlock> oldBlocks =
+                contentBlocks.findBySpu_IdOrderBySortNoAsc(spu.getId());
+        if (!oldBlocks.isEmpty()) {
+            contentBlocks.deleteAll(oldBlocks);
+            contentBlocks.flush();
+        }
+        List<GoodsContentBlock> freshBlocks = blockRows(spu, prepared.blocks());
+        if (!freshBlocks.isEmpty()) {
+            contentBlocks.saveAllAndFlush(freshBlocks);
+        }
+
+        audit.log(OperationLogService.UPDATE_GOODS,
                 OperationLogService.TARGET_GOODS, spu.getId());
         return catalog.detail(spu);
     }

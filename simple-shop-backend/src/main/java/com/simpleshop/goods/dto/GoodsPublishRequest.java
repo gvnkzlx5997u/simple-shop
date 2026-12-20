@@ -36,6 +36,12 @@ public record GoodsPublishRequest(
         @Size(max = 20, message = "must contain at most 20 items")
         List<SpecItemRequest> attributes,
 
+        @JsonProperty("customization_description")
+        String customizationDescription,
+
+        @JsonProperty("aftersale_policy")
+        String aftersalePolicy,
+
         @JsonProperty("skus")
         @NotEmpty(message = "must not be empty")
         @Valid

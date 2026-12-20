@@ -10,6 +10,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import StatusTag from '../components/common/StatusTag.vue'
 import CategoryCascadeSelect from '../components/goods/CategoryCascadeSelect.vue'
 import DescriptionBlocks from '../components/goods/DescriptionBlocks.vue'
+import GoodsEditModal from '../components/goods/GoodsEditModal.vue'
 import OrderList from '../components/order/OrderList.vue'
 import {
   GOODS_STATUS_LABELS,
@@ -91,7 +92,7 @@ const statusBadges = computed(() => {
 /** 手动下架是终态，库存只读；在售与可补货的已下架都能改。 */
 const stockEditable = computed(() => isOnSale.value || canRestock.value)
 
-/** 款级属性（材质、保温时长……）：发布时确定，之后不可改，这里只做展示。 */
+/** 款级属性（材质、保温时长……）：可在「编辑商品」弹窗里改，这里只做展示。 */
 const attrEntries = computed(() => Object.entries(goods.value?.attributes ?? {}))
 
 // ---- 商品操作：手动下架（终态，没有重新上架） ----
@@ -99,6 +100,12 @@ const attrEntries = computed(() => Object.entries(goods.value?.attributes ?? {})
 const offShelfPending = ref(false)
 
 const busy = ref(false)
+const editOpen = ref(false)
+
+function onGoodsSaved(updated: GoodsDetailData): void {
+  goods.value = updated
+  editOpen.value = false
+}
 
 // ---- 大图与图集切换:默认主图,点击缩略图切换;路由切换商品时回默认 ----
 
@@ -123,6 +130,7 @@ function onHeroError(): void {
 watch(goodsId, () => {
   selectedImageUrl.value = null
   heroFailed.value = false
+  editOpen.value = false
 })
 
 async function onConfirmOffShelf(): Promise<void> {
@@ -223,10 +231,22 @@ async function saveCategory(): Promise<void> {
   <div class="flex flex-col gap-4">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-lg font-semibold">商品详情</h1>
-      <RouterLink to="/" class="btn btn-sm btn-outline">
-        <AppIcon name="arrow-left" />
-        返回列表
-      </RouterLink>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          :disabled="busy || !goods"
+          data-testid="open-edit-goods"
+          @click="editOpen = true"
+        >
+          <AppIcon name="edit" />
+          编辑商品
+        </button>
+        <RouterLink to="/" class="btn btn-sm btn-outline">
+          <AppIcon name="arrow-left" />
+          返回列表
+        </RouterLink>
+      </div>
     </header>
 
     <div v-if="error" role="alert" class="alert alert-error alert-soft text-sm">
@@ -465,6 +485,22 @@ async function saveCategory(): Promise<void> {
       </section>
 
       <section class="panel">
+        <h2 class="mb-3 text-base font-semibold">定制描述</h2>
+        <p v-if="goods.customization_description" class="m-0 whitespace-pre-line break-words text-sm" data-testid="goods-customization">
+          {{ goods.customization_description }}
+        </p>
+        <p v-else class="m-0 text-sm text-base-content/60">未配置（买家端与智能体都看不到）</p>
+      </section>
+
+      <section class="panel">
+        <h2 class="mb-3 text-base font-semibold">售后政策</h2>
+        <p v-if="goods.aftersale_policy" class="m-0 whitespace-pre-line break-words text-sm" data-testid="goods-aftersale-policy">
+          {{ goods.aftersale_policy }}
+        </p>
+        <p v-else class="m-0 text-sm text-base-content/60">未配置（买家端与智能体都看不到）</p>
+      </section>
+
+      <section class="panel">
         <h2 class="mb-3 text-base font-semibold">商品描述</h2>
         <DescriptionBlocks v-if="goods.description.length > 0" :blocks="goods.description" />
         <p v-else class="text-sm text-base-content/60">{{ M10.emptyDescription }}</p>
@@ -484,6 +520,14 @@ async function saveCategory(): Promise<void> {
         />
       </section>
     </template>
+
+    <GoodsEditModal
+      v-if="goods"
+      :open="editOpen"
+      :goods="goods"
+      @saved="onGoodsSaved"
+      @cancel="editOpen = false"
+    />
 
     <ConfirmDialog
       :open="offShelfPending"

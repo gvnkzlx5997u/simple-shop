@@ -24,10 +24,10 @@ describe('endpoints', () => {
 })
 
 describe('codes', () => {
-  it('65 个码位唯一，且每个都有 HTTP 状态', () => {
+  it('66 个码位唯一，且每个都有 HTTP 状态', () => {
     const values = Object.values(ApiCode)
-    expect(values).toHaveLength(65)
-    expect(new Set(values).size).toBe(65)
+    expect(values).toHaveLength(66)
+    expect(new Set(values).size).toBe(66)
     for (const value of values) {
       expect(ERROR_HTTP_STATUS[value]).toBeTypeOf('number')
     }

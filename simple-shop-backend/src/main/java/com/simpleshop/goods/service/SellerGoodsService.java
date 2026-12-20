@@ -2,6 +2,7 @@ package com.simpleshop.goods.service;
 
 import com.simpleshop.goods.dto.GoodsDetailData;
 import com.simpleshop.goods.dto.GoodsPublishRequest;
+import com.simpleshop.goods.dto.GoodsUpdateRequest;
 
 /**
  * 卖家商品写操作：发布、库存、下架与改挂。
@@ -18,4 +19,7 @@ public interface SellerGoodsService {
     GoodsDetailData offShelf(String id);
 
     GoodsDetailData changeCategory(String id, String categoryId);
+
+    /** 发布后编辑款级字段（名称、类别、描述、属性、定制描述与售后政策）；不含 SKU、价格与库存。 */
+    GoodsDetailData edit(String id, GoodsUpdateRequest request);
 }

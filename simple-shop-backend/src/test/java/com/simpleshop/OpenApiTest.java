@@ -42,6 +42,14 @@ class OpenApiTest extends ApiTestBase {
                 .path("properties").has("address_id")).isTrue();
         assertThat(document.path("components").path("schemas").path("OrderAddressData")
                 .path("properties").has("receiver_address")).isTrue();
+        // v2.1.2：款级定制描述/售后政策与发布后编辑操作
+        assertThat(document.path("components").path("schemas").path("GoodsDetailData")
+                .path("properties").has("customization_description")).isTrue();
+        assertThat(document.path("components").path("schemas").path("GoodsDetailData")
+                .path("properties").has("aftersale_policy")).isTrue();
+        assertThat(document.path("components").path("schemas").path("GoodsUpdateRequest")
+                .path("properties").has("customization_description")).isTrue();
+        assertThat(document.path("paths").path("/api/seller/goods/{id}").has("put")).isTrue();
         assertThat(body).contains(
                 // 公共
                 "/api/public/health",

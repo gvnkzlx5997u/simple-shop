@@ -2,6 +2,7 @@ import { request } from './http'
 import type {
   GoodsDetailData,
   GoodsPublishRequest,
+  GoodsUpdateRequest,
   GoodsStatus,
   GoodsSummaryData,
   OffShelfReason,
@@ -32,6 +33,15 @@ export function listGoods(query: GoodsListQuery = {}): Promise<PageResponse<Good
 /** 发布商品；返回发布后的商品详情。 */
 export function publishGoods(payload: GoodsPublishRequest): Promise<GoodsDetailData> {
   return request<GoodsDetailData>({ method: 'post', url: GOODS_PATH, data: payload })
+}
+
+/** 发布后编辑款级字段（名称、类别、描述、属性与定制描述/售后政策）；SKU、价格与库存不变。 */
+export function updateGoods(id: string, payload: GoodsUpdateRequest): Promise<GoodsDetailData> {
+  return request<GoodsDetailData>({
+    method: 'put',
+    url: GOODS_PATH + '/' + encodeURIComponent(id),
+    data: payload,
+  })
 }
 
 /** 商品详情；商品不存在返回 20011 + HTTP 404。 */

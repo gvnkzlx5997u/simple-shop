@@ -22,6 +22,8 @@ public final class GoodsRules {
     public static final int MAX_NAME_LENGTH = 50;
     public static final int MAX_DESCRIPTION_TEXT_LENGTH = 1000;
     public static final int MAX_ATTRIBUTES = 20;
+    /** 定制描述、售后政策各自的长度上限（按 Unicode 码点）。 */
+    public static final int MAX_CUSTOM_TEXT_LENGTH = 500;
     public static final int MAX_SKUS = 20;
     public static final int MAX_SPECS = 5;
     public static final int MAX_ATTRIBUTE_KEY_LENGTH = 20;
@@ -89,6 +91,20 @@ public final class GoodsRules {
             throw new BusinessException(ErrorCode.GOODS_DESCRIPTION_INVALID);
         }
         return raw;
+    }
+
+    /** 定制描述 / 售后政策：可选，留空存 null；≤500 码点，不含控制字符与尖括号。 */
+    public static String customText(String raw) {
+        String value = TextRules.trimToNull(raw);
+        if (value == null) {
+            return null;
+        }
+        if (TextRules.charCount(value) > MAX_CUSTOM_TEXT_LENGTH
+                || TextRules.containsDisallowedControlChar(value)
+                || TextRules.containsAngleBracket(value)) {
+            throw new BusinessException(ErrorCode.GOODS_CUSTOM_TEXT_INVALID);
+        }
+        return value;
     }
 
     /** 款级描述性属性：key 不重复，顺序保留。空列表合法。 */

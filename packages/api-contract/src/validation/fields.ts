@@ -14,6 +14,7 @@ export const LIMITS = {
   aftersaleImageMaxBytes: 5 * 1024 * 1024,
   goodsNameMax: 50,
   goodsDescriptionTotalMax: 1000,
+  goodsCustomTextMax: 500,
   goodsGalleryMax: 8,
   goodsImageTotalMax: 9,
   categoryNameMax: 50,

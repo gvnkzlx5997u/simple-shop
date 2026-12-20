@@ -236,6 +236,7 @@ test.describe('14 商品 SKU', () => {
     await sellerLoginUi(page);
     await page.goto(`${SELLER_URL}/publish`);
     await page.locator('#goods-name').fill(name);
+    await openSkuModal(page);
     await addAxis(page, '颜色', ['黑', '白']);
     await expect(page.getByTestId('sku-row')).toHaveCount(2);
 
@@ -252,6 +253,7 @@ test.describe('14 商品 SKU', () => {
 
     await page.getByTestId('sku-row-price').nth(1).fill('99.00');
     await page.getByTestId('sku-row-stock').nth(1).fill('2');
+    await closeSkuModal(page);
     await submitPublish(page);
 
     const summary = await findSellerSummary(name);
@@ -270,6 +272,7 @@ test.describe('14 商品 SKU', () => {
     await sellerLoginUi(page);
     await page.goto(`${SELLER_URL}/publish`);
     await page.locator('#goods-name').fill(name);
+    await openSkuModal(page);
     await addAxis(page, '颜色', ['黑', '白']);
 
     await page.getByTestId('sku-row-price').first().fill('77.00');
@@ -284,6 +287,7 @@ test.describe('14 商品 SKU', () => {
 
     await page.getByTestId('sku-row-price').nth(1).fill('66.00');
     await page.getByTestId('sku-row-stock').nth(1).fill('1');
+    await closeSkuModal(page);
     await submitPublish(page);
 
     const summary = await findSellerSummary(name);
@@ -374,6 +378,18 @@ test.describe('14 商品 SKU', () => {
     expect(foreign.status).toBe(404);
     expect(foreign.body.code).toBe(20030);
   });
+
+  /** 打开发布页的规格与变体弹窗（规格矩阵在 Modal 里编辑）。 */
+  async function openSkuModal(page: Page) {
+    await page.getByTestId('sku-open-modal').click();
+    await expect(page.getByTestId('sku-modal')).toBeVisible();
+  }
+
+  /** 点「完成」关闭规格弹窗，回到发布页主表单。 */
+  async function closeSkuModal(page: Page) {
+    await page.getByTestId('sku-modal-confirm').click();
+    await expect(page.getByTestId('sku-modal')).toHaveCount(0);
+  }
 
   /** 在发布页加一个规格维度；该维度自己的值输入框按顺序填。 */
   async function addAxis(page: Page, key: string, values: string[]) {
